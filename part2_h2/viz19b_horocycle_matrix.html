@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Horocycle Curve &amp; Parabolic Matrix — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    #stage-3d {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+    }
+    #three-container {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #three-container:active { cursor: grabbing; }
+
+    /* Header */
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--math-null);
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    /* Right Math HUD */
+    #math-hud {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      width: 418px;
+      z-index: 20;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sec-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .step-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .step-card.highlight {
+      border-color: color-mix(in srgb, var(--math-null) 55%, transparent);
+    }
+    .eq-line {
+      font-size: 11.5px;
+      color: var(--text-primary);
+      overflow: visible;
+    }
+    .eq-line .katex-display {
+      margin: 2px 0;
+    }
+    .limit-chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .limit-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      padding: 3px 6px;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-secondary);
+    }
+    .limit-chip b { color: var(--text-primary); }
+
+    .mat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .mat-cell {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-align: right;
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-left: 2px solid transparent;
+    }
+    .mat-cell.hl-sh { border-left-color: var(--math-dual); color: var(--math-dual); }
+    .mat-cell.hl-ch { border-left-color: var(--math-complex); color: var(--math-complex); }
+    .mat-cell.hl-cos { border-left-color: var(--math-null); color: var(--math-null); }
+    .diff-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Bottom-left synced 2D Poincare Disk inset */
+    #disk-inset {
+      position: absolute;
+      bottom: 66px;
+      left: 22px;
+      width: 170px;
+      height: 170px;
+      z-index: 18;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      padding: 6px;
+    }
+    #disk-inset-title {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      text-align: center;
+      margin-bottom: 3px;
+    }
+    #disk-canvas {
+      width: 100%;
+      flex: 1;
+      display: block;
+    }
+
+    /* Bottom Controls */
+    #bottom-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      padding: 7px 14px;
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .ctrl-group input[type="range"] {
+      width: 124px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    .ctrl-val {
+      min-width: 48px;
+      text-align: right;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover { background: var(--surface-card-hover); border-color: var(--text-muted); }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 60%, transparent);
+      color: var(--math-null);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+
+    /* 3D Projected Visual Tags */
+    #labels-3d {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 12;
+    }
+    .tag-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+    .tag-3d.tag-r { color: var(--math-euclidean); border-color: color-mix(in srgb, var(--math-euclidean) 60%, transparent); }
+    .tag-3d.tag-s { color: var(--math-spacelike); border-color: color-mix(in srgb, var(--math-spacelike) 60%, transparent); }
+    .tag-3d.tag-c { color: var(--math-null); border-color: color-mix(in srgb, var(--math-null) 60%, transparent); }
+    .tag-3d.tag-o { color: var(--text-secondary); font-size: 10px; padding: 1px 5px; }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-3d">
+      <div id="three-container"></div>
+      <div id="labels-3d">
+        <div class="tag-3d tag-r" id="tag-r">r</div>
+        <div class="tag-3d tag-s" id="tag-s">s</div>
+        <div class="tag-3d tag-o" id="tag-o">Origin</div>
+        <div class="tag-3d tag-c" id="tag-c">C</div>
+        <div class="tag-3d tag-s" id="tag-p">P(s)</div>
+        <div class="tag-3d tag-c" id="tag-omega">Ω</div>
+      </div>
+
+      <div id="header-overlay">
+        <div class="badge">2.5 • Hyperbolic Curves</div>
+        <h1>Horocycle Matrix from Plane Rotations</h1>
+      </div>
+
+      <!-- Synced 2D Poincare Disk inset -->
+      <div id="disk-inset">
+        <div id="disk-inset-title">Poincaré Disk View</div>
+        <canvas id="disk-canvas"></canvas>
+      </div>
+
+      <!-- Right Derivation HUD -->
+      <div id="math-hud">
+        <!-- Step 1: Rotate around center C at distance r using Plane_XY & Plane_YZ -->
+        <div class="step-card">
+          <div class="sec-title">
+            <span>1. Rotate Around Center <span style="color:var(--math-null);">C</span> (dist <span style="color:var(--math-euclidean);">r</span>)</span>
+            <span id="lbl-theta" style="font-family:var(--font-mono); color:var(--math-null);">θ = 0.00</span>
+          </div>
+          <div class="eq-line" id="eq-conj"></div>
+          <div class="eq-line" id="eq-theta" style="margin-top:2px;"></div>
+        </div>
+
+        <!-- Step 2: Expanded Matrix M(r, s) before limit -->
+        <div class="step-card">
+          <div class="sec-title">
+            <span>2. Expanded Matrix M(<span style="color:var(--math-euclidean);">r</span>, <span style="color:var(--math-spacelike);">s</span>)</span>
+            <span style="font-family:var(--font-mono); color:var(--text-muted);">before limit</span>
+          </div>
+          <div class="eq-line" id="eq-expanded-mat" style="font-size:10.5px;"></div>
+          <div class="eq-line" id="eq-small-ang" style="font-size:10.5px; color:var(--text-secondary);"></div>
+        </div>
+
+        <!-- Step 3: Exact Limit r -> infinity -->
+        <div class="step-card">
+          <div class="sec-title">
+            <span>3. Limit <span style="color:var(--math-euclidean);">r → ∞</span> (Horocycle Matrix)</span>
+          </div>
+          <div class="eq-line" id="eq-horo-mat"></div>
+          <div class="eq-line" id="eq-horo-curve" style="margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div id="bottom-bar">
+        <div class="ctrl-group">
+          <span>RADIUS r</span>
+          <input type="range" id="slider-u" min="0.45" max="1.00" step="0.005" value="0.78">
+          <span class="ctrl-val" id="val-r">r = 1.05</span>
+        </div>
+        <button class="action-btn" id="btn-inf">r → ∞</button>
+        <div class="divider"></div>
+        <div class="ctrl-group">
+          <span>ARC s</span>
+          <input type="range" id="slider-s" min="-2.2" max="2.2" step="0.02" value="1.00">
+          <span class="ctrl-val" id="val-s">1.00</span>
+        </div>
+        <div class="divider"></div>
+        <button class="action-btn" id="btn-anim">Animate</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const container3d = document.getElementById('three-container');
+  const diskCanvas = document.getElementById('disk-canvas');
+  const dctx = diskCanvas.getContext('2d');
+
+  const sliderU = document.getElementById('slider-u');
+  const sliderS = document.getElementById('slider-s');
+  const valR = document.getElementById('val-r');
+  const valS = document.getElementById('val-s');
+  const lblTheta = document.getElementById('lbl-theta');
+  const btnInf = document.getElementById('btn-inf');
+  const btnAnim = document.getElementById('btn-anim');
+
+  const tagR = document.getElementById('tag-r');
+  const tagS = document.getElementById('tag-s');
+  const tagO = document.getElementById('tag-o');
+  const tagC = document.getElementById('tag-c');
+  const tagP = document.getElementById('tag-p');
+  const tagOmega = document.getElementById('tag-omega');
+
+  // Anchor points in 3D world space for projected tags
+  const tagAnchors = {
+    r: new THREE.Vector3(),
+    s: new THREE.Vector3(),
+    o: h2ToThree(1, 0, 0),
+    c: new THREE.Vector3(),
+    p: new THREE.Vector3(),
+    omega: new THREE.Vector3(-2.45, 2.45, 0),
+    showS: true,
+    showC: true
+  };
+
+  let uVal = parseFloat(sliderU.value); // tanh(r) in [0.45, 1.00]
+  let sVal = parseFloat(sliderS.value); // arc length s in [-2.2, 2.2]
+  let isAnimating = false;
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function getPal() {
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    return {
+      isLight,
+      gold: themeColor('--math-null', isLight ? '#b45309' : '#fbbf24'),
+      blue: themeColor('--math-euclidean', isLight ? '#0284c7' : '#38bdf8'),
+      red:  isLight ? themeColor('--math-spacelike', '#e11d48') : '#ff5c7c',
+      ink:  themeColor('--text-primary', isLight ? '#1e293b' : '#f8fafc')
+    };
+  }
+
+  function renderStaticKaTeX() {
+    if (typeof katex === 'undefined') return;
+    const p = getPal();
+    const inline = { throwOnError: false, displayMode: false };
+    katex.render(
+      `M(\\textcolor{${p.blue}}{r}, \\textcolor{${p.red}}{s}) = \\textcolor{${p.blue}}{\\text{Plane}_{XY}(-r)}\\,\\textcolor{${p.gold}}{\\text{Plane}_{YZ}(\\theta)}\\,\\textcolor{${p.blue}}{\\text{Plane}_{XY}(r)}`,
+      document.getElementById('eq-conj'),
+      inline
+    );
+    katex.render(
+      `\\textcolor{${p.gold}}{\\theta} = \\dfrac{\\textcolor{${p.red}}{s}}{\\sinh \\textcolor{${p.blue}}{r}} \\quad (\\text{fixed arc length } \\textcolor{${p.red}}{s})`,
+      document.getElementById('eq-theta'),
+      inline
+    );
+    katex.render(
+      `\\begin{pmatrix} 1+\\sinh^2\\!\\textcolor{${p.blue}}{r}(1-\\cos\\textcolor{${p.gold}}{\\theta}) & \\sinh\\!\\textcolor{${p.blue}}{r}\\cosh\\!\\textcolor{${p.blue}}{r}(1-\\cos\\textcolor{${p.gold}}{\\theta}) & \\sinh\\!\\textcolor{${p.blue}}{r}\\sin\\textcolor{${p.gold}}{\\theta} \\\\ -\\sinh\\!\\textcolor{${p.blue}}{r}\\cosh\\!\\textcolor{${p.blue}}{r}(1-\\cos\\textcolor{${p.gold}}{\\theta}) & 1-\\cosh^2\\!\\textcolor{${p.blue}}{r}(1-\\cos\\textcolor{${p.gold}}{\\theta}) & -\\cosh\\!\\textcolor{${p.blue}}{r}\\sin\\textcolor{${p.gold}}{\\theta} \\\\ \\sinh\\!\\textcolor{${p.blue}}{r}\\sin\\textcolor{${p.gold}}{\\theta} & \\cosh\\!\\textcolor{${p.blue}}{r}\\sin\\textcolor{${p.gold}}{\\theta} & \\cos\\textcolor{${p.gold}}{\\theta} \\end{pmatrix}`,
+      document.getElementById('eq-expanded-mat'),
+      { throwOnError: false, displayMode: true }
+    );
+    katex.render(
+      `\\text{As } \\textcolor{${p.blue}}{r}\\to\\infty:\\; \\sin\\textcolor{${p.gold}}{\\theta}\\approx\\textcolor{${p.gold}}{\\theta},\\; 1-\\cos\\textcolor{${p.gold}}{\\theta}\\approx\\tfrac{\\textcolor{${p.gold}}{\\theta}^2}{2},\\; \\cosh\\textcolor{${p.blue}}{r}\\approx\\sinh\\textcolor{${p.blue}}{r}`,
+      document.getElementById('eq-small-ang'),
+      inline
+    );
+    katex.render(
+      `\\textcolor{${p.red}}{P(s)} = \\lim_{\\textcolor{${p.blue}}{r}\\to\\infty} M(\\textcolor{${p.blue}}{r},\\textcolor{${p.red}}{s}) = \\begin{pmatrix} 1+\\tfrac{\\textcolor{${p.red}}{s}^2}{2} & \\tfrac{\\textcolor{${p.red}}{s}^2}{2} & \\textcolor{${p.red}}{s} \\\\ -\\tfrac{\\textcolor{${p.red}}{s}^2}{2} & 1-\\tfrac{\\textcolor{${p.red}}{s}^2}{2} & -\\textcolor{${p.red}}{s} \\\\ \\textcolor{${p.red}}{s} & \\textcolor{${p.red}}{s} & 1 \\end{pmatrix}`,
+      document.getElementById('eq-horo-mat'),
+      { throwOnError: false, displayMode: true }
+    );
+    katex.render(
+      `\\textcolor{${p.red}}{P(s)} \\cdot \\text{Origin} = \\left(1+\\tfrac{\\textcolor{${p.red}}{s}^2}{2},\\; -\\tfrac{\\textcolor{${p.red}}{s}^2}{2},\\; \\textcolor{${p.red}}{s}\\right)^\\top`,
+      document.getElementById('eq-horo-curve'),
+      inline
+    );
+  }
+
+  // Exact parabolic horocycle matrix P(s)
+  function evalHoroMatrix(s) {
+    const h = 0.5 * s * s;
+    return [
+      1 + h,  h,     s,
+     -h,      1 - h, -s,
+      s,      s,     1
+    ];
+  }
+
+  // Exact matrix M(r, s) = Plane_XY(-r) * Plane_YZ(s / sinh r) * Plane_XY(r)
+  function evalCircleOrHoroMatrix(u, s) {
+    if (u >= 0.9999) return evalHoroMatrix(s);
+    const r = Math.atanh(u);
+    const sh = Math.sinh(r);
+    const ch = Math.cosh(r);
+    const theta = s / sh;
+    const half = theta * 0.5;
+    const sinH = Math.sin(half);
+    const sSinH = sh * sinH;
+    const cSinH = ch * sinH;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    return [
+      1 + 2 * sSinH * sSinH,   2 * sSinH * cSinH,       sh * sinT,
+     -2 * sSinH * cSinH,       1 - 2 * cSinH * cSinH,  -ch * sinT,
+      sh * sinT,               ch * sinT,               cosT
+    ];
+  }
+
+  // Hyperboloid (x, y, z) -> Three.js (y, x, z) so timelike x points UP!
+  function h2ToThree(x, y, z) {
+    return new THREE.Vector3(y, x, z);
+  }
+
+  // ================================================================
+  // THREE.JS SCENE (No slicing plane — pure hyperboloid + geodesics + curves)
+  // ================================================================
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 100);
+  camera.position.set(2.3, 3.2, 4.3);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  container3d.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.target.set(-0.22, 1.55, 0);
+  controls.update();
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+  dirLight.position.set(4, 7, 5);
+  scene.add(dirLight);
+
+  // Coordinate axes
+  const axisGroup = new THREE.Group();
+  function addAxisLine(a, b, col, op = 0.45) {
+    axisGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([a, b]),
+      new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })
+    ));
+  }
+  addAxisLine(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 3.5, 0), 0x64748b, 0.5); // x (timelike)
+  addAxisLine(new THREE.Vector3(-2.9, 0, 0), new THREE.Vector3(2.9, 0, 0), 0x64748b, 0.4); // y
+  addAxisLine(new THREE.Vector3(0, 0, -2.9), new THREE.Vector3(0, 0, 2.9), 0x64748b, 0.4); // z
+  scene.add(axisGroup);
+
+  // Upper Hyperboloid Bowl: x^2 - y^2 - z^2 = 1
+  const H_MAX_RHO = 2.75;
+  const hypGeo = new THREE.BufferGeometry();
+  const hPos = [], hIdx = [];
+  const nRad = 36, nAng = 64;
+  for (let i = 0; i <= nRad; i++) {
+    const rho = (i / nRad) * H_MAX_RHO;
+    const x = Math.sqrt(1 + rho * rho);
+    for (let j = 0; j <= nAng; j++) {
+      const phi = (j / nAng) * Math.PI * 2;
+      hPos.push(rho * Math.cos(phi), x, rho * Math.sin(phi));
+    }
+  }
+  for (let i = 0; i < nRad; i++) {
+    for (let j = 0; j < nAng; j++) {
+      const a = i * (nAng + 1) + j, b = a + 1;
+      const c = (i + 1) * (nAng + 1) + j, d = c + 1;
+      hIdx.push(a, c, b, b, c, d);
+    }
+  }
+  hypGeo.setAttribute('position', new THREE.Float32BufferAttribute(hPos, 3));
+  hypGeo.setIndex(hIdx);
+  hypGeo.computeVertexNormals();
+  scene.add(new THREE.Mesh(hypGeo, new THREE.MeshPhongMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false
+  })));
+
+  // Subtle wireframe rings on hyperboloid
+  for (const rho of [0.8, 1.6, 2.4]) {
+    const pts = [];
+    const x = Math.sqrt(1 + rho * rho);
+    for (let j = 0; j <= 72; j++) {
+      const phi = (j / 72) * Math.PI * 2;
+      pts.push(new THREE.Vector3(rho * Math.cos(phi), x, rho * Math.sin(phi)));
+    }
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.22 })
+    ));
+  }
+
+  // Translucent light cone x^2 = y^2 + z^2
+  const coneGeo = new THREE.ConeGeometry(2.75, 2.75, 64, 1, true);
+  coneGeo.rotateX(Math.PI);
+  coneGeo.translate(0, 2.75 * 0.5, 0);
+  scene.add(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({
+    color: 0x94a3b8, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false
+  })));
+
+  // Ideal null ray Ω = t * (1, -1, 0)
+  const nullRayMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92 });
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-2.85, 2.85, 0)]),
+    nullRayMat
+  ));
+
+  // Reference exact horocycle (dashed)
+  const refHoroPts = [];
+  for (let i = -80; i <= 80; i++) {
+    const s = (i / 80) * 2.15;
+    refHoroPts.push(h2ToThree(1 + 0.5 * s * s, -0.5 * s * s, s));
+  }
+  const refHoroMat = new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.5 });
+  const refHoroLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(refHoroPts),
+    refHoroMat
+  );
+  refHoroLine.computeLineDistances();
+  scene.add(refHoroLine);
+
+  // Dynamic geometry: circle/horocycle curve, highlighted arc from O to P(s), and radial geodesics C->O & C->P
+  let curveLine = null;
+  let arcTube = null;
+  let geoRayO = null;
+  let geoRayP = null;
+
+  const sphereO = new THREE.Mesh(new THREE.SphereGeometry(0.06, 18, 18), new THREE.MeshPhongMaterial({ color: 0xf8fafc }));
+  sphereO.position.copy(h2ToThree(1, 0, 0));
+  scene.add(sphereO);
+
+  const sphereP = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 20), new THREE.MeshPhongMaterial({ color: 0xf43f5e }));
+  scene.add(sphereP);
+
+  const sphereC = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 18), new THREE.MeshPhongMaterial({ color: 0xfbbf24 }));
+  scene.add(sphereC);
+
+  function setMatHex(mat, hexStr) {
+    const c = new THREE.Color(hexStr);
+    delete mat.color.__hyperOrigHex;
+    mat.color.setRGB(c.r, c.g, c.b);
+    mat.needsUpdate = true;
+  }
+
+  function buildGeodesicLine(points, colorStr, opacity = 0.72) {
+    const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity });
+    setMatHex(mat, colorStr);
+    return new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      mat
+    );
+  }
+
+  function updateAll() {
+    const isHoro = uVal >= 0.9999;
+    const M = evalCircleOrHoroMatrix(uVal, sVal);
+    const Pmat = evalHoroMatrix(sVal);
+
+    // Update UI readouts
+    if (isHoro) {
+      valR.textContent = 'r = ∞';
+      lblTheta.textContent = 'θ → 0';
+      btnInf.classList.add('active');
+    } else {
+      const r = Math.atanh(uVal);
+      const theta = sVal / Math.sinh(r);
+      valR.textContent = `r = ${r.toFixed(2)}`;
+      lblTheta.textContent = `θ = ${theta.toFixed(3)}`;
+      btnInf.classList.remove('active');
+    }
+    valS.textContent = sVal.toFixed(2);
+
+    // Dispose previous dynamic geometries
+    for (const obj of [curveLine, arcTube, geoRayO, geoRayP]) {
+      if (obj) { scene.remove(obj); obj.geometry.dispose(); }
+    }
+
+    // 1. Full circle or horocycle curve
+    const pts3d = [];
+    if (isHoro) {
+      for (let i = -80; i <= 80; i++) {
+        const s = (i / 80) * 2.15;
+        pts3d.push(h2ToThree(1 + 0.5 * s * s, -0.5 * s * s, s));
+      }
+    } else {
+      const r = Math.atanh(uVal);
+      const sh = Math.sinh(r);
+      const maxS = Math.min(Math.PI * sh, 6.2);
+      for (let i = -90; i <= 90; i++) {
+        const s = (i / 90) * maxS;
+        const Mi = evalCircleOrHoroMatrix(uVal, s);
+        if (Mi[0] <= 3.1) pts3d.push(h2ToThree(Mi[0], Mi[3], Mi[6]));
+      }
+    }
+    const pal = getPal();
+    setMatHex(nullRayMat, pal.gold);
+    setMatHex(refHoroMat, pal.gold);
+    setMatHex(sphereO.material, pal.ink);
+    setMatHex(sphereP.material, pal.red);
+    setMatHex(sphereC.material, pal.gold);
+
+    curveLine = buildGeodesicLine(pts3d, pal.gold, 0.95);
+    scene.add(curveLine);
+    refHoroLine.visible = !isHoro;
+
+    // 2. Highlighted thick arc from O (s=0) to P(s)
+    if (Math.abs(sVal) > 0.02) {
+      const arcPts = [];
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const si = (i / steps) * sVal;
+        const Mi = evalCircleOrHoroMatrix(uVal, si);
+        arcPts.push(h2ToThree(Mi[0], Mi[3], Mi[6]));
+      }
+      const path = new THREE.CatmullRomCurve3(arcPts);
+      const arcMat = new THREE.MeshPhongMaterial({ color: 0xffffff });
+      setMatHex(arcMat, pal.red);
+      arcTube = new THREE.Mesh(
+        new THREE.TubeGeometry(path, 36, 0.026, 10, false),
+        arcMat
+      );
+      scene.add(arcTube);
+    } else {
+      arcTube = null;
+    }
+
+    // 3. Radial geodesics from C (or from Ω when r -> inf) to O and to P(s)!
+    //    For finite r: geodesic from C = Plane_XY(-r)O to O is Plane_XY(-d)O for d in [0, r]
+    //    and rotated by M(r, s) gives the geodesic from C to P(s)!
+    const maxD = isHoro ? 1.85 : Math.min(Math.atanh(uVal), 1.85);
+    const rayOPts = [], rayPPts = [];
+    for (let i = 0; i <= 32; i++) {
+      const d = (i / 32) * maxD;
+      const gx = Math.cosh(d), gy = -Math.sinh(d), gz = 0;
+      rayOPts.push(h2ToThree(gx, gy, gz));
+      const px = M[0] * gx + M[1] * gy + M[2] * gz;
+      const py = M[3] * gx + M[4] * gy + M[5] * gz;
+      const pz = M[6] * gx + M[7] * gy + M[8] * gz;
+      if (px <= 3.15) rayPPts.push(h2ToThree(px, py, pz));
+    }
+    geoRayO = buildGeodesicLine(rayOPts, pal.blue, 0.8);
+    geoRayP = buildGeodesicLine(rayPPts, pal.blue, 0.8);
+    scene.add(geoRayO, geoRayP);
+
+    // 4. Point P(s) & Center C + 3D tag anchor positions
+    const p3 = h2ToThree(M[0], M[3], M[6]);
+    sphereP.position.copy(p3);
+    tagAnchors.p.copy(p3).add(new THREE.Vector3(0, 0.16, 0.12));
+
+    // Tag 'r' at midpoint of radial geodesic C -> O
+    const midD = isHoro ? 0.92 : Math.min(Math.atanh(uVal) * 0.5, 0.92);
+    tagAnchors.r.copy(h2ToThree(Math.cosh(midD), -Math.sinh(midD), 0)).add(new THREE.Vector3(0, 0.14, 0.12));
+    tagR.textContent = isHoro ? 'r → ∞' : `r = ${Math.atanh(uVal).toFixed(2)}`;
+
+    // Tag 's' at midpoint of highlighted red arc O -> P(s)
+    tagAnchors.showS = Math.abs(sVal) > 0.12;
+    if (tagAnchors.showS) {
+      const Mmid = evalCircleOrHoroMatrix(uVal, sVal * 0.5);
+      tagAnchors.s.copy(h2ToThree(Mmid[0], Mmid[3], Mmid[6])).add(new THREE.Vector3(0.08, 0.16, 0.10));
+      tagS.textContent = `s = ${sVal.toFixed(2)}`;
+    }
+
+    if (!isHoro) {
+      const r = Math.atanh(uVal);
+      const cx = Math.cosh(r), cy = -Math.sinh(r);
+      sphereC.visible = cx < 3.1;
+      sphereC.position.copy(h2ToThree(cx, cy, 0));
+      tagAnchors.showC = sphereC.visible;
+      tagAnchors.c.copy(sphereC.position).add(new THREE.Vector3(-0.14, 0.16, 0));
+    } else {
+      sphereC.visible = false;
+      tagAnchors.showC = false;
+    }
+
+    renderDiskInset(uVal, sVal, M);
+  }
+
+  function update3DLabels() {
+    const w = container3d.clientWidth;
+    const h = container3d.clientHeight;
+    if (w < 1 || h < 1) return;
+
+    const place = (el, vec, visible = true) => {
+      if (!visible) { el.style.display = 'none'; return; }
+      const v = vec.clone().project(camera);
+      if (v.z > 1) { el.style.display = 'none'; return; }
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-v.y * 0.5 + 0.5) * h;
+      if (sx < 8 || sx > w - 8 || sy < 8 || sy > h - 8) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+    };
+
+    place(tagR, tagAnchors.r, true);
+    place(tagS, tagAnchors.s, tagAnchors.showS);
+    place(tagO, tagAnchors.o.clone().add(new THREE.Vector3(0.14, -0.14, 0)), true);
+    place(tagC, tagAnchors.c, tagAnchors.showC);
+    place(tagP, tagAnchors.p, true);
+    place(tagOmega, tagAnchors.omega.clone().add(new THREE.Vector3(-0.16, 0.14, 0)), true);
+  }
+
+  function renderDiskInset(u, s, M) {
+    const rect = diskCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const Wpx = Math.max(1, Math.round(rect.width * dpr));
+    const Hpx = Math.max(1, Math.round(rect.height * dpr));
+    if (diskCanvas.width !== Wpx || diskCanvas.height !== Hpx) {
+      diskCanvas.width = Wpx;
+      diskCanvas.height = Hpx;
+    }
+    dctx.save();
+    dctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    dctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5, cy = h * 0.5;
+    const R = Math.min(w, h) * 0.43;
+
+    dctx.beginPath();
+    dctx.arc(cx, cy, R, 0, Math.PI * 2);
+    dctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+    dctx.fill();
+    dctx.strokeStyle = '#38bdf8';
+    dctx.lineWidth = 1.5;
+    dctx.stroke();
+
+    const to2D = (x, y, z) => {
+      const d = 1 + x;
+      return { x: cx + (z / d) * R, y: cy - (y / d) * R };
+    };
+
+    const pal = getPal();
+    const isHoro = u >= 0.9999;
+
+    // Dashed exact horocycle reference when r is finite
+    if (!isHoro) {
+      dctx.save();
+      dctx.beginPath();
+      dctx.setLineDash([3, 3]);
+      dctx.arc(cx, cy + R * 0.5, R * 0.5, 0, Math.PI * 2);
+      dctx.strokeStyle = pal.gold;
+      dctx.globalAlpha = 0.5;
+      dctx.lineWidth = 1.2;
+      dctx.stroke();
+      dctx.restore();
+    }
+
+    // Radial geodesics C->O and C->P in 2D disk
+    const maxD = isHoro ? 5.0 : Math.atanh(u);
+    for (const isP of [false, true]) {
+      dctx.beginPath();
+      for (let i = 0; i <= 28; i++) {
+        const d = (i / 28) * maxD;
+        const gx = Math.cosh(d), gy = -Math.sinh(d);
+        const px = isP ? (M[0] * gx + M[1] * gy) : gx;
+        const py = isP ? (M[3] * gx + M[4] * gy) : gy;
+        const pz = isP ? (M[6] * gx + M[7] * gy) : 0;
+        const p2 = to2D(px, py, pz);
+        if (i === 0) dctx.moveTo(p2.x, p2.y);
+        else dctx.lineTo(p2.x, p2.y);
+      }
+      dctx.save();
+      dctx.strokeStyle = pal.blue;
+      dctx.globalAlpha = 0.65;
+      dctx.lineWidth = 1.2;
+      dctx.stroke();
+      dctx.restore();
+    }
+
+    // Circle / horocycle
+    dctx.beginPath();
+    if (isHoro) {
+      dctx.arc(cx, cy + R * 0.5, R * 0.5, 0, Math.PI * 2);
+    } else {
+      const r = Math.atanh(u);
+      const sh = Math.sinh(r);
+      for (let i = 0; i <= 90; i++) {
+        const th = (i / 90) * Math.PI * 2;
+        const Mi = evalCircleOrHoroMatrix(u, th * sh);
+        const p = to2D(Mi[0], Mi[3], Mi[6]);
+        if (i === 0) dctx.moveTo(p.x, p.y);
+        else dctx.lineTo(p.x, p.y);
+      }
+      dctx.closePath();
+    }
+    dctx.strokeStyle = pal.gold;
+    dctx.lineWidth = 1.8;
+    dctx.stroke();
+
+    // Highlighted arc from O to P(s)
+    if (Math.abs(s) > 0.02) {
+      dctx.beginPath();
+      for (let i = 0; i <= 32; i++) {
+        const Mi = evalCircleOrHoroMatrix(u, (i / 32) * s);
+        const p = to2D(Mi[0], Mi[3], Mi[6]);
+        if (i === 0) dctx.moveTo(p.x, p.y);
+        else dctx.lineTo(p.x, p.y);
+      }
+      dctx.strokeStyle = pal.red;
+      dctx.lineWidth = 2.6;
+      dctx.stroke();
+    }
+
+    // Ideal point Ω
+    dctx.beginPath();
+    dctx.arc(cx, cy + R, 3.6, 0, Math.PI * 2);
+    dctx.fillStyle = pal.gold;
+    dctx.fill();
+
+    // Center C (when finite)
+    if (!isHoro) {
+      const r = Math.atanh(u);
+      const c2 = to2D(Math.cosh(r), -Math.sinh(r), 0);
+      dctx.beginPath();
+      dctx.arc(c2.x, c2.y, 3.2, 0, Math.PI * 2);
+      dctx.fillStyle = pal.gold;
+      dctx.fill();
+    }
+
+    // Origin O & Point P(s)
+    dctx.beginPath();
+    dctx.arc(cx, cy, 3.0, 0, Math.PI * 2);
+    dctx.fillStyle = pal.ink;
+    dctx.fill();
+
+    const p2 = to2D(M[0], M[3], M[6]);
+    dctx.beginPath();
+    dctx.arc(p2.x, p2.y, 4.2, 0, Math.PI * 2);
+    dctx.fillStyle = pal.red;
+    dctx.fill();
+
+    // Compact 'r' and 's' labels on 2D Poincare disk inset
+    dctx.font = '700 10px "JetBrains Mono", monospace';
+    dctx.textBaseline = 'middle';
+    const rMidD = isHoro ? 0.9 : Math.atanh(u) * 0.5;
+    const rMid2 = to2D(Math.cosh(rMidD), -Math.sinh(rMidD), 0);
+    dctx.fillStyle = pal.blue;
+    dctx.textAlign = 'right';
+    dctx.fillText(isHoro ? 'r→∞' : 'r', rMid2.x - 5, rMid2.y);
+
+    if (Math.abs(s) > 0.15) {
+      const Mmid2 = evalCircleOrHoroMatrix(u, s * 0.5);
+      const sMid2 = to2D(Mmid2[0], Mmid2[3], Mmid2[6]);
+      dctx.fillStyle = pal.red;
+      dctx.textAlign = s >= 0 ? 'left' : 'right';
+      dctx.fillText('s', sMid2.x + (s >= 0 ? 6 : -6), sMid2.y - 6);
+    }
+
+    dctx.restore();
+  }
+
+  function handleResize() {
+    const w = container3d.clientWidth;
+    const h = container3d.clientHeight;
+    if (w < 1 || h < 1) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    updateAll();
+  }
+
+  sliderU.addEventListener('input', () => { uVal = parseFloat(sliderU.value); updateAll(); });
+  sliderS.addEventListener('input', () => { sVal = parseFloat(sliderS.value); updateAll(); });
+  btnInf.addEventListener('click', () => {
+    uVal = 1.0;
+    sliderU.value = '1.00';
+    updateAll();
+  });
+  btnAnim.addEventListener('click', () => {
+    isAnimating = !isAnimating;
+    btnAnim.classList.toggle('active', isAnimating);
+    btnAnim.textContent = isAnimating ? 'Pause' : 'Animate';
+  });
+
+  window.addEventListener('resize', handleResize);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => {
+      renderStaticKaTeX();
+      updateAll();
+    });
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    if (isAnimating) {
+      uVal = 0.725 + 0.275 * (0.5 - 0.5 * Math.cos(now * 0.0011));
+      sliderU.value = uVal.toFixed(3);
+      updateAll();
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    update3DLabels();
+  }
+
+  window.addEventListener('load', () => {
+    renderStaticKaTeX();
+    handleResize();
+    requestAnimationFrame(animate);
+  });
+})();
+</script>
+</body>
+</html>

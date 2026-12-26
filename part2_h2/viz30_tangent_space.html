@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tangent Space, Normals & The Tangent Plane — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 480px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-complex) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 40%, transparent);
+      color: var(--math-complex);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+      text-shadow: none;
+    }
+
+    /* Top Tabs Switcher */
+    #tab-bar {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      background: var(--surface-glass);
+      padding: 4px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 7px 13px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: color-mix(in srgb, var(--math-complex) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-complex) 50%, transparent);
+    }
+
+    /* Compact Info HUD (Top Right) */
+    #tangent-hud {
+      position: absolute;
+      top: 72px;
+      right: 26px;
+      z-index: 10;
+      width: 310px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      box-shadow: none;
+      pointer-events: auto;
+    }
+    .hud-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--math-complex);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .hud-stat-box {
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+    }
+    .hud-stat-label {
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .hud-stat-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .hud-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .hud-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 10px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+    }
+    #arc-angle-label {
+      position: absolute;
+      z-index: 12;
+      pointer-events: none;
+      display: none;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-null);
+      background: var(--surface-glass);
+      border: 1px solid color-mix(in srgb, var(--math-null) 45%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 2px 6px;
+      line-height: 1.2;
+    }
+
+    /* Bottom Floating Control Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface-glass);
+      padding: 10px 22px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ctrl-slider {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    .ctrl-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .ctrl-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 28px;
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-complex) 25%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+      <!-- Top Left Header -->
+      <div id="header-overlay">
+        <div class="badge" id="slide-badge">HYPERBOLIC GEOMETRY • TANGENT SPACE</div>
+        <h1 id="slide-title">Tangent Plane & Outward Normals</h1>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div id="tab-bar">
+        <button class="tab-btn active" id="tab-free">1. Full Hyperboloid</button>
+        <button class="tab-btn" id="tab-xy">2. XY-Plane (z = 0)</button>
+        <button class="tab-btn" id="tab-rot">3. Rotate to P</button>
+      </div>
+
+      <!-- Compact Info HUD -->
+      <div id="tangent-hud">
+        <div class="hud-title">
+          <span id="hud-mode-name">Tangent Space T<sub>P</sub> ℍ²</span>
+        </div>
+
+        <div class="hud-stat-grid" id="hud-main-stats">
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Point P</div>
+            <div class="hud-stat-val" id="hud-point-val">(x, y, z)</div>
+          </div>
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Normal N</div>
+            <div class="hud-stat-val" id="hud-normal-val">(-x, y, z)</div>
+          </div>
+        </div>
+
+        <div class="hud-stat-grid" id="hud-xy-tangents" style="display: none;">
+          <div class="hud-stat-box">
+            <div class="hud-stat-label" style="color: var(--math-euclidean);">Tangent T₁</div>
+            <div class="hud-stat-val" id="hud-t1-val">(y, x, 0)</div>
+          </div>
+          <div class="hud-stat-box">
+            <div class="hud-stat-label" style="color: var(--math-dual);">Tangent T₂</div>
+            <div class="hud-stat-val" id="hud-t2-val">(0, 0, 1)</div>
+          </div>
+        </div>
+
+        <div class="hud-stat-box" id="hud-rot-angle" style="display: none; margin-bottom: 10px;">
+          <div class="hud-stat-label" style="color: var(--math-null);">Rotation Angle</div>
+          <div class="hud-stat-val">θ = atan2(z, y)</div>
+        </div>
+
+        <div class="hud-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-euclidean);"></div><span>T₁ (Tangent)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-dual);"></div><span>T₂ (Tangent)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-spacelike);"></div><span>N (Normal)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-null);"></div><span>P (Origin Ray)</span></div>
+        </div>
+      </div>
+
+      <!-- 3D Projected Arc Angle Label (Tab 3) -->
+      <div id="arc-angle-label">θ</div>
+
+      <!-- Bottom Floating Control Bar (shown only in Tab 3) -->
+      <div id="bottom-bar" style="display: none;">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Angle α</span>
+          <input type="range" id="alpha-slider" class="ctrl-slider" min="0" max="65" value="0" step="1">
+          <span class="ctrl-val" id="alpha-val" style="min-width: 54px;">0° / 65°</span>
+        </div>
+      </div>
+
+  </div>
+</div>
+
+<!-- Presentation Controller -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+/**
+ * Slide 30: Tangent Space, Normals & The Tangent Plane
+ *
+ * Mathematical Core:
+ * Hyperboloid equation: x^2 - y^2 - z^2 = 1 with x >= 1.
+ *
+ * Point on surface:
+ *   P = (x, y, z) satisfies x^2 - y^2 - z^2 = 1.
+ *
+ * Tangent vectors V in T_P H^2 satisfy:
+ *   <P, V> = x*V_x - y*V_y - z*V_z = 0.
+ *
+ * Outward Euclidean Normal:
+ *   Grad F(x, y, z) = (2x, -2y, -2z) proportional to (x, -y, -z) or (-x, y, z).
+ *   Notice: Flipping the sign of x directly produces the outward Euclidean normal N!
+ *
+ * Raycasting Interaction:
+ *   If user's mouse intersects the hyperboloid mesh -> snap tangent plane to hit point.
+ *   If mouse does not intersect -> tangent plane glides smoothly in an orbit path.
+ */
+
+const container = document.getElementById('webgl-canvas');
+const wrapper = document.getElementById('canvas-wrapper');
+
+// 1. Scene, Camera, Renderer Setup
+const scene = new THREE.Scene();
+const w = container.clientWidth || wrapper.clientWidth || 1280;
+const h = container.clientHeight || wrapper.clientHeight || 720;
+const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+camera.position.set(0.6, 2.8, 4.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(w, h);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.target.set(1.4, 0, 0);
+
+// Raycaster for mouse intersection
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2(-999, -999);
+let isMouseIntersecting = false;
+let mouseHitPoint = new THREE.Vector3();
+
+// State
+let mode = 'free'; // 'free' | 'xy' | 'rotate'
+let planeSize = 1.2;
+let basisAngle = 0;
+let showPlane = true;
+let showTraces = true;
+let autoTime = 0;
+
+// Tab 3 (Rotate to P) predefined target P and rotation angle alpha
+const ROT_R = 1.05;
+const ROT_THETA_DEG = 65;
+const ROT_THETA = (ROT_THETA_DEG * Math.PI) / 180;
+let rotAlpha = 0;
+
+// Current Tangent Point P
+let currentP = new THREE.Vector3(1.25, 0.54, 0.52);
+
+// DOM Elements
+const tabFree = document.getElementById('tab-free');
+const tabXY = document.getElementById('tab-xy');
+const tabRot = document.getElementById('tab-rot');
+const hudMainStats = document.getElementById('hud-main-stats');
+const hudPointVal = document.getElementById('hud-point-val');
+const hudNormalVal = document.getElementById('hud-normal-val');
+const hudXYTangents = document.getElementById('hud-xy-tangents');
+const hudRotAngle = document.getElementById('hud-rot-angle');
+const arcAngleLabel = document.getElementById('arc-angle-label');
+const hudT1Val = document.getElementById('hud-t1-val');
+const hudT2Val = document.getElementById('hud-t2-val');
+const bottomBar = document.getElementById('bottom-bar');
+const alphaSlider = document.getElementById('alpha-slider');
+const alphaVal = document.getElementById('alpha-val');
+const btnResetView = document.getElementById('btn-reset-view');
+
+// ==========================================
+// 2. Build 3D Hyperboloid Surface
+// ==========================================
+
+const maxR = 2.4;
+const radialSegments = 72;
+const heightSegments = 45;
+
+const hypGeom = new THREE.BufferGeometry();
+const vertices = [];
+const uvs = [];
+const indices = [];
+
+for (let i = 0; i <= heightSegments; i++) {
+  const r = (i / heightSegments) * maxR;
+  const x = Math.cosh(r);
+  const radius = Math.sinh(r);
+  for (let j = 0; j <= radialSegments; j++) {
+    const phi = (j / radialSegments) * Math.PI * 2;
+    vertices.push(x, radius * Math.cos(phi), radius * Math.sin(phi));
+    uvs.push(j / radialSegments, i / heightSegments);
+  }
+}
+
+for (let i = 0; i < heightSegments; i++) {
+  for (let j = 0; j < radialSegments; j++) {
+    const a = i * (radialSegments + 1) + j;
+    const b = (i + 1) * (radialSegments + 1) + j;
+    const c = (i + 1) * (radialSegments + 1) + (j + 1);
+    const d = i * (radialSegments + 1) + (j + 1);
+    indices.push(a, b, d);
+    indices.push(b, c, d);
+  }
+}
+
+hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+hypGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+hypGeom.setIndex(indices);
+hypGeom.computeVertexNormals();
+
+const hypMat = new THREE.MeshPhongMaterial({
+  color: 0x132247,
+  emissive: 0x060e22,
+  specular: 0x38bdf8,
+  shininess: 45,
+  transparent: true,
+  opacity: 0.88,
+  side: THREE.DoubleSide,
+  wireframe: false,
+  polygonOffset: true,
+  polygonOffsetFactor: 2,
+  polygonOffsetUnits: 2
+});
+
+const hypMesh = new THREE.Mesh(hypGeom, hypMat);
+hypMesh.renderOrder = 1;
+scene.add(hypMesh);
+
+// Subtle wireframe grid overlay
+const wireMat = new THREE.MeshBasicMaterial({
+  color: 0x38bdf8,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.12
+});
+const wireMesh = new THREE.Mesh(hypGeom, wireMat);
+scene.add(wireMesh);
+
+// Red asymptotic cone removed per user specification
+
+// ==========================================
+// 3. Tangent Plane & Vector Visuals
+// ==========================================
+
+// Point P glowing sphere
+const pointGeom = new THREE.SphereGeometry(0.065, 24, 24);
+const pointMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+const pointMesh = new THREE.Mesh(pointGeom, pointMat);
+scene.add(pointMesh);
+
+// Point halo
+const haloGeom = new THREE.SphereGeometry(0.12, 16, 16);
+const haloMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.35 });
+const haloMesh = new THREE.Mesh(haloGeom, haloMat);
+scene.add(haloMesh);
+
+// Tangent Plane Mesh (Double-sided plane)
+const planeGeom = new THREE.PlaneGeometry(1, 1, 12, 12);
+const planeMat = new THREE.MeshPhongMaterial({
+  color: 0xa855f7,
+  emissive: 0x2e1065,
+  specular: 0xf0abfc,
+  shininess: 60,
+  transparent: true,
+  opacity: 0.36,
+  depthWrite: false,
+  side: THREE.DoubleSide
+});
+const planeMesh = new THREE.Mesh(planeGeom, planeMat);
+planeMesh.renderOrder = 3;
+scene.add(planeMesh);
+
+// Tangent Plane wireframe border
+const planeWireMat = new THREE.MeshBasicMaterial({
+  color: 0xf0abfc,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false
+});
+const planeWireMesh = new THREE.Mesh(planeGeom, planeWireMat);
+planeWireMesh.renderOrder = 4;
+scene.add(planeWireMesh);
+
+// Thick 3D Arrows (Cylinder shaft + Cone head so shaft thickness works in WebGL)
+function createThickArrow(color, shaftRadius = 0.017) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color });
+
+  const shaftGeom = new THREE.CylinderGeometry(shaftRadius, shaftRadius, 1, 12);
+  shaftGeom.translate(0, 0.5, 0);
+  const shaft = new THREE.Mesh(shaftGeom, mat);
+  shaft.renderOrder = 6;
+
+  const headGeom = new THREE.ConeGeometry(1, 1, 16);
+  headGeom.translate(0, 0.5, 0);
+  const head = new THREE.Mesh(headGeom, mat);
+  head.renderOrder = 6;
+
+  group.add(shaft, head);
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _dir = new THREE.Vector3();
+
+  group.setDirection = (dir) => {
+    _dir.copy(dir).normalize();
+    if (_dir.y > 0.99999) {
+      group.quaternion.set(0, 0, 0, 1);
+    } else if (_dir.y < -0.99999) {
+      group.quaternion.set(1, 0, 0, 0);
+    } else {
+      group.quaternion.setFromUnitVectors(_up, _dir);
+    }
+  };
+  group.setLength = (length, headLength = 0.16, headRadius = 0.052) => {
+    const shaftLen = Math.max(0.01, length - headLength);
+    shaft.scale.set(1, shaftLen, 1);
+    head.position.set(0, shaftLen, 0);
+    head.scale.set(headRadius, headLength, headRadius);
+  };
+  return group;
+}
+
+// T1: Tangent 1 (Cyan)
+const arrowT1 = createThickArrow(0x00f0ff, 0.017);
+scene.add(arrowT1);
+
+// T2: Tangent 2 (Green)
+const arrowT2 = createThickArrow(0x4ade80, 0.017);
+scene.add(arrowT2);
+
+// Normal N: Outward Normal (Fuchsia / Red-pink)
+const arrowN = createThickArrow(0xf43f5e, 0.018);
+scene.add(arrowN);
+
+// Origin Ray (Dashed Golden Line from Origin to P)
+const originLineMat = new THREE.LineDashedMaterial({
+  color: 0xfacc15,
+  dashSize: 0.08,
+  gapSize: 0.04,
+  linewidth: 1.5
+});
+const originLineGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), currentP]);
+const originLine = new THREE.Line(originLineGeom, originLineMat);
+originLine.computeLineDistances();
+scene.add(originLine);
+
+// Geodesic Traces on the Hyperboloid in directions T1 & T2 (thin 3D Tubes so visible from both outside & inside)
+const traceMat1 = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+const traceLine1 = new THREE.Mesh(new THREE.BufferGeometry(), traceMat1);
+traceLine1.renderOrder = 5;
+scene.add(traceLine1);
+
+const traceMat2 = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+const traceLine2 = new THREE.Mesh(new THREE.BufferGeometry(), traceMat2);
+traceLine2.renderOrder = 5;
+scene.add(traceLine2);
+
+// Full XY-Plane Hyperbola (x = cosh r, y = sinh r, z = 0) — always highlighted in XY-Plane mode
+const xyHypPts = [];
+for (let s = -80; s <= 80; s++) {
+  const r = (s / 80) * maxR;
+  xyHypPts.push(new THREE.Vector3(Math.cosh(r), Math.sinh(r), 0));
+}
+const xyHyperbolaMesh = new THREE.Mesh(
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(xyHypPts), 96, 0.006, 8, false),
+  traceMat1
+);
+xyHyperbolaMesh.renderOrder = 5;
+xyHyperbolaMesh.visible = false;
+scene.add(xyHyperbolaMesh);
+
+// Tab 3 (Rotate to P) helper visuals: start P0 on XY hyperbola, target P, and circular rotation arc
+const rotHelpersGroup = new THREE.Group();
+rotHelpersGroup.visible = false;
+scene.add(rotHelpersGroup);
+
+const rotStartPos = new THREE.Vector3(Math.cosh(ROT_R), Math.sinh(ROT_R), 0);
+const rotTargetPos = new THREE.Vector3(
+  Math.cosh(ROT_R),
+  Math.sinh(ROT_R) * Math.cos(ROT_THETA),
+  Math.sinh(ROT_R) * Math.sin(ROT_THETA)
+);
+
+const rotStartMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(0.05, 16, 16),
+  new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.55 })
+);
+rotStartMarker.position.copy(rotStartPos);
+rotStartMarker.renderOrder = 6;
+rotHelpersGroup.add(rotStartMarker);
+
+const rotTargetMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(0.068, 20, 20),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+);
+rotTargetMarker.position.copy(rotTargetPos);
+rotTargetMarker.renderOrder = 6;
+rotHelpersGroup.add(rotTargetMarker);
+
+const rotTargetHalo = new THREE.Mesh(
+  new THREE.SphereGeometry(0.12, 16, 16),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.3 })
+);
+rotTargetHalo.position.copy(rotTargetPos);
+rotTargetHalo.renderOrder = 5;
+rotHelpersGroup.add(rotTargetHalo);
+
+// Subtle guide arc from P0 to target P at constant x = cosh(ROT_R)
+const rotGuidePts = [];
+for (let s = 0; s <= 48; s++) {
+  const a = (s / 48) * ROT_THETA;
+  rotGuidePts.push(new THREE.Vector3(Math.cosh(ROT_R), Math.sinh(ROT_R) * Math.cos(a), Math.sinh(ROT_R) * Math.sin(a)));
+}
+const rotGuideArc = new THREE.Mesh(
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rotGuidePts), 48, 0.005, 8, false),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.35 })
+);
+rotGuideArc.renderOrder = 5;
+rotHelpersGroup.add(rotGuideArc);
+
+// Swept arc from 0 to rotAlpha
+const rotSweptMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+const rotSweptArc = new THREE.Mesh(new THREE.BufferGeometry(), rotSweptMat);
+rotSweptArc.renderOrder = 6;
+rotHelpersGroup.add(rotSweptArc);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
+
+const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight1.position.set(-5, 8, 6);
+scene.add(dirLight1);
+
+const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.6);
+dirLight2.position.set(6, -4, -5);
+scene.add(dirLight2);
+
+// ==========================================
+// 4. Mathematical Updates
+// ==========================================
+
+function updateTangentGeometry(P) {
+  if (mode === 'xy') P.z = 0;
+  // Enforce hyperboloid constraint x^2 - y^2 - z^2 = 1
+  const radSq = P.y * P.y + P.z * P.z;
+  P.x = Math.sqrt(1 + radSq);
+
+  // Position sphere & halo
+  pointMesh.position.copy(P);
+  haloMesh.position.copy(P);
+
+  // 1. Compute Outward Euclidean Normal: (-x, y, z)
+  const N = new THREE.Vector3(-P.x, P.y, P.z).normalize();
+
+  // 2. Compute 2 Orthogonal Tangent Vectors T1 & T2 spanning T_P H^2
+  let baseT1, baseT2;
+  if (mode === 'xy') {
+    baseT1 = new THREE.Vector3(P.y, P.x, 0).normalize();
+    baseT2 = new THREE.Vector3(0, 0, 1);
+  } else if (mode === 'rotate') {
+    const r = Math.sinh(ROT_R);
+    const x = Math.cosh(ROT_R);
+    const c = Math.cos(rotAlpha);
+    const s = Math.sin(rotAlpha);
+    baseT1 = new THREE.Vector3(r, x * c, x * s).normalize();
+    baseT2 = new THREE.Vector3(0, -s, c).normalize();
+  } else {
+    let r = Math.acosh(Math.max(1.0, P.x));
+    let phi = Math.atan2(P.z, P.y);
+    baseT1 = new THREE.Vector3(Math.sinh(r), Math.cosh(r) * Math.cos(phi), Math.cosh(r) * Math.sin(phi)).normalize();
+    baseT2 = new THREE.Vector3(0, -Math.sin(phi), Math.cos(phi)).normalize();
+    if (r < 0.001) {
+      baseT1.set(0, 1, 0);
+      baseT2.set(0, 0, 1);
+    }
+  }
+
+  // Rotate basis by basisAngle (locked to 0 in XY-plane & Rotate modes)
+  const effAngle = mode === 'free' ? basisAngle : 0;
+  const cosA = Math.cos(effAngle);
+  const sinA = Math.sin(effAngle);
+  const T1 = new THREE.Vector3().addScaledVector(baseT1, cosA).addScaledVector(baseT2, sinA).normalize();
+  const T2 = new THREE.Vector3().addScaledVector(baseT1, -sinA).addScaledVector(baseT2, cosA).normalize();
+
+  // Orient Tangent Plane:
+  // Tangent plane is spanned by T1 and T2, normal is N
+  const rotMatrix = new THREE.Matrix4().makeBasis(T1, T2, N);
+  planeMesh.position.copy(P);
+  planeMesh.rotation.setFromRotationMatrix(rotMatrix);
+  planeMesh.scale.set(planeSize * 1.5, planeSize * 1.5, 1);
+
+  planeWireMesh.position.copy(P);
+  planeWireMesh.rotation.setFromRotationMatrix(rotMatrix);
+  planeWireMesh.scale.set(planeSize * 1.5, planeSize * 1.5, 1);
+
+  // Update Arrows
+  arrowT1.position.copy(P);
+  arrowT1.setDirection(T1);
+  arrowT1.setLength(planeSize * 0.72, 0.16, 0.052);
+
+  arrowT2.position.copy(P);
+  arrowT2.setDirection(T2);
+  arrowT2.setLength(planeSize * 0.72, 0.16, 0.052);
+
+  arrowN.position.copy(P);
+  arrowN.setDirection(N);
+  arrowN.setLength(planeSize * 0.78, 0.18, 0.058);
+
+  // Update Origin Ray
+  const posPoints = [new THREE.Vector3(0, 0, 0), P];
+  originLine.geometry.setFromPoints(posPoints);
+  originLine.computeLineDistances();
+
+  // Always show the full XY-plane hyperbola in XY-plane and Rotate modes
+  xyHyperbolaMesh.visible = (mode === 'xy' || mode === 'rotate');
+  rotHelpersGroup.visible = (mode === 'rotate');
+
+  // Update swept rotation arc in Rotate mode
+  if (mode === 'rotate') {
+    if (rotAlpha > 0.005) {
+      const sweptPts = [];
+      const segs = 32;
+      for (let s = 0; s <= segs; s++) {
+        const a = (s / segs) * rotAlpha;
+        sweptPts.push(new THREE.Vector3(Math.cosh(ROT_R), Math.sinh(ROT_R) * Math.cos(a), Math.sinh(ROT_R) * Math.sin(a)));
+      }
+      if (rotSweptArc.geometry) rotSweptArc.geometry.dispose();
+      rotSweptArc.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sweptPts), 32, 0.011, 8, false);
+      rotSweptArc.visible = true;
+    } else {
+      rotSweptArc.visible = false;
+    }
+  }
+
+  // Update Geodesic Traces (curves emanating from P in directions T1 & T2)
+  if (showTraces) {
+    const tracePts1 = [];
+    const tracePts2 = [];
+    const steps = 40;
+    const maxT = 1.2;
+
+    // Normalize T1 & T2 to unit Minkowski spacelike norm: y^2 + z^2 - x^2 = 1
+    // so gamma(t) = P * cosh(t) + V * sinh(t) lies EXACTLY on x^2 - y^2 - z^2 = 1
+    const sq1 = T1.y * T1.y + T1.z * T1.z - T1.x * T1.x;
+    const sq2 = T2.y * T2.y + T2.z * T2.z - T2.x * T2.x;
+    const V1 = T1.clone().multiplyScalar(sq1 > 1e-9 ? 1.0 / Math.sqrt(sq1) : 1.0);
+    const V2 = T2.clone().multiplyScalar(sq2 > 1e-9 ? 1.0 / Math.sqrt(sq2) : 1.0);
+
+    for (let s = -steps; s <= steps; s++) {
+      const t = (s / steps) * maxT;
+      if (mode !== 'xy') {
+        const p1 = new THREE.Vector3()
+          .copy(P).multiplyScalar(Math.cosh(t))
+          .addScaledVector(V1, Math.sinh(t));
+        tracePts1.push(p1);
+      }
+
+      const p2 = new THREE.Vector3()
+        .copy(P).multiplyScalar(Math.cosh(t))
+        .addScaledVector(V2, Math.sinh(t));
+      tracePts2.push(p2);
+    }
+    if (mode !== 'xy') {
+      if (traceLine1.geometry) traceLine1.geometry.dispose();
+      traceLine1.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tracePts1), 64, 0.0055, 8, false);
+      traceLine1.visible = true;
+    } else {
+      traceLine1.visible = false;
+    }
+    if (traceLine2.geometry) traceLine2.geometry.dispose();
+    traceLine2.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tracePts2), 64, 0.0055, 8, false);
+    traceLine2.visible = true;
+  } else {
+    traceLine1.visible = false;
+    traceLine2.visible = false;
+  }
+
+  planeMesh.visible = showPlane;
+  planeWireMesh.visible = showPlane;
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  tabFree.classList.toggle('active', mode === 'free');
+  tabXY.classList.toggle('active', mode === 'xy');
+  tabRot.classList.toggle('active', mode === 'rotate');
+  hudMainStats.style.display = (mode === 'rotate') ? 'none' : 'grid';
+  hudXYTangents.style.display = (mode === 'xy') ? 'grid' : 'none';
+  hudRotAngle.style.display = (mode === 'rotate') ? 'block' : 'none';
+  arcAngleLabel.style.display = (mode === 'rotate') ? 'block' : 'none';
+  bottomBar.style.display = (mode === 'rotate') ? 'flex' : 'none';
+
+  if (mode === 'free') {
+    hudPointVal.innerText = '(x, y, z)';
+    hudNormalVal.innerText = '(-x, y, z)';
+  } else if (mode === 'xy') {
+    hudPointVal.innerText = '(x, y, 0)';
+    hudNormalVal.innerText = '(-x, y, 0)';
+    hudT1Val.innerText = '(y, x, 0)';
+    hudT2Val.innerText = '(0, 0, 1)';
+    currentP.z = 0;
+    currentP.x = Math.sqrt(1 + currentP.y * currentP.y);
+  } else if (mode === 'rotate') {
+    currentP.set(Math.cosh(ROT_R), Math.sinh(ROT_R) * Math.cos(rotAlpha), Math.sinh(ROT_R) * Math.sin(rotAlpha));
+  }
+  updateTangentGeometry(currentP);
+}
+
+tabFree.addEventListener('click', () => setMode('free'));
+tabXY.addEventListener('click', () => setMode('xy'));
+tabRot.addEventListener('click', () => setMode('rotate'));
+
+// ==========================================
+// 5. Interaction & Animation Loop
+// ==========================================
+
+function onPointerMove(e) {
+  const rect = container.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObject(hypMesh);
+
+  if (intersects.length > 0 && mode !== 'rotate') {
+    isMouseIntersecting = true;
+    mouseHitPoint.copy(intersects[0].point);
+    if (mode === 'xy') {
+      mouseHitPoint.z = 0;
+      mouseHitPoint.x = Math.sqrt(1 + mouseHitPoint.y * mouseHitPoint.y);
+    }
+  } else {
+    isMouseIntersecting = false;
+  }
+}
+
+container.addEventListener('pointermove', onPointerMove);
+container.addEventListener('pointerleave', () => {
+  isMouseIntersecting = false;
+});
+
+// Controls
+alphaSlider.addEventListener('input', (e) => {
+  const deg = parseInt(e.target.value);
+  rotAlpha = (deg * Math.PI) / 180;
+  alphaVal.innerText = `${deg}° / ${ROT_THETA_DEG}°`;
+  currentP.set(Math.cosh(ROT_R), Math.sinh(ROT_R) * Math.cos(rotAlpha), Math.sinh(ROT_R) * Math.sin(rotAlpha));
+  updateTangentGeometry(currentP);
+});
+
+if (btnResetView) btnResetView.addEventListener('click', () => {
+  camera.position.set(0.6, 2.8, 4.2);
+  controls.target.set(1.4, 0, 0);
+  controls.update();
+});
+
+window.addEventListener('resize', () => {
+  const nw = container.clientWidth || wrapper.clientWidth || 1280;
+  const nh = container.clientHeight || wrapper.clientHeight || 720;
+  camera.aspect = nw / nh;
+  camera.updateProjectionMatrix();
+  renderer.setSize(nw, nh);
+});
+
+// Animation Loop
+function animate() {
+  requestAnimationFrame(animate);
+
+  controls.update();
+
+  if (mode === 'rotate') {
+    currentP.set(
+      Math.cosh(ROT_R),
+      Math.sinh(ROT_R) * Math.cos(rotAlpha),
+      Math.sinh(ROT_R) * Math.sin(rotAlpha)
+    );
+  } else if (isMouseIntersecting) {
+    // Smoothly damp toward mouse hit point
+    currentP.lerp(mouseHitPoint, 0.2);
+  } else {
+    // Smooth automatic orbit across the hyperboloid
+    autoTime += 0.012;
+    let targetX, targetY, targetZ;
+    if (mode === 'xy') {
+      targetY = 1.45 * Math.sin(autoTime * 0.85);
+      targetX = Math.sqrt(1 + targetY * targetY);
+      targetZ = 0;
+    } else {
+      const rOrbit = 0.75 + 0.45 * Math.sin(autoTime * 0.7);
+      const phiOrbit = autoTime * 0.5;
+      targetX = Math.cosh(rOrbit);
+      targetY = Math.sinh(rOrbit) * Math.cos(phiOrbit);
+      targetZ = Math.sinh(rOrbit) * Math.sin(phiOrbit);
+    }
+
+    currentP.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.08);
+  }
+
+  updateTangentGeometry(currentP);
+
+  // Project 3D midpoint of the rotation arc for the θ label in Tab 3
+  if (mode === 'rotate') {
+    const midA = ROT_THETA * 0.5;
+    const rLabel = Math.sinh(ROT_R) + 0.16;
+    const labelPos = new THREE.Vector3(Math.cosh(ROT_R), rLabel * Math.cos(midA), rLabel * Math.sin(midA));
+    labelPos.project(camera);
+    if (labelPos.z < 1) {
+      const cw = container.clientWidth || wrapper.clientWidth || 1280;
+      const ch = container.clientHeight || wrapper.clientHeight || 720;
+      arcAngleLabel.style.left = `${(labelPos.x * 0.5 + 0.5) * cw}px`;
+      arcAngleLabel.style.top = `${(-labelPos.y * 0.5 + 0.5) * ch}px`;
+      arcAngleLabel.style.display = 'block';
+    } else {
+      arcAngleLabel.style.display = 'none';
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// Start
+updateTangentGeometry(currentP);
+animate();
+
+</script>
+</body>
+</html>

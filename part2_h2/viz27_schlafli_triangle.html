@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Measuring Tilings & The Schläfli Triangle — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Left Interactive Canvas Area */
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 480px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Top Navigation Tabs */
+    #mode-tabs {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 4px;
+      box-shadow: none;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 16px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      color: var(--math-euclidean);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      box-shadow: none;
+    }
+
+    /* Floating Bottom Controls Panel */
+    #controls-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 8px 18px;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .control-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 140px;
+      height: 5px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card-hover);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+
+    .btn-toggle {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 5px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-toggle:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-toggle.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--surface-card-hover);
+    }
+
+    /* Floating Schläfli HUD in Tab 2 */
+    #schlafli-hud {
+      position: absolute;
+      top: 72px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      box-shadow: none;
+      width: 290px;
+      pointer-events: auto;
+    }
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 6px;
+      margin-bottom: 2px;
+    }
+    .hud-symbol {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--math-null);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+    .hud-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      padding: 2px 8px;
+      border-radius: var(--radius-xs);
+    }
+    .hud-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 4px;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .hud-label {
+      color: var(--text-muted);
+    }
+    .hud-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .highlight-amber { color: var(--math-null); }
+    .highlight-emerald { color: var(--math-dual); }
+    .highlight-blue { color: var(--math-euclidean); }
+    .hud-note {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: -3px;
+      line-height: 1.3;
+    }
+    .hud-divider {
+      width: 100%;
+      height: 1px;
+      background: var(--surface-card);
+      margin: 4px 0;
+    }
+    .hud-math {
+      background: var(--surface-card);
+      border: 1px solid color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 5px 8px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--math-null);
+      margin: 2px 0 4px 0;
+    }
+
+    /* Preset Buttons in Controls */
+    .btn-preset {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-preset:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-preset.active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <!-- Top Left Header -->
+      <div id="header-overlay">
+        <div class="badge">Chapter 2: ℍ² • Schläfli Triangle</div>
+        <h1 id="view-title">Scale Invariance is Broken</h1>
+      </div>
+
+      <!-- Top Mode Navigation Tabs -->
+      <div id="mode-tabs">
+        <button class="tab-btn active" id="tab-scale" onclick="switchMode('scale')">1. Non-Scale Invariant Space</button>
+        <button class="tab-btn" id="tab-schlafli" onclick="switchMode('schlafli')">2. Schläfli Triangle {6, 4}</button>
+      </div>
+
+      <!-- Floating Bottom Controls Panel -->
+      <div id="controls-panel">
+        <!-- Scale Mode Controls -->
+        <div id="controls-scale" style="display: flex; align-items: center; gap: 12px;">
+          <span class="control-label">Scale:</span>
+          <div class="slider-container">
+            <input type="range" id="scale-slider" min="0.10" max="0.94" step="0.005" value="0.55" oninput="onScaleSlider(this.value)">
+            <span id="scale-val-display" style="font-family: var(--font-mono); font-size: 11px; color: var(--math-euclidean); min-width: 36px;">0.55</span>
+          </div>
+          <div class="divider"></div>
+          <span class="control-label">Polygon:</span>
+          <button class="btn-toggle" id="btn-poly-3" onclick="setPolygonSides(3)">Triangle {3}</button>
+          <button class="btn-toggle active" id="btn-poly-4" onclick="setPolygonSides(4)">Square {4}</button>
+          <button class="btn-toggle" id="btn-poly-6" onclick="setPolygonSides(6)">Hexagon {6}</button>
+          <div class="divider"></div>
+          <button class="btn-toggle active" id="btn-scale-anim" onclick="toggleScaleAnimation()">Pulse Animation</button>
+        </div>
+
+        <!-- Schläfli Mode Controls -->
+        <div id="controls-schlafli" style="display: none; align-items: center; gap: 10px;">
+          <span class="control-label">Preset:</span>
+          <button class="btn-preset active" id="btn-sch-64" onclick="setSchlafliPreset(6, 4)">{6, 4}</button>
+          <button class="btn-preset" id="btn-sch-37" onclick="setSchlafliPreset(3, 7)">{3, 7}</button>
+          <button class="btn-preset" id="btn-sch-45" onclick="setSchlafliPreset(4, 5)">{4, 5}</button>
+          <button class="btn-preset" id="btn-sch-54" onclick="setSchlafliPreset(5, 4)">{5, 4}</button>
+          <button class="btn-preset" id="btn-sch-73" onclick="setSchlafliPreset(7, 3)">{7, 3}</button>
+
+          <div class="divider"></div>
+          <span class="control-label">Zoom:</span>
+          <button class="btn-toggle active" id="btn-zoom-focus" onclick="setSchlafliZoom(2.2)">2.2x Focus</button>
+          <button class="btn-toggle" id="btn-zoom-disk" onclick="setSchlafliZoom(1.0)">1.0x Full Disk</button>
+
+          <div class="divider"></div>
+          <button class="btn-toggle active" id="btn-toggle-tiling" onclick="toggleTilingBg()">Background Tiling</button>
+          <button class="btn-toggle active" id="btn-toggle-subtriangles" onclick="toggleSubtriangles()">2p Slices</button>
+          <button class="btn-toggle active" id="btn-toggle-hud" onclick="toggleHud()">Info Card</button>
+          <button class="btn-toggle" id="btn-reset-rot" onclick="resetRotation()">Reset</button>
+        </div>
+      </div>
+
+      <!-- Floating Schläfli HUD in Tab 2 -->
+      <div id="schlafli-hud" style="display: none;">
+        <div class="hud-header">
+          <div class="hud-symbol" id="hud-symbol">{6, 4}</div>
+          <div class="hud-badge">Fundamental Triangle</div>
+        </div>
+
+        <div class="hud-section-title">Side Lengths via Law of Cosines</div>
+        <div class="hud-math" id="hud-math-law"></div>
+        <div class="hud-row" style="margin-top: 4px;">
+          <span class="hud-label">Circumradius c = |OV|:</span>
+          <span class="hud-val highlight-amber" id="hud-len-c">1.1462</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">Inradius b = |OM|:</span>
+          <span class="hud-val highlight-blue" id="hud-len-b">0.8814</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">Half-edge a = |MV|:</span>
+          <span class="hud-val highlight-emerald" id="hud-len-a">0.6585</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">Full Edge 2a:</span>
+          <span class="hud-val highlight-emerald" id="hud-len-2a">1.3169</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // Canvas & State
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+  let dpr = window.devicePixelRatio || 1;
+  let canvasW = 0, canvasH = 0;
+
+  // Active Mode: 'scale' or 'schlafli'
+  let currentMode = 'scale';
+
+  // Mode 1: Scale Invariance State
+  let polySides = 4; // 3, 4, 6
+  let scaleDiskR = 0.55; // circumradius in Poincaré disk coordinates (0..1)
+  let isScaleAnimating = true; // Animates by default
+  let animTime = 0;
+
+  // Mode 2: Schläfli Triangle State
+  let schP = 6;
+  let schQ = 4;
+  let schlafliZoom = 2.2; // Default 2.2x zoom for clarity
+  let showTilingBg = true;
+  let showSubtriangles = true;
+  let showHud = true;
+  let rotAngle = 0;
+  let isDragging = false;
+  let lastMouse = { x: 0, y: 0 };
+
+  // Background tessellation cache for Mode 2
+  let cachedTilingTiles = [];
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvasW = rect.width;
+    canvasH = rect.height;
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = canvasW * dpr;
+    canvas.height = canvasH * dpr;
+    ctx.scale(dpr, dpr);
+    render();
+  }
+
+  window.addEventListener('resize', resize);
+
+  // Tab Navigation
+  function switchMode(mode) {
+    currentMode = mode;
+    document.getElementById('tab-scale').classList.toggle('active', mode === 'scale');
+    document.getElementById('tab-schlafli').classList.toggle('active', mode === 'schlafli');
+
+    document.getElementById('controls-scale').style.display = (mode === 'scale') ? 'flex' : 'none';
+    document.getElementById('controls-schlafli').style.display = (mode === 'schlafli') ? 'flex' : 'none';
+
+    const hud = document.getElementById('schlafli-hud');
+    if (hud) hud.style.display = (mode === 'schlafli' && showHud) ? 'flex' : 'none';
+
+    if (mode === 'scale') {
+      document.getElementById('view-title').innerText = 'Scale Invariance is Broken';
+    } else {
+      document.getElementById('view-title').innerText = 'The Schläfli Triangle {p, q}';
+      rebuildTilingBackground();
+    }
+    updateUI();
+    render();
+  }
+
+  function setSchlafliZoom(z) {
+    schlafliZoom = z;
+    const btnFocus = document.getElementById('btn-zoom-focus');
+    const btnDisk = document.getElementById('btn-zoom-disk');
+    if (btnFocus) btnFocus.classList.toggle('active', z > 1.5);
+    if (btnDisk) btnDisk.classList.toggle('active', z <= 1.5);
+    render();
+  }
+
+  function toggleHud() {
+    showHud = !showHud;
+    const hud = document.getElementById('schlafli-hud');
+    if (hud) hud.style.display = (showHud && currentMode === 'schlafli') ? 'flex' : 'none';
+    const btn = document.getElementById('btn-toggle-hud');
+    if (btn) btn.classList.toggle('active', showHud);
+  }
+
+  // Polygon Selector for Mode 1
+  function setPolygonSides(p) {
+    polySides = p;
+    document.querySelectorAll('#controls-scale .btn-toggle').forEach(b => {
+      if (b.id.startsWith('btn-poly-')) b.classList.remove('active');
+    });
+    const btn = document.getElementById(`btn-poly-${p}`);
+    if (btn) btn.classList.add('active');
+    updateUI();
+    render();
+  }
+
+  function onScaleSlider(val) {
+    scaleDiskR = parseFloat(val);
+    document.getElementById('scale-val-display').innerText = scaleDiskR.toFixed(2);
+    isScaleAnimating = false;
+    document.getElementById('btn-scale-anim').classList.remove('active');
+    updateUI();
+    render();
+  }
+
+  function toggleScaleAnimation() {
+    isScaleAnimating = !isScaleAnimating;
+    document.getElementById('btn-scale-anim').classList.toggle('active', isScaleAnimating);
+  }
+
+  function jumpToAngle(targetDeg, label) {
+    const targetRad = (targetDeg * Math.PI) / 180;
+    let low = 0.05, high = 0.96;
+    for (let iter = 0; iter < 40; iter++) {
+      const mid = (low + high) / 2;
+      const R = 2 * Math.atanh(mid);
+      const sinHalfTheta = Math.cos(Math.PI / polySides) / Math.sqrt(1 + Math.pow(Math.sinh(R), 2) * Math.pow(Math.sin(Math.PI / polySides), 2));
+      const theta = 2 * Math.asin(Math.min(1.0, Math.max(0.0, sinHalfTheta)));
+      if (theta > targetRad) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    scaleDiskR = (low + high) / 2;
+    document.getElementById('scale-slider').value = scaleDiskR;
+    document.getElementById('scale-val-display').innerText = scaleDiskR.toFixed(2);
+    updateUI();
+    render();
+  }
+
+  // Mode 2: Schläfli Presets
+  function setSchlafliPreset(p, q) {
+    schP = p;
+    schQ = q;
+    document.querySelectorAll('#controls-schlafli .btn-preset').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(`btn-sch-${p}${q}`);
+    if (btn) btn.classList.add('active');
+    rebuildTilingBackground();
+    updateUI();
+    render();
+  }
+
+  function toggleTilingBg() {
+    showTilingBg = !showTilingBg;
+    document.getElementById('btn-toggle-tiling').classList.toggle('active', showTilingBg);
+    render();
+  }
+
+  function toggleSubtriangles() {
+    showSubtriangles = !showSubtriangles;
+    document.getElementById('btn-toggle-subtriangles').classList.toggle('active', showSubtriangles);
+    render();
+  }
+
+  function resetRotation() {
+    rotAngle = 0;
+    render();
+  }
+
+  // ----------------------------------------------------
+  // Hyperbolic Geometry Math Helpers
+  // ----------------------------------------------------
+
+  function traceGeodesic(ctx, A, B, centerPx, R_disk) {
+    const x1 = A.u, y1 = A.v;
+    const x2 = B.u, y2 = B.v;
+
+    const cross = x1 * y2 - y1 * x2;
+    if (Math.abs(cross) < 1e-5) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+
+    const normA2 = x1 * x1 + y1 * y1;
+    if (normA2 < 1e-6) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const x3 = x1 / normA2;
+    const y3 = y1 / normA2;
+
+    const D = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+    if (Math.abs(D) < 1e-7) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+
+    const sq1 = x1 * x1 + y1 * y1;
+    const sq2 = x2 * x2 + y2 * y2;
+    const sq3 = x3 * x3 + y3 * y3;
+
+    const cx = (sq1 * (y2 - y3) + sq2 * (y3 - y1) + sq3 * (y1 - y2)) / D;
+    const cy = (sq1 * (x3 - x2) + sq2 * (x1 - x3) + sq3 * (x2 - x1)) / D;
+    const r = Math.sqrt((x1 - cx) * (x1 - cx) + (y1 - cy) * (y1 - cy));
+
+    const canvasCx = centerPx.x + cx * R_disk;
+    const canvasCy = centerPx.y - cy * R_disk;
+    const canvasR = r * R_disk;
+
+    const a1 = Math.atan2((centerPx.y - y1 * R_disk) - canvasCy, (centerPx.x + x1 * R_disk) - canvasCx);
+    const a2 = Math.atan2((centerPx.y - y2 * R_disk) - canvasCy, (centerPx.x + x2 * R_disk) - canvasCx);
+
+    let diff = a2 - a1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+
+    const counterClockwise = (diff < 0);
+    ctx.arc(canvasCx, canvasCy, canvasR, a1, a2, counterClockwise);
+  }
+
+  function hPt(x, y, z) { return { x, y, z }; }
+  function hDot(a, b) { return a.x * b.x - a.y * b.y - a.z * b.z; }
+  function hCross(a, b) {
+    const nx = a.y * b.z - a.z * b.y;
+    const ny = -(a.z * b.x - a.x * b.z);
+    const nz = -(a.x * b.y - a.y * b.x);
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+  function hReflect(p, n) {
+    const dot = hDot(p, n);
+    return {
+      x: p.x + 2.0 * dot * n.x,
+      y: p.y + 2.0 * dot * n.y,
+      z: p.z + 2.0 * dot * n.z
+    };
+  }
+  function hToPoincare(p) {
+    const denom = 1.0 + p.x;
+    return { u: p.y / denom, v: p.z / denom };
+  }
+
+  function rebuildTilingBackground() {
+    const p = schP, q = schQ;
+    const alpha = Math.PI / p;
+    const beta = Math.PI / q;
+    const cotAlpha = 1.0 / Math.tan(alpha);
+    const tanBeta = Math.tan(beta);
+    const coshR = cotAlpha / tanBeta;
+
+    if (coshR <= 1.0) {
+      cachedTilingTiles = [];
+      return;
+    }
+
+    const R = Math.acosh(coshR);
+    const sinhR = Math.sinh(R);
+
+    const centralVerts = [];
+    for (let k = 0; k < p; k++) {
+      const angle = (2 * Math.PI * k) / p;
+      centralVerts.push(hPt(coshR, sinhR * Math.cos(angle), sinhR * Math.sin(angle)));
+    }
+
+    const tiles = [];
+    const visited = new Set();
+    function keyPt(pt) {
+      const pd = hToPoincare(pt);
+      return `${Math.round(pd.u * 300)},${Math.round(pd.v * 300)}`;
+    }
+
+    const rootTile = { center: hPt(1, 0, 0), verts: centralVerts, depth: 0 };
+    visited.add(keyPt(rootTile.center));
+    tiles.push(rootTile);
+
+    let currentLayer = [rootTile];
+    const maxDepth = (p >= 6 || q >= 6) ? 2 : 3;
+
+    for (let d = 1; d <= maxDepth; d++) {
+      const nextLayer = [];
+      for (const tile of currentLayer) {
+        const nV = tile.verts.length;
+        for (let i = 0; i < nV; i++) {
+          const v1 = tile.verts[i];
+          const v2 = tile.verts[(i + 1) % nV];
+          const n = hCross(v1, v2);
+          if (!n) continue;
+
+          const nCenter = hReflect(tile.center, n);
+          const k = keyPt(nCenter);
+          if (!visited.has(k)) {
+            visited.add(k);
+            const nVerts = tile.verts.map(v => hReflect(v, n));
+            const nTile = { center: nCenter, verts: nVerts, depth: d };
+            tiles.push(nTile);
+            nextLayer.push(nTile);
+          }
+        }
+      }
+      currentLayer = nextLayer;
+    }
+
+    cachedTilingTiles = tiles;
+  }
+
+  // ----------------------------------------------------
+  // Render Loop
+  // ----------------------------------------------------
+
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    const minDim = Math.min(canvasW, canvasH);
+    const R_disk = minDim * 0.44;
+
+    if (currentMode === 'scale') {
+      const centerPx = {
+        x: canvasW / 2,
+        y: canvasH / 2
+      };
+
+      // 1. Draw Poincaré Disk Background
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+      ctx.fillStyle = '#050914';
+      ctx.fill();
+      ctx.clip(); // Clip everything to disk boundary
+
+      const grad = ctx.createRadialGradient(centerPx.x, centerPx.y, 0, centerPx.x, centerPx.y, R_disk);
+      grad.addColorStop(0, 'rgba(14, 116, 144, 0.08)');
+      grad.addColorStop(0.75, 'rgba(30, 58, 138, 0.04)');
+      grad.addColorStop(1, '#020617');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      renderScaleMode(centerPx, R_disk);
+      ctx.restore();
+
+      // 2. Crisp boundary ring at infinity ∂𝔻
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+
+      // Subtle golden infinity label
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 11px 'JetBrains Mono', monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillText('Boundary at Infinity ∂𝔻', centerPx.x + R_disk - 12, centerPx.y + R_disk - 14);
+      ctx.restore();
+    } else {
+      renderSchlafliMode(R_disk);
+    }
+  }
+
+  // ----------------------------------------------------
+  // MODE 1: Scale Invariance Broken
+  // ----------------------------------------------------
+  function renderScaleMode(centerPx, R_disk) {
+    const p = polySides;
+    const r = scaleDiskR;
+    const R = 2 * Math.atanh(r);
+
+    // Vertices in Poincaré Disk coordinates (u, v)
+    const verts = [];
+    for (let k = 0; k < p; k++) {
+      const ang = (2 * Math.PI * k) / p;
+      verts.push({ u: r * Math.cos(ang), v: r * Math.sin(ang) });
+    }
+
+    // 1. Draw Inward-Curving Hyperbolic Polygon Fill
+    ctx.save();
+    ctx.beginPath();
+    const startX = centerPx.x + verts[0].u * R_disk;
+    const startY = centerPx.y - verts[0].v * R_disk;
+    ctx.moveTo(startX, startY);
+
+    for (let k = 0; k < p; k++) {
+      const v1 = verts[k];
+      const v2 = verts[(k + 1) % p];
+      traceGeodesic(ctx, v1, v2, centerPx, R_disk);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.fill();
+
+    // 2. Draw Geodesic Edges
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Draw Faint Euclidean Straight Edges for Comparison (Dashed)
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let k = 0; k < p; k++) {
+      const px = centerPx.x + verts[k].u * R_disk;
+      const py = centerPx.y - verts[k].v * R_disk;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Draw Center Origin Point O
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, 4, 0, 2 * Math.PI);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fill();
+
+    // Radial spokes to vertices (faint)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < p; k++) {
+      ctx.beginPath();
+      ctx.moveTo(centerPx.x, centerPx.y);
+      ctx.lineTo(centerPx.x + verts[k].u * R_disk, centerPx.y - verts[k].v * R_disk);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5. Measure and Draw Interior Angles at Vertices
+    const sinHalfTheta = Math.cos(Math.PI / p) / Math.sqrt(1 + Math.pow(Math.sinh(R), 2) * Math.pow(Math.sin(Math.PI / p), 2));
+    const thetaRad = 2 * Math.asin(Math.min(1.0, Math.max(0.0, sinHalfTheta)));
+    const thetaDeg = (thetaRad * 180) / Math.PI;
+
+    // Draw Golden Beads at Vertices and Angle Readouts
+    for (let k = 0; k < p; k++) {
+      const vx = centerPx.x + verts[k].u * R_disk;
+      const vy = centerPx.y - verts[k].v * R_disk;
+      const ang = (2 * Math.PI * k) / p;
+
+      // Golden bead
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(vx, vy, 6, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fbbf24';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 10;
+      ctx.fill();
+
+      // Vertex angle label
+      const labelOffset = 24;
+      const lx = vx + Math.cos(ang) * labelOffset;
+      const ly = vy - Math.sin(ang) * labelOffset;
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = `700 12px 'JetBrains Mono', monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`θ = ${thetaDeg.toFixed(1)}°`, lx, ly);
+      ctx.restore();
+    }
+  }
+
+  // ----------------------------------------------------
+  // MODE 2: The Schläfli Triangle (Zoomed & Decluttered)
+  // ----------------------------------------------------
+  function renderSchlafliMode(baseR_disk) {
+    const p = schP, q = schQ;
+    const alpha = Math.PI / p; // Angle at center O
+    const beta = Math.PI / q;  // Angle at vertex V
+
+    const cotAlpha = 1.0 / Math.tan(alpha);
+    const tanBeta = Math.tan(beta);
+    const coshC = cotAlpha / tanBeta;
+    const c = Math.acosh(coshC); // Circumradius (O to V)
+    const rV = Math.tanh(c / 2); // Radius in disk
+
+    const coshA = Math.cos(alpha) / Math.sin(beta);
+    const a = Math.acosh(coshA); // Half-edge (M to V)
+
+    const coshB = Math.cos(beta) / Math.sin(alpha);
+    const b = Math.acosh(coshB); // Apothem (O to M)
+    const rM = Math.tanh(b / 2); // Disk radius to M
+
+    const effR_disk = baseR_disk * schlafliZoom;
+
+    // Centroid of the fundamental Schläfli triangle in Poincaré disk coords
+    const midAng = rotAngle + alpha * 0.45;
+    const midDist = (rM + rV) * 0.38;
+    const triCenterU = midDist * Math.cos(midAng);
+    const triCenterV = midDist * Math.sin(midAng);
+
+    // Center offset: when zoomed in, center the triangle nicely on the canvas
+    let effCenter;
+    if (schlafliZoom > 1.2) {
+      const targetCanvasX = canvasW * 0.44;
+      const targetCanvasY = canvasH * 0.52;
+      effCenter = {
+        x: targetCanvasX - triCenterU * effR_disk * 0.65,
+        y: targetCanvasY + triCenterV * effR_disk * 0.65
+      };
+    } else {
+      effCenter = {
+        x: canvasW * 0.5,
+        y: canvasH * 0.5
+      };
+    }
+
+    // 1. Draw Poincaré Disk Background & Clip
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(effCenter.x, effCenter.y, effR_disk, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+    ctx.clip(); // Clip to disk boundary
+
+    const grad = ctx.createRadialGradient(effCenter.x, effCenter.y, 0, effCenter.x, effCenter.y, effR_disk);
+    grad.addColorStop(0, 'rgba(14, 116, 144, 0.08)');
+    grad.addColorStop(0.75, 'rgba(30, 58, 138, 0.04)');
+    grad.addColorStop(1, '#020617');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 2. Draw Background Tiling if enabled
+    if (showTilingBg && cachedTilingTiles.length > 0) {
+      ctx.save();
+      const cosR = Math.cos(rotAngle);
+      const sinR = Math.sin(rotAngle);
+      cachedTilingTiles.forEach(tile => {
+        if (tile.depth === 0) return; // Skip central tile
+        const nV = tile.verts.length;
+        const pVerts = tile.verts.map(v => {
+          const pd = hToPoincare(v);
+          return {
+            u: pd.u * cosR - pd.v * sinR,
+            v: pd.u * sinR + pd.v * cosR
+          };
+        });
+
+        ctx.beginPath();
+        const startX = effCenter.x + pVerts[0].u * effR_disk;
+        const startY = effCenter.y - pVerts[0].v * effR_disk;
+        ctx.moveTo(startX, startY);
+        for (let i = 0; i < nV; i++) {
+          traceGeodesic(ctx, pVerts[i], pVerts[(i + 1) % nV], effCenter, effR_disk);
+        }
+        ctx.closePath();
+        ctx.fillStyle = tile.depth === 1 ? 'rgba(30, 58, 138, 0.12)' : 'rgba(15, 23, 42, 0.22)';
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 3. Central Polygon Vertices & Midpoints
+    const polyVerts = [];
+    const polyMids = [];
+    for (let k = 0; k < p; k++) {
+      const angV = (2 * Math.PI * k) / p + rotAngle;
+      const angM = (2 * Math.PI * (k + 0.5)) / p + rotAngle;
+      polyVerts.push({ u: rV * Math.cos(angV), v: rV * Math.sin(angV) });
+      polyMids.push({ u: rM * Math.cos(angM), v: rM * Math.sin(angM) });
+    }
+
+    // 4. Draw All 2p Reflection Sub-Triangles if enabled
+    if (showSubtriangles) {
+      ctx.save();
+      for (let k = 0; k < p; k++) {
+        const V1 = polyVerts[k];
+        const M = polyMids[k];
+        const V2 = polyVerts[(k + 1) % p];
+
+        // Triangle 1: (O, V1, M)
+        ctx.beginPath();
+        ctx.moveTo(effCenter.x, effCenter.y);
+        ctx.lineTo(effCenter.x + V1.u * effR_disk, effCenter.y - V1.v * effR_disk);
+        traceGeodesic(ctx, V1, M, effCenter, effR_disk);
+        ctx.lineTo(effCenter.x, effCenter.y);
+        ctx.fillStyle = (k % 2 === 0) ? 'rgba(56, 189, 248, 0.07)' : 'rgba(168, 85, 247, 0.07)';
+        ctx.fill();
+
+        // Triangle 2: (O, M, V2)
+        ctx.beginPath();
+        ctx.moveTo(effCenter.x, effCenter.y);
+        ctx.lineTo(effCenter.x + M.u * effR_disk, effCenter.y - M.v * effR_disk);
+        traceGeodesic(ctx, M, V2, effCenter, effR_disk);
+        ctx.lineTo(effCenter.x, effCenter.y);
+        ctx.fillStyle = (k % 2 === 0) ? 'rgba(168, 85, 247, 0.07)' : 'rgba(56, 189, 248, 0.07)';
+        ctx.fill();
+
+        // Spoke lines
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(effCenter.x, effCenter.y);
+        ctx.lineTo(effCenter.x + V1.u * effR_disk, effCenter.y - V1.v * effR_disk);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(effCenter.x, effCenter.y);
+        ctx.lineTo(effCenter.x + M.u * effR_disk, effCenter.y - M.v * effR_disk);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 5. Central Polygon Outline
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(effCenter.x + polyVerts[0].u * effR_disk, effCenter.y - polyVerts[0].v * effR_disk);
+    for (let k = 0; k < p; k++) {
+      traceGeodesic(ctx, polyVerts[k], polyVerts[(k + 1) % p], effCenter, effR_disk);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. HIGHLIGHT PRIMARY SCHLÄFLI TRIANGLE: O(0, 0), V, M
+    // V is at the polygon vertex (rotAngle), M is at the edge midpoint (rotAngle + alpha)
+    const O_pt = { u: 0, v: 0 };
+    const V_pt = { u: rV * Math.cos(rotAngle), v: rV * Math.sin(rotAngle) };
+    const M_pt = { u: rM * Math.cos(rotAngle + alpha), v: rM * Math.sin(rotAngle + alpha) };
+
+    const ox = effCenter.x, oy = effCenter.y;
+    const vx = effCenter.x + V_pt.u * effR_disk, vy = effCenter.y - V_pt.v * effR_disk;
+    const mx = effCenter.x + M_pt.u * effR_disk, my = effCenter.y - M_pt.v * effR_disk;
+
+    // Fill Primary Schläfli Triangle (O -> V -> M -> O)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(vx, vy);
+    traceGeodesic(ctx, V_pt, M_pt, effCenter, effR_disk);
+    ctx.lineTo(ox, oy);
+    ctx.closePath();
+
+    const schGrad = ctx.createLinearGradient(ox, oy, (mx + vx) / 2, (my + vy) / 2);
+    schGrad.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+    schGrad.addColorStop(1, 'rgba(56, 189, 248, 0.35)');
+    ctx.fillStyle = schGrad;
+    ctx.fill();
+
+    // Glowing Golden Edges
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.restore();
+
+    // 7. Coordinate vectors for labels and symbols
+    const dOV = { x: vx - ox, y: vy - oy };
+    const lenOV = Math.sqrt(dOV.x * dOV.x + dOV.y * dOV.y) || 1;
+    const uOV = { x: dOV.x / lenOV, y: dOV.y / lenOV };
+
+    const dOM = { x: mx - ox, y: my - oy };
+    const lenOM = Math.sqrt(dOM.x * dOM.x + dOM.y * dOM.y) || 1;
+    const uOM = { x: dOM.x / lenOM, y: dOM.y / lenOM };
+
+    const dMV = { x: vx - mx, y: vy - my };
+    const lenMV = Math.sqrt(dMV.x * dMV.x + dMV.y * dMV.y) || 1;
+    const uMV = { x: dMV.x / lenMV, y: dMV.y / lenMV };
+
+    // 8. Right-Angle Box at M (Midpoint) - Inside corner along MO and MV
+    ctx.save();
+    const rightBoxSize = Math.min(18, lenMV * 0.16);
+    const cornerP1 = { x: mx - uOM.x * rightBoxSize, y: my - uOM.y * rightBoxSize };
+    const cornerP2 = {
+      x: mx - uOM.x * rightBoxSize + uMV.x * rightBoxSize,
+      y: my - uOM.y * rightBoxSize + uMV.y * rightBoxSize
+    };
+    const cornerP3 = { x: mx + uMV.x * rightBoxSize, y: my + uMV.y * rightBoxSize };
+
+    ctx.beginPath();
+    ctx.moveTo(cornerP1.x, cornerP1.y);
+    ctx.lineTo(cornerP2.x, cornerP2.y);
+    ctx.lineTo(cornerP3.x, cornerP3.y);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 9. Angle Arcs
+    ctx.save();
+    // Center Arc at O (π/p)
+    const arcRadO = Math.min(50, lenOM * 0.28);
+    ctx.beginPath();
+    ctx.arc(ox, oy, arcRadO, -rotAngle, -(rotAngle + alpha), true);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Vertex Arc at V (π/q)
+    const arcRadV = Math.min(40, lenMV * 0.28);
+    const voAng = Math.atan2(oy - vy, ox - vx);
+    const vmAng = Math.atan2(my - vy, mx - vx);
+    ctx.beginPath();
+    ctx.arc(vx, vy, arcRadV, voAng, vmAng, false);
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // 10. LABELS (Mathematically separated into clear external quadrants)
+
+    // A. Center Angle (O): placed along interior bisector at comfortable distance
+    const bisO = { x: (uOM.x + uOV.x), y: (uOM.y + uOV.y) };
+    const lenBisO = Math.sqrt(bisO.x * bisO.x + bisO.y * bisO.y) || 1;
+    const uBisO = { x: bisO.x / lenBisO, y: bisO.y / lenBisO };
+    const lblDistO = arcRadO + 28;
+    drawPillLabel(ctx, ox + uBisO.x * lblDistO, oy + uBisO.y * lblDistO, `τ/${2 * p} = ${((alpha * 180) / Math.PI).toFixed(0)}°`, '#fbbf24', 'Center (O)');
+
+    // B. Vertex Angle (V): placed OUTSIDE triangle along radial continuation of OV
+    const lblDistV = 40;
+    drawPillLabel(ctx, vx + uOV.x * lblDistV, vy + uOV.y * lblDistV, `τ/${2 * q} = ${((beta * 180) / Math.PI).toFixed(0)}°`, '#34d399', 'Vertex (V)');
+
+    // C. Right Angle (M): placed OUTSIDE triangle pointing away from interior
+    const extM = { x: uOM.x - uMV.x, y: uOM.y - uMV.y };
+    const lenExtM = Math.sqrt(extM.x * extM.x + extM.y * extM.y) || 1;
+    const uExtM = { x: extM.x / lenExtM, y: extM.y / lenExtM };
+    const lblDistM = 40;
+    drawPillLabel(ctx, mx + uExtM.x * lblDistM, my + uExtM.y * lblDistM, `τ/4 = 90°`, '#38bdf8', 'Right Angle (M)');
+
+    // D. Side Length Badges (Along segments, offset to the outside)
+    // Hypotenuse c = |OV| (Circumradius): offset to the exterior (right normal to uOV)
+    const midOV = { x: (ox + vx) / 2, y: (oy + vy) / 2 };
+    const normOV = { x: uOV.y, y: -uOV.x }; // Right normal pointing away from M
+    drawLengthBadge(ctx, midOV.x + normOV.x * 24, midOV.y + normOV.y * 24, `c = ${c.toFixed(3)}`, '#fbbf24');
+
+    // Apothem b = |OM|: offset to the exterior (left normal to uOM)
+    const midOM = { x: (ox + mx) / 2, y: (oy + my) / 2 };
+    const normOM = { x: -uOM.y, y: uOM.x }; // Left normal pointing away from V
+    drawLengthBadge(ctx, midOM.x + normOM.x * 24, midOM.y + normOM.y * 24, `b = ${b.toFixed(3)}`, '#38bdf8');
+
+    // Half-edge a = |MV|: offset outward away from origin O
+    const midMV = { x: (mx + vx) / 2, y: (my + vy) / 2 };
+    const dOutMV = { x: midMV.x - ox, y: midMV.y - oy };
+    const lenOutMV = Math.sqrt(dOutMV.x * dOutMV.x + dOutMV.y * dOutMV.y) || 1;
+    const uOutMV = { x: dOutMV.x / lenOutMV, y: dOutMV.y / lenOutMV };
+    drawLengthBadge(ctx, midMV.x + uOutMV.x * 24, midMV.y + uOutMV.y * 24, `a = ${a.toFixed(3)}`, '#34d399');
+
+    // E. Glowing Beads at O, M, V
+    [ { x: ox, y: oy, col: '#fbbf24', name: 'O' },
+      { x: mx, y: my, col: '#38bdf8', name: 'M' },
+      { x: vx, y: vy, col: '#34d399', name: 'V' }
+    ].forEach(pt => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 6.5, 0, 2 * Math.PI);
+      ctx.fillStyle = pt.col;
+      ctx.shadowColor = pt.col;
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.restore(); // end of disk clip
+
+    // 11. Boundary ring at infinity ∂𝔻 (drawn when within view)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(effCenter.x, effCenter.y, effR_disk, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+
+    if (schlafliZoom <= 1.3) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 11px 'JetBrains Mono', monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillText('Boundary at Infinity ∂𝔻', effCenter.x + effR_disk - 12, effCenter.y + effR_disk - 14);
+    }
+    ctx.restore();
+  }
+
+  function drawPillLabel(ctx, x, y, text, color, subtext) {
+    ctx.save();
+    ctx.font = `700 11px 'JetBrains Mono', monospace`;
+    const w1 = ctx.measureText(text).width;
+    ctx.font = `600 9px 'Inter', sans-serif`;
+    const w2 = subtext ? ctx.measureText(subtext).width : 0;
+    const boxW = Math.max(w1, w2) + 16;
+    const boxH = subtext ? 30 : 20;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = 8;
+
+    ctx.beginPath();
+    ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = `700 11px 'JetBrains Mono', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, subtext ? y - 5 : y);
+
+    if (subtext) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 9px 'Inter', sans-serif`;
+      ctx.fillText(subtext, x, y + 8);
+    }
+    ctx.restore();
+  }
+
+  function drawLengthBadge(ctx, x, y, text, color) {
+    ctx.save();
+    ctx.font = `600 10.5px 'JetBrains Mono', monospace`;
+    const w = ctx.measureText(text).width + 12;
+    const h = 18;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, 9999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // ----------------------------------------------------
+  // UI & KaTeX Updates
+  // ----------------------------------------------------
+
+  function updateUI() {
+    if (currentMode === 'scale') {
+      const p = polySides;
+      const r = scaleDiskR;
+      const R = 2 * Math.atanh(r);
+
+      const sinHalfTheta = Math.cos(Math.PI / p) / Math.sqrt(1 + Math.pow(Math.sinh(R), 2) * Math.pow(Math.sin(Math.PI / p), 2));
+      const thetaRad = 2 * Math.asin(Math.min(1.0, Math.max(0.0, sinHalfTheta)));
+      const thetaDeg = (thetaRad * 180) / Math.PI;
+      const defect = (p - 2) * Math.PI - p * thetaRad;
+
+      const elR = document.getElementById('stat-r-val');
+      if (elR) elR.innerText = R.toFixed(2);
+      const elTheta = document.getElementById('stat-theta-val');
+      if (elTheta) elTheta.innerText = `${thetaDeg.toFixed(1)}°`;
+      const elDefect = document.getElementById('stat-defect-val');
+      if (elDefect) elDefect.innerText = `${defect.toFixed(2)} rad`;
+    } else {
+      const p = schP, q = schQ;
+      const alpha = Math.PI / p;
+      const beta = Math.PI / q;
+
+      const cotAlpha = 1.0 / Math.tan(alpha);
+      const tanBeta = Math.tan(beta);
+      const coshC = cotAlpha / tanBeta;
+      const c = Math.acosh(coshC);
+
+      const coshA = Math.cos(alpha) / Math.sin(beta);
+      const a = Math.acosh(coshA);
+
+      const coshB = Math.cos(beta) / Math.sin(alpha);
+      const b = Math.acosh(coshB);
+
+      const elSym = document.getElementById('hud-symbol');
+      if (elSym) elSym.innerText = `{${p}, ${q}}`;
+
+      const elLenC = document.getElementById('hud-len-c');
+      if (elLenC) elLenC.innerText = c.toFixed(4);
+
+      const elLenB = document.getElementById('hud-len-b');
+      if (elLenB) elLenB.innerText = b.toFixed(4);
+
+      const elLenA = document.getElementById('hud-len-a');
+      if (elLenA) elLenA.innerText = a.toFixed(4);
+
+      const elLen2A = document.getElementById('hud-len-2a');
+      if (elLen2A) elLen2A.innerText = (2 * a).toFixed(4);
+
+      const elMath = document.getElementById('hud-math-law');
+      if (elMath && window.katex) {
+        katex.render(
+          `\\cosh c = \\cot\\frac{\\tau}{2p}\\cot\\frac{\\tau}{2q},\\; \\cosh a = \\frac{\\cos(\\tau/2p)}{\\sin(\\tau/2q)}`,
+          elMath,
+          { throwOnError: false }
+        );
+      }
+    }
+  }
+
+  // ----------------------------------------------------
+  // Mouse Dragging & Animation Loop
+  // ----------------------------------------------------
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (currentMode === 'schlafli') {
+      isDragging = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (isDragging && currentMode === 'schlafli') {
+      const dx = e.clientX - lastMouse.x;
+      rotAngle += dx * 0.008;
+      lastMouse = { x: e.clientX, y: e.clientY };
+      render();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (currentMode === 'schlafli') {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.2 : 0.2;
+      schlafliZoom = Math.max(1.0, Math.min(3.5, schlafliZoom + delta));
+      const btnFocus = document.getElementById('btn-zoom-focus');
+      const btnDisk = document.getElementById('btn-zoom-disk');
+      if (btnFocus) btnFocus.classList.toggle('active', schlafliZoom > 1.5);
+      if (btnDisk) btnDisk.classList.toggle('active', schlafliZoom <= 1.5);
+      render();
+    }
+  }, { passive: false });
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    if (currentMode === 'scale' && isScaleAnimating) {
+      animTime += 0.025;
+      scaleDiskR = 0.20 + 0.65 * (0.5 + 0.5 * Math.sin(animTime));
+      document.getElementById('scale-slider').value = scaleDiskR;
+      document.getElementById('scale-val-display').innerText = scaleDiskR.toFixed(2);
+      updateUI();
+      render();
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    resize();
+    rebuildTilingBackground();
+    updateUI();
+    animate();
+  });
+</script>
+
+</body>
+</html>

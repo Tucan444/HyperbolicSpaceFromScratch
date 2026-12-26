@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mean, Variance & STD — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 740px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 5px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-shadow: none;
+    }
+
+    /* Live HUD Cards (Top Right) */
+    #hud-cards-container {
+      position: absolute;
+      top: 22px;
+      right: 28px;
+      width: 320px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: none;
+    }
+    .hud-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: none;
+      transition: all 0.2s ease;
+    }
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hud-row + .hud-row {
+      border-top: 1px solid var(--border-default);
+      padding-top: 6px;
+    }
+    .hud-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hud-sym {
+      text-transform: none;
+    }
+    .hud-card-val {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    /* Left side info box for explaining the current mode */
+    #mode-info-card {
+      position: absolute;
+      bottom: 82px;
+      left: 28px;
+      max-width: 380px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 12px 14px;
+      box-shadow: none;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .mode-info-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-euclidean);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+    }
+    .mode-info-body {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .mode-math-snippet {
+      margin: 6px 0 2px;
+      text-align: center;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 5px 8px;
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 11px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+    .btn-preset {
+      padding: 2px 7px;
+      font-size: 10px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .btn-preset:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .slider-label {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 32px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 95px;
+      height: 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Header overlay -->
+    <div id="header-overlay">
+      <div class="badge">
+        <span>Chapter 2: ℍ²</span>
+        <span style="opacity: 0.4;">•</span>
+        <span>Hyperbolic Statistics</span>
+      </div>
+      <div class="title" id="header-title">Mean, Variance & STD</div>
+    </div>
+
+    <!-- Live HUD card (Top Right) -->
+    <div id="hud-cards-container">
+      <div class="hud-card" style="border-left: 3px solid var(--math-euclidean);">
+        <div class="hud-row" id="card-mean">
+          <div class="hud-card-label">
+            <span style="color: var(--math-euclidean);">★</span> Hyperbolic Mean <span id="sym-mean" class="hud-sym"></span>
+          </div>
+          <div class="hud-card-val" id="val-mean" style="color: var(--math-euclidean);">(0.00, 0.00)</div>
+        </div>
+
+        <div class="hud-row" id="card-std">
+          <div class="hud-card-label">
+            <span style="color: var(--math-null);">●</span> Std Deviation <span id="sym-std" class="hud-sym"></span>
+          </div>
+          <div class="hud-card-val" id="val-std" style="color: var(--math-null);">σ = 0.00</div>
+        </div>
+
+        <div class="hud-row" id="card-var">
+          <div class="hud-card-label">
+            <span style="color: var(--math-hyperbolic);">▲</span> Variance <span id="sym-var" class="hud-sym"></span>
+          </div>
+          <div class="hud-card-val" id="val-var" style="color: var(--math-hyperbolic);">σ² = 0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Info / Equation Box -->
+    <div id="mode-info-card">
+      <div class="mode-info-title" id="info-title">
+        <span>1. MIDPOINT & AMBIENT VECTOR SUM</span>
+      </div>
+      <div class="mode-math-snippet" id="info-math"></div>
+    </div>
+
+    <!-- Main Canvas -->
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Floating bottom control panel -->
+    <div id="controls-panel">
+      <!-- Tabs Row -->
+      <div class="tabs-row">
+        <button class="btn-tab btn-active" id="tab-midpoint" onclick="switchTab('midpoint')">1. MIDPOINT</button>
+        <button class="btn-tab" id="tab-mean" onclick="switchTab('mean')">2. MEAN</button>
+        <button class="btn-tab" id="tab-var" onclick="switchTab('var')">3. VARIANCE & STD</button>
+        <button class="btn-tab" id="tab-drift" onclick="switchTab('drift')">4. MOVING POINTS</button>
+      </div>
+
+      <!-- Tools Row -->
+      <div class="tools-row" id="tools-container">
+        <!-- Tab 1 tools: Midpoint -->
+        <div id="tools-midpoint" style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn btn-active" id="btn-mid-motion" onclick="toggleMidpointMotion()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            Motion: ON
+          </button>
+          <button class="btn" onclick="resetMidpointPoints()">Reset A, B</button>
+        </div>
+
+        <!-- Tab 2 & 3 tools: Point cloud tools -->
+        <div id="tools-cloud" style="display: none; align-items: center; gap: 8px;">
+          <div style="display: flex; gap: 4px;">
+            <button class="btn btn-preset" onclick="loadPreset('cluster')">Cluster</button>
+            <button class="btn btn-preset" onclick="loadPreset('bimodal')">Bimodal</button>
+            <button class="btn btn-preset" onclick="loadPreset('ring')">Ring</button>
+            <button class="btn btn-preset" onclick="loadPreset('outlier')">Outlier</button>
+            <button class="btn btn-preset" onclick="loadPreset('random')">Random</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <button class="btn" onclick="addPoint()">+ Add Point</button>
+          <button class="btn" onclick="removePoint()">− Remove</button>
+          <button class="btn btn-active" id="btn-spokes" onclick="toggleSpokes()">Spokes: ON</button>
+          <button class="btn btn-active" id="btn-circle-std" onclick="toggleStdCircle()">Std Circle: ON</button>
+        </div>
+
+        <!-- Tab 4 tools: Drift simulation -->
+        <div id="tools-drift" style="display: none; align-items: center; gap: 8px;">
+          <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            Animate
+          </button>
+          <div class="slider-wrap">
+            <span class="slider-label">SPEED:</span>
+            <input type="range" id="slider-drift-speed" min="0.2" max="4.0" step="0.1" value="2.0" oninput="onDriftSpeedInput(this.value)">
+            <span class="slider-val" id="val-drift-speed">2.0x</span>
+          </div>
+          <button class="btn" onclick="clearDriftTrail()">Clear Trail</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // State
+  let currentTab = 'midpoint';
+  let interpWeight = 0.50;
+  let showSpokes = true;
+  let showStdCircle = true;
+  let isPlaying = true;
+  let driftSpeed = 2.0;
+  let isMidpointMotion = true;
+  let animTimeMidpoint = 0;
+
+  // Geometry Points in Poincaré Coordinates [u, v]
+  // Tab 1: Midpoint points A and B
+  let ptA = [-0.55, -0.25];
+  let ptB = [0.50, 0.35];
+
+  // Point Cloud for Tabs 2, 3, 4
+  let cloudPoints = [];
+  let cloudVelocities = [];
+  let meanTrail = [];
+  const maxTrailLength = 70;
+
+  // Dragging interaction state
+  let draggingIdx = -1; // -1: none, 0: ptA, 1: ptB, or 100+i: cloudPoints[i]
+  let isDragging = false;
+
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // Math Utilities: Poincaré Disk <-> Hyperboloid [x, y, z]
+  // -x^2 + y^2 + z^2 = -1, x >= 1
+  function poincareToHyperboloid(u, v) {
+    const r2 = u * u + v * v;
+    const denom = Math.max(1 - r2, 1e-7);
+    const x = (1 + r2) / denom;
+    const y = (2 * u) / denom;
+    const z = (2 * v) / denom;
+    return [x, y, z];
+  }
+
+  function hyperboloidToPoincare(x, y, z) {
+    const denom = 1 + x;
+    return [y / denom, z / denom];
+  }
+
+  function pseudoDot(p1, p2) {
+    return -p1[0] * p2[0] + p1[1] * p2[1] + p1[2] * p2[2];
+  }
+
+  function pseudoNorm(p) {
+    const val = -pseudoDot(p, p);
+    return Math.sqrt(Math.max(val, 1e-9));
+  }
+
+  function hypDist(p1, p2) {
+    const d = -pseudoDot(p1, p2);
+    return Math.acosh(Math.max(d, 1.0));
+  }
+
+  // Geodesic on Poincaré Disk between two points P1, P2
+  function drawGeodesicPoincare(ctx, u1, v1, u2, v2, cx, cy, R) {
+    // Convert to screen coordinates
+    const p1x = cx + u1 * R;
+    const p1y = cy + v1 * R;
+    const p2x = cx + u2 * R;
+    const p2y = cy + v2 * R;
+
+    // Check if line passes very close to origin (diameter)
+    const cross = u1 * v2 - u2 * v1;
+    if (Math.abs(cross) < 1e-4) {
+      ctx.beginPath();
+      ctx.moveTo(p1x, p1y);
+      ctx.lineTo(p2x, p2y);
+      ctx.stroke();
+      return;
+    }
+
+    // A circle orthogonal to unit circle |z|=1 through z1, z2:
+    // Inversion of z1: z1_inv = z1 / |z1|^2
+    const r1sq = u1 * u1 + v1 * v1;
+    const invX = u1 / r1sq;
+    const invY = v1 / r1sq;
+
+    // Circle through (u1, v1), (u2, v2), and (invX, invY)
+    const d = 2 * (u1 * (v2 - invY) + u2 * (invY - v1) + invX * (v1 - v2));
+    if (Math.abs(d) < 1e-5) {
+      ctx.beginPath();
+      ctx.moveTo(p1x, p1y);
+      ctx.lineTo(p2x, p2y);
+      ctx.stroke();
+      return;
+    }
+
+    const r2sq = u2 * u2 + v2 * v2;
+    const invSq = invX * invX + invY * invY;
+
+    const cu = ((r1sq) * (v2 - invY) + (r2sq) * (invY - v1) + (invSq) * (v1 - v2)) / d;
+    const cv = ((r1sq) * (invX - u2) + (r2sq) * (u1 - invX) + (invSq) * (u2 - u1)) / d;
+    const radU = Math.sqrt((u1 - cu) * (u1 - cu) + (v1 - cv) * (v1 - cv));
+
+    // Screen circle
+    const cScreenX = cx + cu * R;
+    const cScreenY = cy + cv * R;
+    const radScreen = radU * R;
+
+    let ang1 = Math.atan2(p1y - cScreenY, p1x - cScreenX);
+    let ang2 = Math.atan2(p2y - cScreenY, p2x - cScreenX);
+
+    // Ensure shortest arc inside disk
+    let diff = ang2 - ang1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+
+    ctx.beginPath();
+    ctx.arc(cScreenX, cScreenY, radScreen, ang1, ang1 + diff, diff < 0);
+    ctx.stroke();
+  }
+
+  // Draw a true Hyperbolic Circle on the Poincaré Disk
+  // Center (u0, v0), geodesic radius rho_hyp
+  function drawHyperbolicCircle(ctx, u0, v0, rho_hyp, cx, cy, R) {
+    const r0 = Math.sqrt(u0 * u0 + v0 * v0);
+    const d0 = 2 * Math.atanh(Math.min(r0, 0.9999));
+
+    // Minimum and maximum distance along the radial ray from origin
+    const dMin = d0 - rho_hyp;
+    const dMax = d0 + rho_hyp;
+
+    const eucRMin = Math.tanh(dMin / 2);
+    const eucRMax = Math.tanh(dMax / 2);
+
+    const eucCenterR = (eucRMin + eucRMax) / 2;
+    const eucRadius = (eucRMax - eucRMin) / 2;
+
+    let eucCu = 0;
+    let eucCv = 0;
+    if (r0 > 1e-6) {
+      eucCu = (u0 / r0) * eucCenterR;
+      eucCv = (v0 / r0) * eucCenterR;
+    }
+
+    const scrX = cx + eucCu * R;
+    const scrY = cy + eucCv * R;
+    const scrRad = eucRadius * R;
+
+    ctx.beginPath();
+    ctx.arc(scrX, scrY, Math.max(scrRad, 1), 0, 2 * Math.PI);
+  }
+
+  // Compute Fréchet (Karcher) Mean of points in hyperboloid model
+  function computeFrechetMean(ptsHyp) {
+    if (ptsHyp.length === 0) return [1, 0, 0];
+    if (ptsHyp.length === 1) return [...ptsHyp[0]];
+
+    // Step 1: Start with normalized ambient linear sum (Barycenter)
+    let sumX = 0, sumY = 0, sumZ = 0;
+    for (let p of ptsHyp) {
+      sumX += p[0];
+      sumY += p[1];
+      sumZ += p[2];
+    }
+    const norm = Math.sqrt(Math.max(sumX * sumX - sumY * sumY - sumZ * sumZ, 1e-7));
+    let mean = [sumX / norm, sumY / norm, sumZ / norm];
+
+    // Step 2: 4 iterations of Riemannian gradient descent to get exact Fréchet mean
+    for (let iter = 0; iter < 4; iter++) {
+      let gradX = 0, gradY = 0, gradZ = 0;
+      for (let p of ptsHyp) {
+        const d = hypDist(mean, p);
+        if (d > 1e-5) {
+          const factor = d / Math.sinh(d);
+          const coshD = Math.cosh(d);
+          // log_mean(p) = (d / sinh d) * (p - cosh d * mean)
+          gradX += factor * (p[0] - coshD * mean[0]);
+          gradY += factor * (p[1] - coshD * mean[1]);
+          gradZ += factor * (p[2] - coshD * mean[2]);
+        }
+      }
+      gradX /= ptsHyp.length;
+      gradY /= ptsHyp.length;
+      gradZ /= ptsHyp.length;
+
+      const gradNorm = Math.sqrt(Math.max(-gradX * gradX + gradY * gradY + gradZ * gradZ, 0));
+      if (gradNorm < 1e-6) break;
+
+      // exp_mean(grad)
+      const step = 0.6;
+      const dist = gradNorm * step;
+      const coshDist = Math.cosh(dist);
+      const sinhFactor = Math.sinh(dist) / gradNorm;
+
+      mean = [
+        coshDist * mean[0] + sinhFactor * gradX,
+        coshDist * mean[1] + sinhFactor * gradY,
+        coshDist * mean[2] + sinhFactor * gradZ
+      ];
+
+      // Re-normalize to ensure exact hyperboloid sheet
+      const mNorm = pseudoNorm(mean);
+      mean[0] /= mNorm;
+      mean[1] /= mNorm;
+      mean[2] /= mNorm;
+    }
+
+    return mean;
+  }
+
+  // Compute Variance & Std
+  function computeVarianceAndStd(ptsHyp, meanHyp) {
+    if (ptsHyp.length <= 1) return { variance: 0, std: 0, energy: 0 };
+    let totalSq = 0;
+    for (let p of ptsHyp) {
+      const d = hypDist(meanHyp, p);
+      totalSq += d * d;
+    }
+    const variance = totalSq / ptsHyp.length;
+    const std = Math.sqrt(variance);
+    return { variance, std, energy: totalSq / 2 };
+  }
+
+  // Presets
+  function loadPreset(name) {
+    cloudPoints = [];
+    cloudVelocities = [];
+    meanTrail = [];
+
+    if (name === 'cluster') {
+      const center = [-0.15, 0.20];
+      for (let i = 0; i < 7; i++) {
+        const ang = Math.random() * 2 * Math.PI;
+        const rad = 0.08 + Math.random() * 0.16;
+        cloudPoints.push([center[0] + Math.cos(ang) * rad, center[1] + Math.sin(ang) * rad]);
+        cloudVelocities.push([(Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08]);
+      }
+    } else if (name === 'bimodal') {
+      const c1 = [-0.45, -0.2];
+      const c2 = [0.45, 0.25];
+      for (let i = 0; i < 4; i++) {
+        const ang = Math.random() * 2 * Math.PI;
+        const rad = 0.05 + Math.random() * 0.12;
+        cloudPoints.push([c1[0] + Math.cos(ang) * rad, c1[1] + Math.sin(ang) * rad]);
+        cloudVelocities.push([(Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.06]);
+      }
+      for (let i = 0; i < 4; i++) {
+        const ang = Math.random() * 2 * Math.PI;
+        const rad = 0.05 + Math.random() * 0.12;
+        cloudPoints.push([c2[0] + Math.cos(ang) * rad, c2[1] + Math.sin(ang) * rad]);
+        cloudVelocities.push([(Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.06]);
+      }
+    } else if (name === 'ring') {
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * 2 * Math.PI) / 8;
+        const rad = 0.55 + (Math.random() - 0.5) * 0.08;
+        cloudPoints.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
+        cloudVelocities.push([-Math.sin(ang) * 0.06, Math.cos(ang) * 0.06]);
+      }
+    } else if (name === 'outlier') {
+      // 6 clustered points + 1 far outlier
+      for (let i = 0; i < 6; i++) {
+        const ang = Math.random() * 2 * Math.PI;
+        const rad = 0.05 + Math.random() * 0.14;
+        cloudPoints.push([-0.30 + Math.cos(ang) * rad, -0.15 + Math.sin(ang) * rad]);
+        cloudVelocities.push([(Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.06]);
+      }
+      cloudPoints.push([0.72, 0.40]);
+      cloudVelocities.push([-0.02, -0.01]);
+    } else {
+      // Random
+      for (let i = 0; i < 7; i++) {
+        const ang = Math.random() * 2 * Math.PI;
+        const rad = 0.15 + Math.random() * 0.50;
+        cloudPoints.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
+        cloudVelocities.push([(Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08]);
+      }
+    }
+
+    updateStats();
+    render();
+  }
+
+  function addPoint() {
+    if (cloudPoints.length >= 16) return;
+    const ang = Math.random() * 2 * Math.PI;
+    const rad = 0.2 + Math.random() * 0.4;
+    cloudPoints.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
+    cloudVelocities.push([(Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08]);
+    updateStats();
+    render();
+  }
+
+  function removePoint() {
+    if (cloudPoints.length <= 2) return;
+    cloudPoints.pop();
+    cloudVelocities.pop();
+    updateStats();
+    render();
+  }
+
+  function toggleMidpointMotion() {
+    isMidpointMotion = !isMidpointMotion;
+    const btn = document.getElementById('btn-mid-motion');
+    btn.classList.toggle('btn-active', isMidpointMotion);
+    btn.innerHTML = isMidpointMotion ?
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Motion: ON' :
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Motion: PAUSED';
+  }
+
+  function resetMidpointPoints() {
+    animTimeMidpoint = 0;
+    isMidpointMotion = true;
+    const btn = document.getElementById('btn-mid-motion');
+    if (btn) {
+      btn.classList.add('btn-active');
+      btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Motion: ON';
+    }
+    ptA = [-0.55, -0.25];
+    ptB = [0.50, 0.35];
+    interpWeight = 0.50;
+    updateStats();
+    render();
+  }
+
+  function toggleSpokes() {
+    showSpokes = !showSpokes;
+    const btn = document.getElementById('btn-spokes');
+    btn.classList.toggle('btn-active', showSpokes);
+    btn.textContent = showSpokes ? 'Spokes: ON' : 'Spokes: OFF';
+    render();
+  }
+
+  function toggleStdCircle() {
+    showStdCircle = !showStdCircle;
+    const btn = document.getElementById('btn-circle-std');
+    btn.classList.toggle('btn-active', showStdCircle);
+    btn.textContent = showStdCircle ? 'Std Circle: ON' : 'Std Circle: OFF';
+    render();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ?
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate' :
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused';
+  }
+
+  function onDriftSpeedInput(val) {
+    driftSpeed = parseFloat(val);
+    document.getElementById('val-drift-speed').textContent = driftSpeed.toFixed(1) + 'x';
+  }
+
+  function clearDriftTrail() {
+    meanTrail = [];
+    render();
+  }
+
+  // Switch tabs
+  function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('tab-midpoint').classList.toggle('btn-active', tab === 'midpoint');
+    document.getElementById('tab-mean').classList.toggle('btn-active', tab === 'mean');
+    document.getElementById('tab-var').classList.toggle('btn-active', tab === 'var');
+    document.getElementById('tab-drift').classList.toggle('btn-active', tab === 'drift');
+
+    // Tool containers visibility
+    document.getElementById('tools-midpoint').style.display = (tab === 'midpoint') ? 'flex' : 'none';
+    document.getElementById('tools-cloud').style.display = (tab === 'mean' || tab === 'var') ? 'flex' : 'none';
+    document.getElementById('tools-drift').style.display = (tab === 'drift') ? 'flex' : 'none';
+
+    // HUD card visibility
+    document.getElementById('card-std').style.display = (tab === 'midpoint') ? 'none' : 'flex';
+    document.getElementById('card-var').style.display = (tab === 'midpoint') ? 'none' : 'flex';
+
+    // Default Std Circle state: OFF on Mean tab, ON on Variance & Moving Points tabs
+    if (tab === 'mean') {
+      showStdCircle = false;
+    } else if (tab === 'var' || tab === 'drift') {
+      showStdCircle = true;
+    }
+    const btnStd = document.getElementById('btn-circle-std');
+    if (btnStd) {
+      btnStd.classList.toggle('btn-active', showStdCircle);
+      btnStd.textContent = showStdCircle ? 'Std Circle: ON' : 'Std Circle: OFF';
+    }
+
+    // Left info card visibility: hidden in drift tab
+    const infoCard = document.getElementById('mode-info-card');
+    if (tab === 'drift') {
+      infoCard.style.display = 'none';
+    } else {
+      infoCard.style.display = 'block';
+      updateInfoCard();
+    }
+
+    updateStats();
+    render();
+  }
+
+  function updateInfoCard() {
+    const titleEl = document.getElementById('info-title');
+    const mathEl = document.getElementById('info-math');
+
+    if (currentTab === 'midpoint') {
+      titleEl.innerHTML = '<span>1. MIDPOINT & AMBIENT VECTOR SUM</span>';
+      katex.render("M = \\frac{A + B}{\\|A + B\\|_H}", mathEl, { displayMode: true, throwOnError: false });
+    } else if (currentTab === 'mean') {
+      titleEl.innerHTML = '<span>2. POINT CLOUD & HYPERBOLIC MEAN</span>';
+      katex.render("\\bar{\\mu} = \\frac{\\sum_{i=1}^N P_i}{\\left\\|\\sum_{i=1}^N P_i\\right\\|_H}", mathEl, { displayMode: true, throwOnError: false });
+    } else if (currentTab === 'var') {
+      titleEl.innerHTML = '<span>3. VARIANCE & STANDARD DEVIATION</span>';
+      katex.render("\\sigma^2 = \\frac{1}{N}\\sum_{i=1}^N d_{\\mathbb{H}}^2(\\bar{\\mu}, P_i), \\quad \\sigma = \\sqrt{\\sigma^2}", mathEl, { displayMode: true, throwOnError: false });
+    }
+  }
+
+  // Update HUD values
+  function updateStats() {
+    if (currentTab === 'midpoint') {
+      const hypA = poincareToHyperboloid(ptA[0], ptA[1]);
+      const hypB = poincareToHyperboloid(ptB[0], ptB[1]);
+      const dAB = hypDist(hypA, hypB);
+
+      // Weighted combination: (1-w)A + wB
+      const w = interpWeight;
+      const combo = [
+        (1 - w) * hypA[0] + w * hypB[0],
+        (1 - w) * hypA[1] + w * hypB[1],
+        (1 - w) * hypA[2] + w * hypB[2]
+      ];
+      const norm = pseudoNorm(combo);
+      const hypM = [combo[0] / norm, combo[1] / norm, combo[2] / norm];
+      const ptM = hyperboloidToPoincare(hypM[0], hypM[1], hypM[2]);
+
+      const dAM = hypDist(hypA, hypM);
+      const dBM = hypDist(hypB, hypM);
+
+      document.getElementById('val-mean').textContent = `M: (${ptM[0].toFixed(2)}, ${ptM[1].toFixed(2)})`;
+      document.getElementById('val-std').textContent = `d(A, B) = ${dAB.toFixed(2)}`;
+      document.getElementById('val-var').textContent = `d(A,M) = ${dAM.toFixed(2)}`;
+    } else {
+      const ptsHyp = cloudPoints.map(p => poincareToHyperboloid(p[0], p[1]));
+      const meanHyp = computeFrechetMean(ptsHyp);
+      const meanPoincare = hyperboloidToPoincare(meanHyp[0], meanHyp[1], meanHyp[2]);
+      const stats = computeVarianceAndStd(ptsHyp, meanHyp);
+
+      document.getElementById('val-mean').textContent = `(${meanPoincare[0].toFixed(2)}, ${meanPoincare[1].toFixed(2)})`;
+      document.getElementById('val-std').textContent = `σ = ${stats.std.toFixed(3)}`;
+      document.getElementById('val-var').textContent = `σ² = ${stats.variance.toFixed(3)}`;
+    }
+  }
+
+  // Render function
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const dpr = window.devicePixelRatio || 1;
+    const diskCx = w * 0.58;
+    const diskCy = h * 0.50;
+    const diskRadius = Math.min(w * 0.36, h * 0.42);
+
+    // Render Poincaré boundary disk
+    renderPoincareBase(diskCx, diskCy, diskRadius, dpr);
+
+    if (currentTab === 'midpoint') {
+      renderMidpointMode(diskCx, diskCy, diskRadius, dpr);
+    } else {
+      renderPointCloudMode(diskCx, diskCy, diskRadius, dpr);
+    }
+  }
+
+  function renderPoincareBase(cx, cy, R, dpr) {
+    // Disk background gradient
+    const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+    bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.45)');
+    bgGrad.addColorStop(0.8, 'rgba(11, 19, 43, 0.7)');
+    bgGrad.addColorStop(1, 'rgba(3, 7, 18, 0.95)');
+
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Concentric coordinate grid rings
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.lineWidth = 1 * dpr;
+    for (let rGeod = 1; rGeod <= 4; rGeod++) {
+      const rhoEuc = Math.tanh(rGeod / 2);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rhoEuc * R, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+
+    // Radial spokes
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * 2 * Math.PI) / 12;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+      ctx.stroke();
+    }
+
+    // Horizon boundary circle
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8 * dpr;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 8 * dpr;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function renderMidpointMode(cx, cy, R, dpr) {
+    const hypA = poincareToHyperboloid(ptA[0], ptA[1]);
+    const hypB = poincareToHyperboloid(ptB[0], ptB[1]);
+    const dAB = hypDist(hypA, hypB);
+
+    // Geodesic connecting A and B
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2.0 * dpr;
+    drawGeodesicPoincare(ctx, ptA[0], ptA[1], ptB[0], ptB[1], cx, cy, R);
+
+    // Interpolated point M
+    const w = interpWeight;
+    const combo = [
+      (1 - w) * hypA[0] + w * hypB[0],
+      (1 - w) * hypA[1] + w * hypB[1],
+      (1 - w) * hypA[2] + w * hypB[2]
+    ];
+    const norm = pseudoNorm(combo);
+    const hypM = [combo[0] / norm, combo[1] / norm, combo[2] / norm];
+    const ptM = hyperboloidToPoincare(hypM[0], hypM[1], hypM[2]);
+
+    const scrAx = cx + ptA[0] * R;
+    const scrAy = cy + ptA[1] * R;
+    const scrBx = cx + ptB[0] * R;
+    const scrBy = cy + ptB[1] * R;
+    const scrMx = cx + ptM[0] * R;
+    const scrMy = cy + ptM[1] * R;
+
+    // Draw segment A to M in Mint
+    ctx.strokeStyle = '#4dffc3';
+    ctx.lineWidth = 2.8 * dpr;
+    drawGeodesicPoincare(ctx, ptA[0], ptA[1], ptM[0], ptM[1], cx, cy, R);
+
+    // Draw segment M to B in Amber
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.8 * dpr;
+    drawGeodesicPoincare(ctx, ptM[0], ptM[1], ptB[0], ptB[1], cx, cy, R);
+
+    // Draw Point A
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10 * dpr;
+    ctx.beginPath();
+    ctx.arc(scrAx, scrAy, 6 * dpr, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.font = `700 ${12 * dpr}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'right';
+    ctx.fillText('A', scrAx - 10 * dpr, scrAy + 4 * dpr);
+
+    // Draw Point B
+    ctx.fillStyle = '#f43f5e';
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 10 * dpr;
+    ctx.beginPath();
+    ctx.arc(scrBx, scrBy, 6 * dpr, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.textAlign = 'left';
+    ctx.fillText('B', scrBx + 10 * dpr, scrBy + 4 * dpr);
+
+    // Draw Interpolated Point M
+    const isExactMid = Math.abs(w - 0.5) < 0.01;
+    ctx.fillStyle = isExactMid ? '#ffffff' : '#c084fc';
+    ctx.shadowColor = isExactMid ? '#4dffc3' : '#c084fc';
+    ctx.shadowBlur = 14 * dpr;
+    ctx.beginPath();
+    ctx.arc(scrMx, scrMy, (isExactMid ? 7.5 : 6) * dpr, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.font = `700 ${12 * dpr}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = isExactMid ? '#4dffc3' : '#c084fc';
+    ctx.textAlign = 'center';
+    ctx.fillText(isExactMid ? 'MIDPOINT M' : `P(w=${w.toFixed(2)})`, scrMx, scrMy - 12 * dpr);
+  }
+
+  function renderPointCloudMode(cx, cy, R, dpr) {
+    if (cloudPoints.length === 0) return;
+
+    const ptsHyp = cloudPoints.map(p => poincareToHyperboloid(p[0], p[1]));
+    const meanHyp = computeFrechetMean(ptsHyp);
+    const meanPoincare = hyperboloidToPoincare(meanHyp[0], meanHyp[1], meanHyp[2]);
+    const stats = computeVarianceAndStd(ptsHyp, meanHyp);
+
+    // Render trail for Tab 4
+    if (currentTab === 'drift' && meanTrail.length > 1) {
+      ctx.lineWidth = 2 * dpr;
+      for (let i = 1; i < meanTrail.length; i++) {
+        const alpha = i / meanTrail.length;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.7})`;
+        const p1 = meanTrail[i - 1];
+        const p2 = meanTrail[i];
+        ctx.beginPath();
+        ctx.moveTo(cx + p1[0] * R, cy + p1[1] * R);
+        ctx.lineTo(cx + p2[0] * R, cy + p2[1] * R);
+        ctx.stroke();
+      }
+    }
+
+    // Render Standard Deviation Circle (Amber)
+    if (showStdCircle && stats.std > 0.01) {
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.10)';
+      ctx.lineWidth = 2.2 * dpr;
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 8 * dpr;
+      drawHyperbolicCircle(ctx, meanPoincare[0], meanPoincare[1], stats.std, cx, cy, R);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Geodesic spokes from mean to each point
+    if (showSpokes) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1.2 * dpr;
+      for (let p of cloudPoints) {
+        drawGeodesicPoincare(ctx, meanPoincare[0], meanPoincare[1], p[0], p[1], cx, cy, R);
+      }
+    }
+
+    // Render point cloud
+    for (let i = 0; i < cloudPoints.length; i++) {
+      const p = cloudPoints[i];
+      const scrX = cx + p[0] * R;
+      const scrY = cy + p[1] * R;
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.beginPath();
+      ctx.arc(scrX, scrY, 4.8 * dpr, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Point label
+      ctx.font = `600 ${9.5 * dpr}px 'JetBrains Mono', monospace`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.textAlign = 'left';
+      ctx.fillText(`P${i + 1}`, scrX + 7 * dpr, scrY + 3 * dpr);
+    }
+
+    // Render Hyperbolic Mean
+    const scrMx = cx + meanPoincare[0] * R;
+    const scrMy = cy + meanPoincare[1] * R;
+
+    // Outer glowing ring
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2 * dpr;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14 * dpr;
+    ctx.beginPath();
+    ctx.arc(scrMx, scrMy, 9 * dpr, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    // Center star / diamond
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(scrMx, scrMy, 4 * dpr, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Label for Mean
+    ctx.font = `800 ${11.5 * dpr}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'center';
+    ctx.fillText('HYPERBOLIC MEAN μ', scrMx, scrMy - 14 * dpr);
+  }
+
+  // Animation Loop for Brownian Drift & Midpoint Motion
+  let lastTime = 0;
+  function animate(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+    lastTime = timestamp;
+
+    if (currentTab === 'midpoint' && isMidpointMotion && !isDragging) {
+      animTimeMidpoint += dt * 0.75;
+      const t = animTimeMidpoint;
+
+      // Smooth harmonious motion of A and B across the Poincaré disk
+      ptA[0] = -0.42 + 0.26 * Math.cos(0.65 * t);
+      ptA[1] = -0.15 + 0.30 * Math.sin(0.85 * t + 0.3);
+
+      ptB[0] = 0.38 + 0.30 * Math.cos(0.55 * t + 1.8);
+      ptB[1] = 0.22 + 0.26 * Math.sin(0.70 * t + 2.5);
+
+      updateStats();
+      render();
+    }
+
+    if (currentTab === 'drift' && isPlaying && cloudPoints.length > 0) {
+      // Drift each point gently with reflection off the boundary
+      for (let i = 0; i < cloudPoints.length; i++) {
+        let p = cloudPoints[i];
+        let v = cloudVelocities[i];
+
+        // Random jitter force
+        v[0] += (Math.random() - 0.5) * 0.35 * driftSpeed * dt;
+        v[1] += (Math.random() - 0.5) * 0.35 * driftSpeed * dt;
+
+        // Damping
+        v[0] *= 0.98;
+        v[1] *= 0.98;
+
+        // Centering force to prevent flying off into boundary horizon
+        const r = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+        if (r > 0.70) {
+          v[0] -= (p[0] / r) * 0.5 * driftSpeed * dt;
+          v[1] -= (p[1] / r) * 0.5 * driftSpeed * dt;
+        }
+
+        p[0] += v[0] * driftSpeed * dt;
+        p[1] += v[1] * driftSpeed * dt;
+
+        // Strict boundary clamp
+        const newR = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+        if (newR >= 0.90) {
+          p[0] = (p[0] / newR) * 0.89;
+          p[1] = (p[1] / newR) * 0.89;
+          v[0] = -v[0] * 0.5;
+          v[1] = -v[1] * 0.5;
+        }
+      }
+
+      // Record moving average position
+      const ptsHyp = cloudPoints.map(p => poincareToHyperboloid(p[0], p[1]));
+      const meanHyp = computeFrechetMean(ptsHyp);
+      const meanPoincare = hyperboloidToPoincare(meanHyp[0], meanHyp[1], meanHyp[2]);
+
+      meanTrail.push([...meanPoincare]);
+      if (meanTrail.length > maxTrailLength) {
+        meanTrail.shift();
+      }
+
+      updateStats();
+      render();
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  // Mouse Interaction: Dragging points
+  function getPoincareCoordsFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const clientX = (e.clientX - rect.left) * dpr;
+    const clientY = (e.clientY - rect.top) * dpr;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const diskCx = w * 0.58;
+    const diskCy = h * 0.50;
+    const diskRadius = Math.min(w * 0.36, h * 0.42);
+
+    const u = (clientX - diskCx) / diskRadius;
+    const v = (clientY - diskCy) / diskRadius;
+    return { u, v, clientX, clientY, diskCx, diskCy, diskRadius };
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    const { u, v, clientX, clientY, diskCx, diskCy, diskRadius } = getPoincareCoordsFromEvent(e);
+    const dpr = window.devicePixelRatio || 1;
+    const hitRadius = 16 * dpr;
+
+    if (currentTab === 'midpoint') {
+      const distA = Math.hypot(clientX - (diskCx + ptA[0] * diskRadius), clientY - (diskCy + ptA[1] * diskRadius));
+      const distB = Math.hypot(clientX - (diskCx + ptB[0] * diskRadius), clientY - (diskCy + ptB[1] * diskRadius));
+
+      if (distA < hitRadius) {
+        draggingIdx = 0;
+        isDragging = true;
+        isMidpointMotion = false;
+        const btn = document.getElementById('btn-mid-motion');
+        if (btn) {
+          btn.classList.remove('btn-active');
+          btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Motion: PAUSED';
+        }
+      } else if (distB < hitRadius) {
+        draggingIdx = 1;
+        isDragging = true;
+        isMidpointMotion = false;
+        const btn = document.getElementById('btn-mid-motion');
+        if (btn) {
+          btn.classList.remove('btn-active');
+          btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Motion: PAUSED';
+        }
+      }
+    } else {
+      // Point cloud
+      for (let i = 0; i < cloudPoints.length; i++) {
+        const p = cloudPoints[i];
+        const dist = Math.hypot(clientX - (diskCx + p[0] * diskRadius), clientY - (diskCy + p[1] * diskRadius));
+        if (dist < hitRadius) {
+          draggingIdx = 100 + i;
+          isDragging = true;
+          break;
+        }
+      }
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const { u, v } = getPoincareCoordsFromEvent(e);
+    const r = Math.hypot(u, v);
+    const clampedU = (r >= 0.92) ? (u / r) * 0.92 : u;
+    const clampedV = (r >= 0.92) ? (v / r) * 0.92 : v;
+
+    if (draggingIdx === 0) {
+      ptA = [clampedU, clampedV];
+    } else if (draggingIdx === 1) {
+      ptB = [clampedU, clampedV];
+    } else if (draggingIdx >= 100) {
+      const idx = draggingIdx - 100;
+      if (idx < cloudPoints.length) {
+        cloudPoints[idx] = [clampedU, clampedV];
+      }
+    }
+
+    updateStats();
+    render();
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+    draggingIdx = -1;
+  });
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+  }
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    render();
+  });
+
+  // Init
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    loadPreset('cluster');
+
+    // Math symbols
+    katex.render("\\bar{\\mu}", document.getElementById('sym-mean'), { throwOnError: false });
+    katex.render("\\sigma", document.getElementById('sym-std'), { throwOnError: false });
+    katex.render("\\sigma^2", document.getElementById('sym-var'), { throwOnError: false });
+
+    switchTab('midpoint');
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

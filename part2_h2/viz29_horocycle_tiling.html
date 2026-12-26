@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Horocycle Tilings & Horospherical Space — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 480px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-complex) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 40%, transparent);
+      color: var(--math-complex);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+      text-shadow: none;
+    }
+
+    /* Top Tabs Switcher */
+    #tab-bar {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      background: var(--surface-glass);
+      padding: 5px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: linear-gradient(135deg, var(--math-complex) 0%, var(--math-vec-v) 100%);
+      box-shadow: none;
+    }
+
+    /* Bottom Floating Control Bar (lifted higher to never overlap presentation nav indicator) */
+    #bottom-bar {
+      position: absolute;
+      bottom: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface-glass);
+      padding: 10px 22px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ctrl-slider {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 110px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    .ctrl-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .ctrl-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 28px;
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-complex) 25%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+
+    /* Floating Tooltip */
+    #hover-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 30;
+      background: var(--surface-glass);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 45%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 4px 8px;
+      font-size: 10px;
+      line-height: 1.25;
+      color: var(--text-primary);
+      box-shadow: none;
+      backdrop-filter: blur(8px);
+      display: none;
+      transform: translate(-50%, -115%);
+      white-space: nowrap;
+    }
+    #hover-tooltip .tt-code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--math-euclidean);
+    }
+
+    /* Tab 3: Scale Freedom Right HUD */
+    #scale-hud {
+      position: absolute;
+      top: 86px;
+      right: 26px;
+      width: 280px;
+      z-index: 20;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      padding: 13px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .sh-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .sh-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sh-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sh-slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--math-complex);
+      cursor: pointer;
+    }
+    .sh-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 44px;
+      text-align: right;
+    }
+    .branch-btns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+    .branch-btn {
+      padding: 5px 0;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .branch-btn:hover { color: var(--text-primary); background: var(--surface-card-hover); }
+    .branch-btn.active {
+      background: color-mix(in srgb, var(--math-complex) 24%, transparent);
+      border-color: var(--math-complex);
+      color: var(--text-primary);
+    }
+    .sh-stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .sh-stat-row b { color: var(--text-primary); }
+    .sh-note {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 6px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <!-- Top Left Header -->
+      <div id="header-overlay">
+        <div class="badge" id="slide-badge">HYPERBOLIC CURVES & TILINGS • HOROCYCLES</div>
+        <h1 id="slide-title">Horocycle Tilings & Horospherical Space</h1>
+      </div>
+
+      <!-- Mode Selector Tabs -->
+      <div id="tab-bar">
+        <button class="tab-btn active" id="tab-fan">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20M2 12h20"/></svg>
+          1. Poincaré Disk Fan
+        </button>
+        <button class="tab-btn" id="tab-dual">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
+          2. Horospherical Dual-View
+        </button>
+        <button class="tab-btn" id="tab-scale">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
+          3. Scale Freedom
+        </button>
+      </div>
+
+      <!-- Tab 3: Scale Freedom Right HUD -->
+      <div id="scale-hud">
+        <div class="sh-card">
+          <div class="sh-title">
+            <span>Horocycle Width w</span>
+            <span style="color:var(--math-dual);">Free</span>
+          </div>
+          <div class="sh-slider-row">
+            <input type="range" id="scale-w-slider" min="0.35" max="3.00" step="0.05" value="1.00">
+            <span class="sh-val" id="scale-w-val">1.00</span>
+          </div>
+        </div>
+
+        <div class="sh-card">
+          <div class="sh-title">
+            <span>Branching Factor b</span>
+            <span style="color:var(--math-null);">Discrete</span>
+          </div>
+          <div class="branch-btns" id="branch-btns">
+            <button class="branch-btn active" data-b="2">b = 2</button>
+            <button class="branch-btn" data-b="3">b = 3</button>
+            <button class="branch-btn" data-b="4">b = 4</button>
+            <button class="branch-btn" data-b="5">b = 5</button>
+          </div>
+        </div>
+
+        <div class="sh-card">
+          <div class="sh-title"><span>Locked Height</span></div>
+          <div class="sh-stat-row"><span>h = ln(b)</span><b id="sh-height">ln(2) = 0.693</b></div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Control Bar -->
+      <div id="bottom-bar">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Depth</span>
+          <input type="range" id="depth-slider" class="ctrl-slider" min="1" max="6" value="4" step="1">
+          <span class="ctrl-val" id="depth-val">4</span>
+
+          <div class="divider"></div>
+
+          <span class="ctrl-label" style="white-space: nowrap;">Anchor Point ξ</span>
+          <input type="range" id="anchor-slider" class="ctrl-slider" min="0" max="360" value="0" step="5">
+          <span class="ctrl-val" id="anchor-val">0°</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Common zoom & reset -->
+        <div class="ctrl-group">
+          <button class="action-btn" id="btn-zoom-in" title="Zoom In">+</button>
+          <button class="action-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+        </div>
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div id="hover-tooltip">
+        <span class="tt-code" id="tt-code">(k, n)</span> • <span id="tt-info">Cell Info</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Presentation Controller -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+/**
+ * Slide 29: Horocycle Tilings & Horospherical Space
+ *
+ * Mathematical Core:
+ * In the Upper Half-Plane model H^2:
+ *   Horizontal lines y = const are HOROCYCLES (constant geodesic curvature kappa = 1).
+ *   Vertical lines x = const are ORTHOGONAL GEODESICS.
+ *
+ * Vertical Geodesic Distance:
+ *   Along vertical line x = const, ds = dy / y = d(ln y) = du.
+ *   Hyperbolic distance is DIRECTLY mapped to the vertical log coordinate u = ln(y)!
+ *
+ * Dyadic Binary Tree Tiling:
+ *   Vertical step Delta_u = ln(2) approx 0.69315.
+ *   Horizontal span at level n (y in [2^n, 2^{n+1}]): [k * 2^n, (k + 1) * 2^n].
+ *   Every cell has EXACT hyperbolic area = 0.500:
+ *     Area = 2^n * (1/2^n - 1/2^{n+1}) = 0.5.
+ *   Moving upward (y -> inf): two cells merge into one parent.
+ *   Moving downward (y -> 0): each cell branches into two children!
+ *
+ * Conformal Cayley Transform to Poincare Disk:
+ *   z = (w - i) / (w + i) maps ideal infinity to z = 1 = (1, 0).
+ *   Horocycles map to circles tangent to the boundary point xi.
+ */
+
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('canvas-wrapper');
+
+// State
+let currentTab = 0; // 0 = Disk Fan, 1 = Dual View, 2 = Scale Freedom
+let depth = 4;
+let anchorAngle = 0; // Ideal point xi on unit circle
+let showTree = true;
+let zoom = 1.0;
+let camBoost = { x: 0, y: 0 };
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+
+// Tab 3 Scale Freedom parameters (Tabs 0 & 1 always use b=2, w=1)
+let scaleBranch = 2;
+let scaleWidth = 1.0;
+function getActiveBranch() { return currentTab === 2 ? scaleBranch : 2; }
+function getActiveWidth()  { return currentTab === 2 ? scaleWidth : 1.0; }
+
+// Hovered Cell
+let activeCell = { k: 0, n: 0 };
+let hoveredCell = null;
+
+// DOM Elements
+const tooltip = document.getElementById('hover-tooltip');
+const ttCode = document.getElementById('tt-code');
+const ttInfo = document.getElementById('tt-info');
+
+// Tabs & Controls
+const tabFan = document.getElementById('tab-fan');
+const tabDual = document.getElementById('tab-dual');
+const tabScale = document.getElementById('tab-scale');
+const scaleHud = document.getElementById('scale-hud');
+const scaleWSlider = document.getElementById('scale-w-slider');
+const scaleWVal = document.getElementById('scale-w-val');
+const branchBtns = document.querySelectorAll('#branch-btns .branch-btn');
+const shHeight = document.getElementById('sh-height');
+
+const depthSlider = document.getElementById('depth-slider');
+const depthVal = document.getElementById('depth-val');
+const anchorSlider = document.getElementById('anchor-slider');
+const anchorVal = document.getElementById('anchor-val');
+const btnToggleTree = document.getElementById('btn-toggle-tree');
+
+const btnZoomIn = document.getElementById('btn-zoom-in');
+const btnZoomOut = document.getElementById('btn-zoom-out');
+const btnResetView = document.getElementById('btn-reset-view');
+
+// ==========================================
+// Conformal Mappings (Cayley Transform)
+// ==========================================
+
+// Upper Half-Plane w = (x, y) -> Poincare Disk z = (zx, zy)
+function upperHalfToDisk(x, y, phi = anchorAngle) {
+  // z = (w - i) / (w + i)
+  const den = x * x + (y + 1) * (y + 1);
+  if (den === 0) return { x: 1, y: 0 };
+  const zx0 = (x * x + y * y - 1) / den;
+  const zy0 = (-2 * x) / den;
+
+  // Rotate by anchor angle phi
+  if (phi === 0) return { x: zx0, y: zy0 };
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  return {
+    x: zx0 * cosPhi - zy0 * sinPhi,
+    y: zx0 * sinPhi + zy0 * cosPhi
+  };
+}
+
+// Poincare Disk z = (zx, zy) -> Upper Half-Plane w = (x, y)
+function diskToUpperHalf(zx, zy, phi = anchorAngle) {
+  // Un-rotate by phi
+  let rx = zx, ry = zy;
+  if (phi !== 0) {
+    const cosPhi = Math.cos(-phi);
+    const sinPhi = Math.sin(-phi);
+    rx = zx * cosPhi - zy * sinPhi;
+    ry = zx * sinPhi + zy * cosPhi;
+  }
+
+  const den = (1 - rx) * (1 - rx) + ry * ry;
+  if (den < 1e-9) return { x: 0, y: 1e6 };
+
+  const x = (-2 * ry) / den;
+  const y = (1 - (rx * rx + ry * ry)) / den;
+  return { x, y: Math.max(1e-6, y) };
+}
+
+// ==========================================
+// Canvas Dimensions & Layout
+// ==========================================
+
+let dpr = 1;
+let diskRadius = 0;
+let diskCenterX = 0;
+let diskCenterY = 0;
+
+// Dual-view bounds
+let leftView = { x: 0, y: 0, w: 0, h: 0 };
+let rightView = { x: 0, y: 0, w: 0, h: 0 };
+
+function resizeCanvas() {
+  dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+
+  const w = rect.width;
+  const h = rect.height;
+
+  if (currentTab === 1) {
+    // Dual View: Left = Horospherical (x, log2 y), Right = Poincare Disk
+    // y = 126 leaves ample clearance below top header overlay (ends at ~105px)
+    leftView = { x: 26, y: 126, w: w * 0.46, h: h - 190 };
+    rightView = { x: w * 0.52, y: 126, w: w * 0.45, h: h - 190 };
+
+    diskRadius = Math.min(rightView.w, rightView.h) * 0.44 * zoom;
+    diskCenterX = rightView.x + rightView.w * 0.5;
+    diskCenterY = rightView.y + rightView.h * 0.5;
+  } else if (currentTab === 2) {
+    // Scale Freedom View: shift disk slightly left to leave room for right HUD
+    diskRadius = Math.min(w - 310, h - 70) * 0.44 * zoom;
+    diskCenterX = (w - 290) * 0.5;
+    diskCenterY = h * 0.48;
+  } else {
+    // Single Full View
+    diskRadius = Math.min(w, h) * 0.44 * zoom;
+    diskCenterX = w * 0.5;
+    diskCenterY = h * 0.5;
+  }
+}
+
+// Hyperbolic isometry T_a(z) = (z + a) / (1 + conj(a) z) on the Poincare disk
+function mobiusBoost(z, a) {
+  const numR = z.x + a.x, numI = z.y + a.y;
+  const denR = 1 + (a.x * z.x + a.y * z.y);
+  const denI = a.x * z.y - a.y * z.x;
+  const d = denR * denR + denI * denI;
+  if (d === 0) return { x: 0, y: 0 };
+  return {
+    x: (numR * denR + numI * denI) / d,
+    y: (numI * denR - numR * denI) / d
+  };
+}
+
+function toCanvasCoord(px, py) {
+  let q = { x: px, y: py };
+  if (camBoost.x !== 0 || camBoost.y !== 0) q = mobiusBoost(q, camBoost);
+  return {
+    x: diskCenterX + q.x * diskRadius,
+    y: diskCenterY + q.y * diskRadius
+  };
+}
+
+function toPoincareCoord(cx, cy) {
+  let q = {
+    x: (cx - diskCenterX) / diskRadius,
+    y: (cy - diskCenterY) / diskRadius
+  };
+  if (camBoost.x !== 0 || camBoost.y !== 0) {
+    if (Math.hypot(q.x, q.y) < 1) q = mobiusBoost(q, { x: -camBoost.x, y: -camBoost.y });
+  }
+  return q;
+}
+
+// Convert Horospherical coordinates (x, u = log2 y) to Left View canvas pixels
+function horoToCanvas(x, u) {
+  const uSpan = depth * 2;
+  const xSpan = 8 * zoom;
+
+  const px = leftView.x + leftView.w * 0.5 + (x / xSpan) * leftView.w;
+  const py = leftView.y + leftView.h * 0.5 - (u / (uSpan * 0.8)) * leftView.h;
+
+  return { x: px, y: py };
+}
+
+// ==========================================
+// Palette Generation
+// ==========================================
+
+function getHoroCellColor(k, n) {
+  // Purple jewel tones matching Chapter 2 styling
+  const hSeed = (Math.abs(k) * 157 + Math.abs(n) * 83) % 1000;
+  const hue = 268 + (hSeed % 66); // 268 to 334 (violet to magenta)
+  const sat = 65 + ((Math.abs(k) * 7 + Math.abs(n) * 13) % 28);
+  const light = 38 + ((Math.abs(k) * 11 + Math.abs(n) * 17) % 28);
+  return `hsl(${hue}, ${sat}%, ${light}%)`;
+}
+
+// ==========================================
+// Dyadic Cell Geometry
+// ==========================================
+
+// Sample boundary polygon of b-ary horocyclic cell (k, n) with width w in Poincare disk
+function getDyadicCellDiskPolygon(k, n, samplesPerArc = 8) {
+  const b = getActiveBranch();
+  const w = getActiveWidth();
+  const y1 = Math.pow(b, n);
+  const y2 = Math.pow(b, n + 1);
+  const x1 = k * w * y1;
+  const x2 = (k + 1) * w * y1;
+
+  const pts = [];
+
+  // 1. Bottom horocycle: x1 -> x2 at y1
+  for (let i = 0; i <= samplesPerArc; i++) {
+    const x = x1 + (x2 - x1) * (i / samplesPerArc);
+    pts.push(upperHalfToDisk(x, y1));
+  }
+
+  // 2. Right geodesic: y1 -> y2 at x2
+  for (let i = 1; i <= samplesPerArc; i++) {
+    const y = y1 * Math.pow(b, i / samplesPerArc);
+    pts.push(upperHalfToDisk(x2, y));
+  }
+
+  // 3. Top horocycle: x2 -> x1 at y2
+  for (let i = 1; i <= samplesPerArc; i++) {
+    const x = x2 - (x2 - x1) * (i / samplesPerArc);
+    pts.push(upperHalfToDisk(x, y2));
+  }
+
+  // 4. Left geodesic: y2 -> y1 at x1
+  for (let i = 1; i < samplesPerArc; i++) {
+    const y = y2 * Math.pow(1 / b, i / samplesPerArc);
+    pts.push(upperHalfToDisk(x1, y));
+  }
+
+  return pts;
+}
+
+// Render cell in Poincare disk
+function renderCellDisk(ctx, k, n, styleOverride = null) {
+  const pts = getDyadicCellDiskPolygon(k, n, 8);
+  if (pts.length === 0) return;
+
+  ctx.beginPath();
+  const c0 = toCanvasCoord(pts[0].x, pts[0].y);
+  ctx.moveTo(c0.x, c0.y);
+  for (let i = 1; i < pts.length; i++) {
+    const ci = toCanvasCoord(pts[i].x, pts[i].y);
+    ctx.lineTo(ci.x, ci.y);
+  }
+  ctx.closePath();
+
+  if (styleOverride) {
+    ctx.save();
+    if (styleOverride.glow) {
+      ctx.shadowColor = styleOverride.glow;
+      ctx.shadowBlur = (styleOverride.glowBlur || 18) * dpr;
+    }
+    if (styleOverride.fill) {
+      ctx.fillStyle = styleOverride.fill;
+      ctx.fill();
+    }
+    if (styleOverride.stroke) {
+      ctx.strokeStyle = styleOverride.stroke;
+      ctx.lineWidth = (styleOverride.lineWidth || 1.5) * dpr;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const fillCol = getHoroCellColor(k, n);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+
+    // Anti-aliasing seam stroke
+    ctx.strokeStyle = fillCol;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.stroke();
+
+    // Subtle boundary grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 0.85 * dpr;
+    ctx.stroke();
+  }
+}
+
+// Render cell in Horospherical View (Left canvas in Dual Mode)
+function renderCellHoro(ctx, k, n, styleOverride = null) {
+  const u1 = n;
+  const u2 = n + 1;
+  const x1 = k * Math.pow(2, n);
+  const x2 = (k + 1) * Math.pow(2, n);
+
+  const p1 = horoToCanvas(x1, u1);
+  const p2 = horoToCanvas(x2, u1);
+  const p3 = horoToCanvas(x2, u2);
+  const p4 = horoToCanvas(x1, u2);
+
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.lineTo(p3.x, p3.y);
+  ctx.lineTo(p4.x, p4.y);
+  ctx.closePath();
+
+  if (styleOverride) {
+    ctx.save();
+    if (styleOverride.glow) {
+      ctx.shadowColor = styleOverride.glow;
+      ctx.shadowBlur = (styleOverride.glowBlur || 18) * dpr;
+    }
+    if (styleOverride.fill) {
+      ctx.fillStyle = styleOverride.fill;
+      ctx.fill();
+    }
+    if (styleOverride.stroke) {
+      ctx.strokeStyle = styleOverride.stroke;
+      ctx.lineWidth = (styleOverride.lineWidth || 1.5) * dpr;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const fillCol = getHoroCellColor(k, n);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+
+    ctx.strokeStyle = fillCol;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 0.85 * dpr;
+    ctx.stroke();
+  }
+}
+
+// ==========================================
+// Main Render Loop
+// ==========================================
+
+function draw() {
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+
+  if (currentTab === 1) {
+    // Dual View: Render Left View Panel
+    renderDualHorosphericalPanel(ctx);
+  }
+
+  // Draw Poincare Disk (Right panel in Dual, Center in Single View)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.fillStyle = '#090d1a';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(217, 70, 239, 0.6)';
+  ctx.lineWidth = 3.0 * dpr;
+  ctx.shadowColor = 'rgba(217, 70, 239, 0.5)';
+  ctx.shadowBlur = 18 * dpr;
+  ctx.stroke();
+  ctx.restore();
+
+  // Clip to disk
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.clip();
+
+  // Mode 1, 2 & 3: Horocycle Tiling (b-ary with width w in Tab 3)
+  const b = getActiveBranch();
+  const wCell = getActiveWidth();
+  const effDepth = currentTab === 2 ? Math.min(depth, b >= 4 ? 3 : 4) : depth;
+  const nMin = -effDepth;
+  const nMax = effDepth;
+
+  for (let n = nMin; n <= nMax; n++) {
+    const step = wCell * Math.pow(b, n);
+    const kSpan = Math.min(60, Math.ceil(4 / step));
+    const kMin = -kSpan;
+    const kMax = kSpan;
+
+    for (let k = kMin; k <= kMax; k++) {
+      renderCellDisk(ctx, k, n);
+    }
+  }
+
+  // Highlight active cell relationships
+  if (activeCell) {
+    renderHighlightedHoroDisk(ctx, activeCell);
+  }
+
+  // Tree Overlay
+  if (showTree) {
+    renderHoroTreeOverlayDisk(ctx);
+  }
+
+  // Draw Ideal Point Anchor xi on boundary
+  const anchorX = Math.cos(anchorAngle);
+  const anchorY = Math.sin(anchorAngle);
+  const cAnchor = toCanvasCoord(anchorX, anchorY);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cAnchor.x, cAnchor.y, 6 * dpr, 0, 2 * Math.PI);
+  ctx.fillStyle = '#f0abfc';
+  ctx.shadowColor = '#e879f9';
+  ctx.shadowBlur = 14 * dpr;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2 * dpr;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore(); // end clip
+
+  // Disk outline
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore(); // end dpr scale
+
+  requestAnimationFrame(draw);
+}
+
+// Render Left Panel in Dual-View (Horospherical Coordinates)
+function renderDualHorosphericalPanel(ctx) {
+  ctx.save();
+
+  // Glass background card for left panel
+  ctx.beginPath();
+  ctx.roundRect(leftView.x, leftView.y, leftView.w, leftView.h, 14);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 1.0 * dpr;
+  ctx.stroke();
+
+  // Panel Header
+  ctx.font = `700 ${11 * dpr}px 'Inter', sans-serif`;
+  ctx.fillStyle = '#f0abfc';
+  ctx.fillText('HOROSPHERICAL PROJECTION  (x,  u = log₂ y)', leftView.x + 16, leftView.y + 24);
+
+  ctx.font = `400 ${10 * dpr}px 'Inter', sans-serif`;
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('Vertical lines = Geodesics (ds = du) • Horizontal lines = Horocycles', leftView.x + 16, leftView.y + 40);
+
+  // Clip to inner panel
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(leftView.x + 2, leftView.y + 48, leftView.w - 4, leftView.h - 50);
+  ctx.clip();
+
+  // Draw dyadic grid of cells in (x, u) space
+  const nMin = -depth;
+  const nMax = depth;
+
+  for (let n = nMin; n <= nMax; n++) {
+    const step = Math.pow(2, n);
+    const kSpan = Math.ceil(6 / step);
+    for (let k = -kSpan; k <= kSpan; k++) {
+      renderCellHoro(ctx, k, n);
+    }
+  }
+
+  // Highlight active in horospherical view
+  if (activeCell) {
+    renderHighlightedHoroLeft(ctx, activeCell);
+  }
+
+  ctx.restore(); // end clip
+
+  ctx.restore();
+}
+
+// Highlight cell relationships in Poincare Disk
+function renderHighlightedHoroDisk(ctx, cell) {
+  const { k, n } = cell;
+  const b = getActiveBranch();
+
+  // 1. Horizontal neighbors: (k-1, n) and (k+1, n)
+  renderCellDisk(ctx, k - 1, n, { fill: 'rgba(251, 146, 60, 0.35)', stroke: '#fb923c', lineWidth: 2.0 });
+  renderCellDisk(ctx, k + 1, n, { fill: 'rgba(251, 146, 60, 0.35)', stroke: '#fb923c', lineWidth: 2.0 });
+
+  // 2. Parent (toward infinity): floor(k/b), n+1
+  const parentK = Math.floor(k / b);
+  renderCellDisk(ctx, parentK, n + 1, { fill: 'rgba(56, 189, 248, 0.35)', stroke: '#38bdf8', lineWidth: 2.5 });
+
+  // 3. Children (toward boundary): b*k + j, n-1 for j = 0 .. b-1
+  for (let j = 0; j < b; j++) {
+    renderCellDisk(ctx, b * k + j, n - 1, { fill: 'rgba(74, 222, 128, 0.38)', stroke: '#4ade80', lineWidth: 2.5 });
+  }
+
+  // 4. Active Cell (golden glow)
+  renderCellDisk(ctx, k, n, { fill: 'rgba(251, 191, 36, 0.72)', stroke: '#fde047', lineWidth: 3.5, glow: '#fbbf24', glowBlur: 20 });
+}
+
+// Highlight cell relationships in Horospherical View
+function renderHighlightedHoroLeft(ctx, cell) {
+  const { k, n } = cell;
+
+  renderCellHoro(ctx, k - 1, n, { fill: 'rgba(251, 146, 60, 0.35)', stroke: '#fb923c', lineWidth: 2.0 });
+  renderCellHoro(ctx, k + 1, n, { fill: 'rgba(251, 146, 60, 0.35)', stroke: '#fb923c', lineWidth: 2.0 });
+
+  const parentK = Math.floor(k / 2);
+  renderCellHoro(ctx, parentK, n + 1, { fill: 'rgba(56, 189, 248, 0.35)', stroke: '#38bdf8', lineWidth: 2.5 });
+
+  renderCellHoro(ctx, 2 * k, n - 1, { fill: 'rgba(74, 222, 128, 0.38)', stroke: '#4ade80', lineWidth: 2.5 });
+  renderCellHoro(ctx, 2 * k + 1, n - 1, { fill: 'rgba(74, 222, 128, 0.38)', stroke: '#4ade80', lineWidth: 2.5 });
+
+  renderCellHoro(ctx, k, n, { fill: 'rgba(251, 191, 36, 0.72)', stroke: '#fde047', lineWidth: 3.5, glow: '#fbbf24', glowBlur: 20 });
+}
+
+// Tree overlay connecting parent center to b child centers in disk
+function renderHoroTreeOverlayDisk(ctx) {
+  ctx.save();
+  ctx.lineWidth = 1.6 * dpr;
+  const b = getActiveBranch();
+  const wCell = getActiveWidth();
+  const effDepth = currentTab === 2 ? Math.min(depth, b >= 4 ? 3 : 4) : depth;
+  const sqrtB = Math.sqrt(b);
+
+  for (let n = -effDepth; n < effDepth; n++) {
+    const step = wCell * Math.pow(b, n);
+    const kSpan = Math.min(36, Math.ceil(3 / step));
+
+    for (let k = -kSpan; k <= kSpan; k++) {
+      // Cell center in upper half-plane
+      const yMid = Math.pow(b, n) * sqrtB;
+      const xMid = (k + 0.5) * step;
+      const pParent = upperHalfToDisk(xMid, yMid);
+      const cParent = toCanvasCoord(pParent.x, pParent.y);
+
+      const yKid = Math.pow(b, n - 1) * sqrtB;
+      const kidStep = step / b;
+
+      ctx.beginPath();
+      for (let j = 0; j < b; j++) {
+        const xKid = (b * k + j + 0.5) * kidStep;
+        const pKid = upperHalfToDisk(xKid, yKid);
+        const cKid = toCanvasCoord(pKid.x, pKid.y);
+        ctx.moveTo(cParent.x, cParent.y);
+        ctx.lineTo(cKid.x, cKid.y);
+      }
+      ctx.strokeStyle = 'rgba(240, 171, 252, 0.45)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cParent.x, cParent.y, 2.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+// ==========================================
+// Mouse & Interaction
+// ==========================================
+
+function getCanvasMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const m = getCanvasMousePos(e);
+
+  if (isDragging) {
+    const dx = (m.x - dragStartX) / diskRadius;
+    const dy = (m.y - dragStartY) / diskRadius;
+    dragStartX = m.x;
+    dragStartY = m.y;
+    let nb = mobiusBoost(camBoost, { x: dx * 0.85, y: dy * 0.85 });
+    const mag = Math.hypot(nb.x, nb.y);
+    if (mag > 0.94) nb = { x: nb.x / mag * 0.94, y: nb.y / mag * 0.94 };
+    camBoost = nb;
+    tooltip.style.display = 'none';
+    return;
+  }
+
+  // Check if mouse is over Poincare Disk
+  const p = toPoincareCoord(m.x, m.y);
+  const rho = Math.hypot(p.x, p.y);
+
+  if (rho < 0.98) {
+    const uh = diskToUpperHalf(p.x, p.y);
+    if (uh.y > 0) {
+      const b = getActiveBranch();
+      const wCell = getActiveWidth();
+      const n = Math.floor(Math.log(uh.y) / Math.log(b));
+      const step = wCell * Math.pow(b, n);
+      const k = Math.floor(uh.x / step);
+
+      if (n >= -depth - 1 && n <= depth + 1) {
+        activeCell = { k, n };
+
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${e.clientX - wrapper.getBoundingClientRect().left}px`;
+        tooltip.style.top = `${e.clientY - wrapper.getBoundingClientRect().top}px`;
+        ttCode.innerText = `(${k}, ${n})`;
+        ttInfo.innerText = `n=${n}`;
+        return;
+      }
+    }
+  }
+  tooltip.style.display = 'none';
+});
+
+canvas.addEventListener('dblclick', () => {
+  camBoost = { x: 0, y: 0 };
+});
+
+canvas.addEventListener('mouseleave', () => {
+  tooltip.style.display = 'none';
+  isDragging = false;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  const m = getCanvasMousePos(e);
+  if (e.button === 0 || e.button === 1 || e.shiftKey) {
+    if (e.button === 1) e.preventDefault();
+    const raw = {
+      x: (m.x - diskCenterX) / diskRadius,
+      y: (m.y - diskCenterY) / diskRadius
+    };
+    if (Math.hypot(raw.x, raw.y) < 1.02) {
+      isDragging = true;
+      dragStartX = m.x;
+      dragStartY = m.y;
+    }
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+});
+
+
+btnZoomIn.addEventListener('click', () => {
+  zoom = Math.min(4.0, zoom * 1.2);
+  resizeCanvas();
+});
+btnZoomOut.addEventListener('click', () => {
+  zoom = Math.max(0.6, zoom / 1.2);
+  resizeCanvas();
+});
+if (btnResetView) btnResetView.addEventListener('click', () => {
+  zoom = 1.0;
+  camBoost = { x: 0, y: 0 };
+  anchorAngle = 0;
+  anchorSlider.value = 0;
+  anchorVal.innerText = '0°';
+  resizeCanvas();
+});
+
+// ==========================================
+// Mode Switching & Control Events
+// ==========================================
+
+function updateScaleReadouts() {
+  scaleWVal.textContent = scaleWidth.toFixed(2);
+  shHeight.textContent = `ln(${scaleBranch}) = ${Math.log(scaleBranch).toFixed(3)}`;
+}
+
+function switchTab(index) {
+  currentTab = index;
+  tabFan.classList.toggle('active', index === 0);
+  tabDual.classList.toggle('active', index === 1);
+  tabScale.classList.toggle('active', index === 2);
+  scaleHud.style.display = index === 2 ? 'flex' : 'none';
+  if (index === 2) updateScaleReadouts();
+
+  tooltip.style.display = 'none';
+  resizeCanvas();
+}
+
+tabFan.addEventListener('click', () => switchTab(0));
+tabDual.addEventListener('click', () => switchTab(1));
+tabScale.addEventListener('click', () => switchTab(2));
+
+scaleWSlider.addEventListener('input', (e) => {
+  scaleWidth = parseFloat(e.target.value);
+  updateScaleReadouts();
+});
+
+branchBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    scaleBranch = parseInt(btn.getAttribute('data-b'), 10);
+    branchBtns.forEach(b => b.classList.toggle('active', b === btn));
+    updateScaleReadouts();
+  });
+});
+
+depthSlider.addEventListener('input', (e) => {
+  depth = parseInt(e.target.value);
+  depthVal.innerText = depth;
+});
+
+anchorSlider.addEventListener('input', (e) => {
+  const deg = parseInt(e.target.value);
+  anchorAngle = (deg * Math.PI) / 180;
+  anchorVal.innerText = `${deg}°`;
+});
+
+if (btnToggleTree) btnToggleTree.addEventListener('click', () => {
+  showTree = !showTree;
+  btnToggleTree.classList.toggle('active', showTree);
+});
+
+window.addEventListener('resize', () => {
+  resizeCanvas();
+});
+
+// Initialize
+window.addEventListener('load', () => {
+  resizeCanvas();
+  requestAnimationFrame(draw);
+});
+
+</script>
+</body>
+</html>

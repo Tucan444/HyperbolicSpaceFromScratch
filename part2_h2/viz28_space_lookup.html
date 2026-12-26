@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Space Lookup & Binary Tree Partitioning — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 480px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-complex) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 40%, transparent);
+      color: var(--math-complex);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+      text-shadow: none;
+    }
+
+    /* Top Tabs Switcher */
+    #tab-bar {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 5px;
+      background: var(--surface-glass);
+      padding: 4px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: linear-gradient(135deg, var(--math-complex) 0%, var(--math-vec-v) 100%);
+      box-shadow: none;
+    }
+
+    /* Compact Floating Info HUD (Top Right below tabs) */
+    #lookup-hud {
+      position: absolute;
+      top: 76px;
+      right: 26px;
+      z-index: 10;
+      width: 290px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      box-shadow: none;
+      pointer-events: auto;
+    }
+    .hud-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--math-complex);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .hud-stat-box {
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+    }
+    .hud-stat-label {
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .hud-stat-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .hud-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .hud-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 10px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* Bottom Floating Control Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface-glass);
+      padding: 10px 22px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ctrl-slider {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 110px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    .ctrl-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .ctrl-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 28px;
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-complex) 25%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+
+    /* Floating Tooltip */
+    #hover-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 30;
+      background: var(--surface-glass);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 45%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 8px 12px;
+      font-size: 11px;
+      color: var(--text-primary);
+      box-shadow: none;
+      backdrop-filter: blur(8px);
+      display: none;
+      transform: translate(-50%, -120%);
+      white-space: nowrap;
+    }
+    #hover-tooltip .tt-code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--math-euclidean);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <!-- Top Left Header -->
+      <div id="header-overlay">
+        <div class="badge" id="slide-badge">HYPERBOLIC DATA STRUCTURES • H2LOOKUP</div>
+        <h1 id="slide-title">Binary Tree Polar Space Partitioning</h1>
+      </div>
+
+      <!-- Mode Selector Tabs -->
+      <div id="tab-bar">
+        <button class="tab-btn active" id="tab-grid">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20M2 12h20"/></svg>
+          1. Binary Bins Grid
+        </button>
+        <button class="tab-btn" id="tab-lookup">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          2. O(1) Particle Hash
+        </button>
+        <button class="tab-btn" id="tab-isometry">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          3. Isometry Shift Warp
+        </button>
+        <button class="tab-btn" id="tab-early">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
+          4. Scale Freedom
+        </button>
+      </div>
+
+      <!-- Compact Floating Info HUD -->
+      <div id="lookup-hud">
+        <div class="hud-title">
+          <span id="hud-mode-name">Cell Inspector</span>
+          <span id="hud-cell-count" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">63 Bins</span>
+        </div>
+
+        <div class="hud-stat-grid" id="hud-stats">
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Active Bin (t, k)</div>
+            <div class="hud-stat-val" id="hud-bin-code">(0, 0)</div>
+          </div>
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Sectors in Ring</div>
+            <div class="hud-stat-val" id="hud-angle-span">1</div>
+          </div>
+        </div>
+
+        <div id="hud-early-note" style="display:none; font-size:10.5px; line-height:1.45; color:var(--text-secondary); background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-xs); padding:7px 9px; margin-bottom:8px;">
+          Root (0, 0) inaccessible • Starts at 2¹ = 2 sectors (outer aspect ~4.5:1 vs 9.1:1)
+        </div>
+
+        <div class="hud-legend" id="hud-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-null); box-shadow:0 0 8px var(--math-null);"></div><span>Active</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-euclidean); box-shadow:0 0 6px var(--math-euclidean);"></div><span>Parent</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-dual); box-shadow:0 0 6px var(--math-dual);"></div><span>2 Children</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--math-spacelike); box-shadow:0 0 6px var(--math-spacelike);"></div><span>Neighbors</span></div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Control Bar -->
+      <div id="bottom-bar">
+        <!-- Controls for Mode 1 -->
+        <div class="ctrl-group mode-ctrl" id="ctrl-mode1">
+          <span class="ctrl-label">Depth (Rings)</span>
+          <input type="range" id="depth-slider" class="ctrl-slider" min="1" max="7" value="5" step="1">
+          <span class="ctrl-val" id="depth-val">5</span>
+
+        </div>
+
+        <!-- Controls for Mode 2 -->
+        <div class="ctrl-group mode-ctrl" id="ctrl-mode2" style="display:none;">
+          <span class="ctrl-label">Points</span>
+          <input type="range" id="points-slider" class="ctrl-slider" min="50" max="600" value="300" step="50">
+          <span class="ctrl-val" id="points-val">300</span>
+
+          <div class="divider"></div>
+
+          <span class="ctrl-label">Hops</span>
+          <input type="range" id="query-slider" class="ctrl-slider" min="0" max="2" value="1" step="1">
+          <span class="ctrl-val" id="query-val">1</span>
+
+          <div class="divider"></div>
+
+          <button class="action-btn" id="btn-respawn-points">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            Scatter New
+          </button>
+        </div>
+
+        <!-- Controls for Mode 3 -->
+        <div class="ctrl-group mode-ctrl" id="ctrl-mode3" style="display:none;">
+          <button class="action-btn active" id="btn-toggle-drift">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Animate
+          </button>
+          <button class="action-btn" id="btn-reset-isometry">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+            Center Origin
+          </button>
+          <span class="ctrl-label" style="margin-left: 8px; color: var(--text-secondary);">Drag canvas to translate grid</span>
+        </div>
+
+        <!-- Controls for Mode 4 (Scale Freedom) -->
+        <div class="ctrl-group mode-ctrl" id="ctrl-mode4" style="display:none;">
+          <span class="ctrl-label">Rings</span>
+          <input type="range" id="early-depth-slider" class="ctrl-slider" style="width:76px;" min="1" max="6" value="4" step="1">
+          <span class="ctrl-val" id="early-depth-val">4</span>
+
+          <div class="divider"></div>
+
+          <span class="ctrl-label">Init</span>
+          <button class="action-btn" id="btn-init-1">1</button>
+          <button class="action-btn active" id="btn-init-2">2</button>
+          <button class="action-btn" id="btn-init-3">3</button>
+          <button class="action-btn" id="btn-init-4">4</button>
+          <button class="action-btn" id="btn-init-6">6</button>
+          <button class="action-btn" id="btn-init-8">8</button>
+
+          <div class="divider"></div>
+
+          <span class="ctrl-label">Branch b</span>
+          <button class="action-btn active" id="btn-br-2">2</button>
+          <button class="action-btn" id="btn-br-3">3</button>
+          <button class="action-btn" id="btn-br-4">4</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Common zoom & reset -->
+        <div class="ctrl-group">
+          <button class="action-btn" id="btn-zoom-in" title="Zoom In">+</button>
+          <button class="action-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+          <button class="action-btn" id="btn-reset-view" title="Center Hyperbolic Origin">Center</button>
+        </div>
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div id="hover-tooltip">
+        <span class="tt-code" id="tt-code">(0, 0)</span> • <span id="tt-info">Center Cell</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Presentation Controller -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+/**
+ * Slide 28: Space Lookup & Binary Tree Partitioning (H2Lookup)
+ *
+ * Mathematical Core:
+ * Doubling Constant: Delta_r = ln(2) approx 0.693147.
+ * Ring k has hyperbolic radius interval [k*ln 2, (k+1)*ln 2].
+ * Subdividing ring k into 2^k equal angular sectors yields constant hyperbolic area cells.
+ *
+ * Direct O(1) Hash computation:
+ *   alphint = floor(r / ln 2)
+ *   thetint = floor( (theta / 2pi) * 2^alphint )
+ *
+ * EXACT GAP-FREE SUBDIVISION (H2Lookup Specification):
+ * Every concentric circle k is sampled at integer multiples of 2*pi / (2^k * SUBDIV).
+ * The outer arc of cell (t, k) on circle k+1 visits the EXACT SAME sample vertices
+ * as the inner arcs of its two children combined!
+ * Radial geodesic lines use matching hyperbolic radius intervals.
+ * Result: 100% gap-free polygonal tiling under any hyperbolic translation!
+ */
+
+const LN2 = Math.LN2; // 0.6931471805599453
+
+// Subdivision detail: SUBDIV segments per child inner arc
+const DETAIL = 4;
+const SUBDIV = 1 + DETAIL; // 5
+
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('canvas-wrapper');
+
+// State
+let currentTab = 0; // 0: Grid, 1: Lookup, 2: Isometry Shift
+let depth = 5; // Rings: 0 to depth
+let showTree = true;
+let colorPalette = 'purple'; // 'purple', 'rainbow', 'matrix'
+let isDrifting = true;
+let driftAngle = 0;
+
+// Camera & Transform
+let zoom = 1.0;
+let camBoost = { x: 0, y: 0 };
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+
+function applyBoost(pt, boost) {
+  if (!boost || (boost.x === 0 && boost.y === 0)) return pt;
+  return mobiusBoost(pt, boost);
+}
+
+function inverseBoost(pt, boost) {
+  if (!boost || (boost.x === 0 && boost.y === 0)) return pt;
+  return mobiusBoost(pt, { x: -boost.x, y: -boost.y });
+}
+
+// Isometry Boost Vector a in D: |a| < 1
+let boostA = { x: 0, y: 0 };
+let isDraggingIsometry = false;
+
+// Particles for Mode 2
+let particles = [];
+let pointCount = 300;
+let queryHopDistance = 1;
+let probePos = { x: 0, y: 0 }; // in Poincare coordinates
+
+// Hovered / Inspected Bin
+let activeBin = { t: 0, k: 0 };
+let splitShift = 1; // 1 => 2 sectors at center, 2 => 4, 3 => 8
+let activeEarlyBin = { t: 0, k: 1, m: 0 };
+
+// Tooltip & DOM elements
+const tooltip = document.getElementById('hover-tooltip');
+const ttCode = document.getElementById('tt-code');
+const ttInfo = document.getElementById('tt-info');
+
+const hudModeName = document.getElementById('hud-mode-name');
+const hudCellCount = document.getElementById('hud-cell-count');
+const hudBinCode = document.getElementById('hud-bin-code');
+const hudAngleSpan = document.getElementById('hud-angle-span');
+const hudDesc = document.getElementById('hud-description');
+const hudLegend = document.getElementById('hud-legend');
+
+// Tabs & Control Bars
+const tabGrid = document.getElementById('tab-grid');
+const tabLookup = document.getElementById('tab-lookup');
+const tabIsometry = document.getElementById('tab-isometry');
+const tabEarly = document.getElementById('tab-early');
+const ctrlMode1 = document.getElementById('ctrl-mode1');
+const ctrlMode2 = document.getElementById('ctrl-mode2');
+const ctrlMode3 = document.getElementById('ctrl-mode3');
+const ctrlMode4 = document.getElementById('ctrl-mode4');
+const hudEarlyNote = document.getElementById('hud-early-note');
+
+const depthSlider = document.getElementById('depth-slider');
+const depthVal = document.getElementById('depth-val');
+const earlyDepthSlider = document.getElementById('early-depth-slider');
+const earlyDepthVal = document.getElementById('early-depth-val');
+const btnInit1 = document.getElementById('btn-init-1');
+const btnInit2 = document.getElementById('btn-init-2');
+const btnInit3 = document.getElementById('btn-init-3');
+const btnInit4 = document.getElementById('btn-init-4');
+const btnInit6 = document.getElementById('btn-init-6');
+const btnInit8 = document.getElementById('btn-init-8');
+const btnBr2 = document.getElementById('btn-br-2');
+const btnBr3 = document.getElementById('btn-br-3');
+const btnBr4 = document.getElementById('btn-br-4');
+let initSectors = 2; // Initial sectors in ring m=0 (1, 2, 3, 4, 6, 8)
+let earlyBranch = 2; // Branching factor b (2, 3, 4) -> radial step Δr = ln(b)
+const btnToggleTree = document.getElementById('btn-toggle-tree');
+
+const pointsSlider = document.getElementById('points-slider');
+const pointsVal = document.getElementById('points-val');
+const querySlider = document.getElementById('query-slider');
+const queryVal = document.getElementById('query-val');
+const btnRespawn = document.getElementById('btn-respawn-points');
+
+const btnToggleDrift = document.getElementById('btn-toggle-drift');
+const btnResetIsometry = document.getElementById('btn-reset-isometry');
+const btnZoomIn = document.getElementById('btn-zoom-in');
+const btnZoomOut = document.getElementById('btn-zoom-out');
+const btnResetView = document.getElementById('btn-reset-view');
+
+// ==========================================
+// Math Utilities & Poincare Projection
+// ==========================================
+
+// Poincare radius for ring boundary k: rho_k = (2^k - 1) / (2^k + 1)
+function poincareRadiusAt(k) {
+  if (k <= 0) return 0;
+  const p = Math.pow(2, k);
+  return (p - 1) / (p + 1);
+}
+
+// Convert Poincare point (x, y) to (r, theta)
+function poincareToPolar(px, py) {
+  let rho = Math.hypot(px, py);
+  if (rho >= 0.99999) rho = 0.99999;
+  const r = 2 * Math.atanh(rho);
+  let theta = Math.atan2(py, px);
+  if (theta < 0) theta += 2 * Math.PI;
+  return { r, theta, rho };
+}
+
+// Direct O(1) Hash computation
+function vectorToHashCode(px, py) {
+  const { r, theta } = poincareToPolar(px, py);
+  const alphint = Math.floor(r / LN2);
+  const numSectors = Math.pow(2, alphint);
+  let thetint = Math.floor((theta / (2 * Math.PI)) * numSectors);
+  if (thetint >= numSectors) thetint = numSectors - 1;
+  if (thetint < 0) thetint = 0;
+  return { t: thetint, k: alphint };
+}
+
+// Get center point of a bin in Poincare coordinates
+function getBinCenterPoincare(t, k) {
+  if (k === 0) return { x: 0, y: 0 };
+  const rMid = (k + 0.5) * LN2;
+  const rhoMid = Math.tanh(rMid / 2);
+  const numSectors = Math.pow(2, k);
+  const thetaMid = (t + 0.5) * (2 * Math.PI / numSectors);
+  return {
+    x: rhoMid * Math.cos(thetaMid),
+    y: rhoMid * Math.sin(thetaMid)
+  };
+}
+
+// Get parent bin: (t // 2, k - 1)
+function getParent(t, k) {
+  if (k <= 0) return null;
+  if (k === 1) return { t: 0, k: 0 };
+  return { t: Math.floor(t / 2), k: k - 1 };
+}
+
+// Get two children: (2t, k+1) and (2t+1, k+1)
+function getChildren(t, k) {
+  if (k === 0) {
+    return [{ t: 0, k: 1 }, { t: 1, k: 1 }];
+  }
+  return [
+    { t: t * 2, k: k + 1 },
+    { t: t * 2 + 1, k: k + 1 }
+  ];
+}
+
+// Get same-ring neighbors: ((t +/- 1) mod 2^k, k)
+function getRingNeighbors(t, k) {
+  if (k === 0) return [];
+  const num = Math.pow(2, k);
+  return [
+    { t: (t - 1 + num) % num, k: k },
+    { t: (t + 1) % num, k: k }
+  ];
+}
+
+// Scale Freedom Coordinate & Tree Helpers (ring m has initSectors * b^m sectors, radial step Δr = ln(b))
+function earlyRingStep() { return Math.log(earlyBranch); }
+function earlyMaxM() {
+  const cap = earlyBranch >= 4 ? 3 : (earlyBranch === 3 ? 4 : 6);
+  return Math.min(depth, cap);
+}
+function earlyNumSectors(m) {
+  return initSectors * Math.pow(earlyBranch, m);
+}
+
+function vectorToHashCodeEarly(px, py) {
+  const { r, theta } = poincareToPolar(px, py);
+  const dr = earlyRingStep();
+  const m = Math.floor(r / dr);
+  const numSectors = earlyNumSectors(m);
+  let t = Math.floor((theta / (2 * Math.PI)) * numSectors);
+  if (t >= numSectors) t = numSectors - 1;
+  if (t < 0) t = 0;
+  return { t, k: m, m };
+}
+
+function getEarlyBinCenterPoincare(t, k, m) {
+  if (m === 0 && initSectors === 1) return { x: 0, y: 0 };
+  const dr = earlyRingStep();
+  const rMid = (m + 0.5) * dr;
+  const rhoMid = Math.tanh(rMid / 2);
+  const numSectors = earlyNumSectors(m);
+  const thetaMid = (t + 0.5) * (2 * Math.PI / numSectors);
+  return {
+    x: rhoMid * Math.cos(thetaMid),
+    y: rhoMid * Math.sin(thetaMid)
+  };
+}
+
+function getEarlyParent(t, k, m) {
+  if (m <= 0) return null;
+  return { t: Math.floor(t / earlyBranch), k: m - 1, m: m - 1 };
+}
+
+function getEarlyChildren(t, k, m) {
+  const kids = [];
+  for (let j = 0; j < earlyBranch; j++) {
+    kids.push({ t: t * earlyBranch + j, k: m + 1, m: m + 1 });
+  }
+  return kids;
+}
+
+function getEarlyRingNeighbors(t, k, m) {
+  const num = earlyNumSectors(m);
+  if (num <= 1) return [];
+  if (num === 2) return [{ t: 1 - t, k: m, m }];
+  return [
+    { t: (t - 1 + num) % num, k: m, m },
+    { t: (t + 1) % num, k: m, m }
+  ];
+}
+
+// Compute hashes around (like H2Lookup.hashes_around)
+function getHashesAround(code, distance = 1) {
+  const visited = new Set();
+  const keyOf = (c) => `${c.t},${c.k}`;
+  const list = [];
+
+  function add(c) {
+    if (!c) return;
+    const kStr = keyOf(c);
+    if (!visited.has(kStr)) {
+      visited.add(kStr);
+      list.push(c);
+    }
+  }
+
+  add(code);
+  let currentLayer = [code];
+
+  for (let d = 0; d < distance; d++) {
+    const nextLayer = [];
+    for (const item of currentLayer) {
+      // Parent
+      const p = getParent(item.t, item.k);
+      if (p) { add(p); nextLayer.push(p); }
+      // Children
+      const kids = getChildren(item.t, item.k);
+      for (const kid of kids) { add(kid); nextLayer.push(kid); }
+      // Ring neighbors
+      const neighbors = getRingNeighbors(item.t, item.k);
+      for (const n of neighbors) { add(n); nextLayer.push(n); }
+    }
+    currentLayer = nextLayer;
+  }
+  return list;
+}
+
+// Hyperbolic Möbius Isometry: T_a(z) = (z + a) / (1 + conj(a)*z)
+function mobiusBoost(z, a) {
+  const x = z.x, y = z.y;
+  const u = a.x, v = a.y;
+
+  const numR = x + u;
+  const numI = y + v;
+
+  const denR = 1 + (u * x + v * y);
+  const denI = u * y - v * x;
+  const denMagSq = denR * denR + denI * denI;
+
+  if (denMagSq === 0) return { x: 0, y: 0 };
+
+  return {
+    x: (numR * denR + numI * denI) / denMagSq,
+    y: (numI * denR - numR * denI) / denMagSq
+  };
+}
+
+// Color palettes for bins matching a_lot_of_bins.png
+function getBinColor(t, k, palette = colorPalette) {
+  if (k === 0) {
+    if (palette === 'purple') return 'hsl(292, 75%, 52%)';
+    if (palette === 'rainbow') return 'hsl(0, 75%, 55%)';
+    return 'hsl(165, 80%, 48%)';
+  }
+
+  if (palette === 'purple') {
+    const hSeed = (t * 157 + k * 83) % 1000;
+    const hue = 268 + (hSeed % 66); // 268 to 334 (violet to magenta)
+    const sat = 65 + ((t * 7 + k * 13) % 28);
+    const light = 38 + ((t * 11 + k * 17) % 28);
+    return `hsl(${hue}, ${sat}%, ${light}%)`;
+  } else if (palette === 'rainbow') {
+    const angleRatio = t / Math.pow(2, k);
+    const hue = (angleRatio * 360 + k * 28) % 360;
+    const sat = 75;
+    const light = 42 + (k % 4) * 6;
+    return `hsl(${hue}, ${sat}%, ${light}%)`;
+  } else {
+    // Matrix Emerald / Cyan
+    const hSeed = (t * 113 + k * 71) % 1000;
+    const hue = 150 + (hSeed % 60);
+    const sat = 65 + ((t * 7 + k * 13) % 25);
+    const light = 36 + ((t * 11 + k * 17) % 26);
+    return `hsl(${hue}, ${sat}%, ${light}%)`;
+  }
+}
+
+// ==========================================
+// Particle Generation & Distribution
+// ==========================================
+
+function generateParticles(n) {
+  particles = [];
+  for (let i = 0; i < n; i++) {
+    const theta = Math.random() * 2 * Math.PI;
+    const maxR = (depth + 0.8) * LN2;
+    const r = Math.sqrt(Math.random()) * maxR;
+    const rho = Math.tanh(r / 2);
+
+    const px = rho * Math.cos(theta);
+    const py = rho * Math.sin(theta);
+    const hash = vectorToHashCode(px, py);
+
+    particles.push({
+      x: px,
+      y: py,
+      r: r,
+      theta: theta,
+      hash: hash,
+      size: 3 + Math.random() * 2
+    });
+  }
+}
+
+// ==========================================
+// Canvas Sizing & Coordinate Transform
+// ==========================================
+
+let dpr = 1;
+let diskRadius = 0;
+let diskCenterX = 0;
+let diskCenterY = 0;
+
+function resizeCanvas() {
+  dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+
+  diskRadius = Math.min(rect.width, rect.height) * 0.44 * zoom;
+  diskCenterX = rect.width * 0.5;
+  diskCenterY = rect.height * 0.5;
+}
+
+function toCanvasCoord(px, py) {
+  return {
+    x: diskCenterX + px * diskRadius,
+    y: diskCenterY + py * diskRadius
+  };
+}
+
+function toPoincareCoord(cx, cy) {
+  return {
+    x: (cx - diskCenterX) / diskRadius,
+    y: (cy - diskCenterY) / diskRadius
+  };
+}
+
+// ==========================================
+// EXACT H2LOOKUP GAP-FREE POLYGON GENERATION
+// ==========================================
+
+// Sample point on circle k at integer step j in [0, 2^k * SUBDIV]
+function sampleCircleStep(k, j, boost) {
+  const M = Math.pow(2, k) * SUBDIV;
+  const th = (j / M) * 2 * Math.PI;
+  const rho = poincareRadiusAt(k);
+  let pt = { x: rho * Math.cos(th), y: rho * Math.sin(th) };
+  if (boost && (boost.x !== 0 || boost.y !== 0)) {
+    pt = mobiusBoost(pt, boost);
+  }
+  return pt;
+}
+
+// Sample point along radial ray at ray index j of circle k, at radial step s in [0, SUBDIV]
+function sampleRadialStep(k, j, s, boost) {
+  const M = Math.pow(2, k) * SUBDIV;
+  const th = (j / M) * 2 * Math.PI;
+  const rMin = k * LN2;
+  const r = rMin + (s / SUBDIV) * LN2;
+  const rho = Math.tanh(r / 2);
+  let pt = { x: rho * Math.cos(th), y: rho * Math.sin(th) };
+  if (boost && (boost.x !== 0 || boost.y !== 0)) {
+    pt = mobiusBoost(pt, boost);
+  }
+  return pt;
+}
+
+/**
+ * Builds the exact polygon vertices for cell (t, k) matching H2Lookup.hash_to_polygon:
+ * Every shared boundary uses the exact same integer steps so neighboring polygons
+ * share 100% identical vertices, completely eliminating gaps!
+ */
+function getCellPolygon(t, k, boost = null) {
+  const points = [];
+
+  if (k === 0) {
+    // Center circle: 2 * SUBDIV segments on circle 1
+    const totalSegs = 2 * SUBDIV;
+    for (let j = 0; j <= totalSegs; j++) {
+      points.push(sampleCircleStep(1, j, boost));
+    }
+    return points;
+  }
+
+  // 1. arc1 (inner arc on circle k from ray t*SUBDIV to (t+1)*SUBDIV)
+  const jStart1 = t * SUBDIV;
+  const jEnd1 = (t + 1) * SUBDIV;
+  for (let j = jStart1; j <= jEnd1; j++) {
+    points.push(sampleCircleStep(k, j, boost));
+  }
+
+  // 2. line1 (radial ray at ray index (t+1)*SUBDIV from r_k to r_{k+1})
+  for (let s = 1; s < SUBDIV; s++) {
+    points.push(sampleRadialStep(k, jEnd1, s, boost));
+  }
+
+  // 3. arc2 (outer arc on circle k+1 from ray 2(t+1)*SUBDIV down to 2t*SUBDIV)
+  const J2 = 2 * (t + 1) * SUBDIV;
+  const J1 = 2 * t * SUBDIV;
+  for (let j = J2; j >= J1; j--) {
+    points.push(sampleCircleStep(k + 1, j, boost));
+  }
+
+  // 4. line2 (radial ray at ray index t*SUBDIV from r_{k+1} down to r_k)
+  for (let s = SUBDIV - 1; s >= 1; s--) {
+    points.push(sampleRadialStep(k, jStart1, s, boost));
+  }
+
+  return points;
+}
+
+// Scale Freedom Gap-Free Polygon Generation (m = physical ring 0..earlyMaxM(), radial step Δr = ln(b))
+function sampleEarlyCircleStep(mCircle, numSectors, j, boost) {
+  const M = numSectors * SUBDIV;
+  const th = (j / M) * 2 * Math.PI;
+  const rho = Math.tanh((mCircle * earlyRingStep()) / 2);
+  return applyBoost({ x: rho * Math.cos(th), y: rho * Math.sin(th) }, boost);
+}
+
+function sampleEarlyRadialStep(mInner, numSectors, j, s, boost) {
+  const M = numSectors * SUBDIV;
+  const th = (j / M) * 2 * Math.PI;
+  const dr = earlyRingStep();
+  const r = mInner * dr + (s / SUBDIV) * dr;
+  const rho = Math.tanh(r / 2);
+  return applyBoost({ x: rho * Math.cos(th), y: rho * Math.sin(th) }, boost);
+}
+
+function getEarlyCellPolygon(t, k, m, boost = null) {
+  const points = [];
+  const numIn = earlyNumSectors(m);
+  const numOut = earlyNumSectors(m + 1);
+  if (m === 0 && initSectors === 1) {
+    // 1 initial sector: full center circle
+    for (let j = 0; j < numOut * SUBDIV; j++) {
+      points.push(sampleEarlyCircleStep(1, numOut, j, boost));
+    }
+    return points;
+  }
+  if (m === 0) {
+    const jStart = t * SUBDIV;
+    const jEnd = (t + 1) * SUBDIV;
+    points.push(applyBoost({ x: 0, y: 0 }, boost));
+    for (let s = 1; s < SUBDIV; s++) {
+      points.push(sampleEarlyRadialStep(0, numIn, jStart, s, boost));
+    }
+    const J1 = earlyBranch * t * SUBDIV;
+    const J2 = earlyBranch * (t + 1) * SUBDIV;
+    for (let j = J1; j <= J2; j++) {
+      points.push(sampleEarlyCircleStep(1, numOut, j, boost));
+    }
+    for (let s = SUBDIV - 1; s >= 1; s--) {
+      points.push(sampleEarlyRadialStep(0, numIn, jEnd, s, boost));
+    }
+    return points;
+  }
+
+  const jStart1 = t * SUBDIV;
+  const jEnd1 = (t + 1) * SUBDIV;
+  for (let j = jStart1; j <= jEnd1; j++) {
+    points.push(sampleEarlyCircleStep(m, numIn, j, boost));
+  }
+  for (let s = 1; s < SUBDIV; s++) {
+    points.push(sampleEarlyRadialStep(m, numIn, jEnd1, s, boost));
+  }
+  const J2 = earlyBranch * (t + 1) * SUBDIV;
+  const J1 = earlyBranch * t * SUBDIV;
+  for (let j = J2; j >= J1; j--) {
+    points.push(sampleEarlyCircleStep(m + 1, numOut, j, boost));
+  }
+  for (let s = SUBDIV - 1; s >= 1; s--) {
+    points.push(sampleEarlyRadialStep(m, numIn, jStart1, s, boost));
+  }
+  return points;
+}
+
+function renderEarlyCell(ctx, t, k, m, boost = null, styleOverride = null) {
+  const pts = getEarlyCellPolygon(t, k, m, boost);
+  if (pts.length === 0) return;
+
+  ctx.beginPath();
+  const c0 = toCanvasCoord(pts[0].x, pts[0].y);
+  ctx.moveTo(c0.x, c0.y);
+  for (let i = 1; i < pts.length; i++) {
+    const ci = toCanvasCoord(pts[i].x, pts[i].y);
+    ctx.lineTo(ci.x, ci.y);
+  }
+  ctx.closePath();
+
+  if (styleOverride) {
+    ctx.save();
+    if (styleOverride.glow) {
+      ctx.shadowColor = styleOverride.glow;
+      ctx.shadowBlur = (styleOverride.glowBlur || 18) * dpr;
+    }
+    if (styleOverride.fill) {
+      ctx.fillStyle = styleOverride.fill;
+      ctx.fill();
+    }
+    if (styleOverride.stroke) {
+      ctx.strokeStyle = styleOverride.stroke;
+      ctx.lineWidth = (styleOverride.lineWidth || 1.5) * dpr;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const fillCol = getBinColor(t, k);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = fillCol;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 0.85 * dpr;
+    ctx.stroke();
+  }
+}
+
+function renderEarlyGrid(ctx, boost = null) {
+  const maxM = earlyMaxM();
+  for (let m = 0; m <= maxM; m++) {
+    const numSectors = earlyNumSectors(m);
+    for (let t = 0; t < numSectors; t++) {
+      renderEarlyCell(ctx, t, m, m, boost, null);
+    }
+  }
+}
+
+function renderEarlyTreeOverlay(ctx, boost = null) {
+  ctx.save();
+  ctx.lineWidth = 1.6 * dpr;
+  const pRoot = applyBoost({ x: 0, y: 0 }, boost);
+  const p0 = toCanvasCoord(pRoot.x, pRoot.y);
+  const maxM = earlyMaxM();
+
+  // Dashed virtual links from inaccessible root (0,0) to m=0 sectors (when initSectors > 1)
+  if (initSectors > 1) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.7)';
+    for (let t = 0; t < initSectors; t++) {
+      const pKid = applyBoost(getEarlyBinCenterPoincare(t, 0, 0), boost);
+      const cKid = toCanvasCoord(pKid.x, pKid.y);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(cKid.x, cKid.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  for (let m = 0; m < maxM; m++) {
+    const num = earlyNumSectors(m);
+    for (let t = 0; t < num; t++) {
+      const pParent = applyBoost(getEarlyBinCenterPoincare(t, m, m), boost);
+      const cParent = toCanvasCoord(pParent.x, pParent.y);
+      const kids = getEarlyChildren(t, m, m);
+      for (const kid of kids) {
+        const pKid = applyBoost(getEarlyBinCenterPoincare(kid.t, kid.k, kid.m), boost);
+        const cKid = toCanvasCoord(pKid.x, pKid.y);
+        ctx.beginPath();
+        ctx.moveTo(cParent.x, cParent.y);
+        ctx.lineTo(cKid.x, cKid.y);
+        ctx.strokeStyle = 'rgba(240, 171, 252, 0.55)';
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(cParent.x, cParent.y, 2.4 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+  }
+
+  // Hollow dashed ring + X at inaccessible root (when initSectors > 1)
+  if (initSectors > 1) {
+    ctx.beginPath();
+    ctx.arc(p0.x, p0.y, 7 * dpr, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fill();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 1.8 * dpr;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x - 3.5 * dpr, p0.y - 3.5 * dpr);
+    ctx.lineTo(p0.x + 3.5 * dpr, p0.y + 3.5 * dpr);
+    ctx.moveTo(p0.x + 3.5 * dpr, p0.y - 3.5 * dpr);
+    ctx.lineTo(p0.x - 3.5 * dpr, p0.y + 3.5 * dpr);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Render cell polygon with seamless anti-aliased edge alignment
+function renderCell(ctx, t, k, boost = null, styleOverride = null) {
+  const pts = getCellPolygon(t, k, boost);
+  if (pts.length === 0) return;
+
+  ctx.beginPath();
+  const c0 = toCanvasCoord(pts[0].x, pts[0].y);
+  ctx.moveTo(c0.x, c0.y);
+  for (let i = 1; i < pts.length; i++) {
+    const ci = toCanvasCoord(pts[i].x, pts[i].y);
+    ctx.lineTo(ci.x, ci.y);
+  }
+  ctx.closePath();
+
+  if (styleOverride) {
+    ctx.save();
+    if (styleOverride.glow) {
+      ctx.shadowColor = styleOverride.glow;
+      ctx.shadowBlur = (styleOverride.glowBlur || 18) * dpr;
+    }
+    if (styleOverride.fill) {
+      ctx.fillStyle = styleOverride.fill;
+      ctx.fill();
+    }
+    if (styleOverride.stroke) {
+      ctx.strokeStyle = styleOverride.stroke;
+      ctx.lineWidth = (styleOverride.lineWidth || 1.5) * dpr;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const fillCol = getBinColor(t, k);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+
+    // Seam-healing matching stroke to completely eliminate raster anti-aliasing gaps
+    ctx.strokeStyle = fillCol;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.stroke();
+
+    // Subtle crisp grid border
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 0.85 * dpr;
+    ctx.stroke();
+  }
+}
+
+// Fast Path for Drawing Concentric Cells (Modes 1 & 2, with optional hyperbolic boost)
+function renderFastGrid(ctx, boost = null) {
+  // Center cell
+  renderCell(ctx, 0, 0, boost);
+
+  // Rings k = 1 to depth
+  for (let k = 1; k <= depth; k++) {
+    const numSectors = Math.pow(2, k);
+    for (let t = 0; t < numSectors; t++) {
+      renderCell(ctx, t, k, boost);
+    }
+  }
+}
+
+// Render the Binary Tree Graph Overlay
+function renderTreeOverlay(ctx, boost = null) {
+  ctx.save();
+  ctx.lineWidth = 1.8 * dpr;
+
+  const pRoot = applyBoost({ x: 0, y: 0 }, boost);
+  const p0 = toCanvasCoord(pRoot.x, pRoot.y);
+
+  // Connect Ring 0 to Ring 1 (2 children: t=0, t=1)
+  const kids0 = getChildren(0, 0);
+  for (const kid of kids0) {
+    const pKid = applyBoost(getBinCenterPoincare(kid.t, kid.k), boost);
+    const cKid = toCanvasCoord(pKid.x, pKid.y);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(cKid.x, cKid.y);
+    ctx.strokeStyle = 'rgba(240, 171, 252, 0.7)';
+    ctx.stroke();
+  }
+
+  // Rings k = 1 to depth - 1
+  for (let k = 1; k < depth; k++) {
+    const num = Math.pow(2, k);
+    for (let t = 0; t < num; t++) {
+      const pParent = applyBoost(getBinCenterPoincare(t, k), boost);
+      const cParent = toCanvasCoord(pParent.x, pParent.y);
+      const kids = getChildren(t, k);
+
+      for (const kid of kids) {
+        const pKid = applyBoost(getBinCenterPoincare(kid.t, kid.k), boost);
+        const cKid = toCanvasCoord(pKid.x, pKid.y);
+
+        ctx.beginPath();
+        ctx.moveTo(cParent.x, cParent.y);
+        ctx.lineTo(cKid.x, cKid.y);
+        ctx.strokeStyle = 'rgba(240, 171, 252, 0.55)';
+        ctx.stroke();
+      }
+
+      // Draw parent node dot
+      ctx.beginPath();
+      ctx.arc(cParent.x, cParent.y, 2.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+  }
+
+  // Ring 0 center dot
+  ctx.beginPath();
+  ctx.arc(p0.x, p0.y, 4.0 * dpr, 0, 2 * Math.PI);
+  ctx.fillStyle = '#f0abfc';
+  ctx.shadowColor = '#e879f9';
+  ctx.shadowBlur = 10 * dpr;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ==========================================
+// Main Render Loop
+// ==========================================
+
+function draw() {
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  // Clear background
+  ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+
+  // Draw Poincare Disk Outer Boundary Glow
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.fillStyle = '#090d1a';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(217, 70, 239, 0.6)';
+  ctx.lineWidth = 3.0 * dpr;
+  ctx.shadowColor = 'rgba(217, 70, 239, 0.5)';
+  ctx.shadowBlur = 18 * dpr;
+  ctx.stroke();
+  ctx.restore();
+
+  // Clip rendering to the Poincare Disk
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.clip();
+
+  if (currentTab === 0) {
+    // Mode 1: Binary Bins Grid
+    renderFastGrid(ctx, camBoost);
+
+    // Highlight hovered / active cell & relationships
+    if (activeBin) {
+      renderHighlightedRelationships(ctx, activeBin, camBoost);
+    }
+
+    if (showTree) {
+      renderTreeOverlay(ctx, camBoost);
+    }
+  } else if (currentTab === 1) {
+    // Mode 2: O(1) Particle Hash & Spatial Lookup
+    renderFastGrid(ctx, camBoost);
+
+    // Find active probe bin
+    const probeBin = vectorToHashCode(probePos.x, probePos.y);
+    const queryHashes = getHashesAround(probeBin, queryHopDistance);
+    const querySet = new Set(queryHashes.map(c => `${c.t},${c.k}`));
+
+    // Highlight query neighborhood bins (luminous gold contrasts cleanly on purple/magenta & light/dark themes)
+    for (const h of queryHashes) {
+      const isTarget = (h.t === probeBin.t && h.k === probeBin.k);
+      renderCell(ctx, h.t, h.k, camBoost, {
+        fill: isTarget ? 'rgba(253, 224, 71, 0.38)' : 'rgba(250, 204, 21, 0.18)',
+        stroke: isTarget ? '#fde047' : 'rgba(253, 224, 71, 0.78)',
+        lineWidth: isTarget ? 3.0 : 1.6
+      });
+    }
+
+    // Draw Particles
+    let pointsInQuery = 0;
+    for (const p of particles) {
+      const inQuery = querySet.has(`${p.hash.t},${p.hash.k}`);
+      if (inQuery) pointsInQuery++;
+
+      const pb = applyBoost({ x: p.x, y: p.y }, camBoost);
+      const c = toCanvasCoord(pb.x, pb.y);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, (inQuery ? p.size * 1.55 : p.size) * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = inQuery ? '#fde047' : 'rgba(255, 255, 255, 0.55)';
+      if (inQuery) {
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 8 * dpr;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (inQuery) {
+        ctx.strokeStyle = 'rgba(24, 16, 40, 0.85)';
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.stroke();
+      }
+    }
+
+    // Draw Probe crosshair
+    const probeBoosted = applyBoost(probePos, camBoost);
+    const cProbe = toCanvasCoord(probeBoosted.x, probeBoosted.y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cProbe.x, cProbe.y, 7 * dpr, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.2 * dpr;
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 10 * dpr;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cProbe.x, cProbe.y, 2.5 * dpr, 0, 2 * Math.PI);
+    ctx.fillStyle = '#fde047';
+    ctx.fill();
+    ctx.restore();
+
+    // Update particles count in HUD
+    hudCellCount.innerText = `${pointsInQuery} / ${particles.length} Found`;
+  } else if (currentTab === 2) {
+    // Mode 3: Isometry Shift Warp (GAP-FREE H2Lookup Polygons)
+    if (isDrifting) {
+      driftAngle += 0.008;
+      const driftRad = 0.55;
+      boostA.x = driftRad * Math.cos(driftAngle) * 0.7;
+      boostA.y = driftRad * Math.sin(driftAngle * 0.8) * 0.7;
+    }
+
+    // Center cell
+    renderCell(ctx, 0, 0, boostA);
+
+    // Concentric rings
+    for (let k = 1; k <= depth; k++) {
+      const numSectors = Math.pow(2, k);
+      for (let t = 0; t < numSectors; t++) {
+        renderCell(ctx, t, k, boostA);
+      }
+    }
+
+    // Draw shifted origin dot
+    const shiftedOrigin = mobiusBoost({ x: 0, y: 0 }, boostA);
+    const cOrigin = toCanvasCoord(shiftedOrigin.x, shiftedOrigin.y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cOrigin.x, cOrigin.y, 5 * dpr, 0, 2 * Math.PI);
+    ctx.fillStyle = '#f0abfc';
+    ctx.shadowColor = '#e879f9';
+    ctx.shadowBlur = 12 * dpr;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * dpr;
+    ctx.stroke();
+    ctx.restore();
+  } else if (currentTab === 3) {
+    // Mode 4: Early Split (Root inaccessible, starts at 2^splitShift sectors)
+    renderEarlyGrid(ctx, camBoost);
+    if (activeEarlyBin) {
+      renderEarlyHighlightedRelationships(ctx, activeEarlyBin, camBoost);
+    }
+    if (showTree) {
+      renderEarlyTreeOverlay(ctx, camBoost);
+    }
+  }
+
+  ctx.restore(); // end clip
+
+  // Outer boundary stroke ring
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore(); // end dpr scale
+
+  requestAnimationFrame(draw);
+}
+
+// Highlight hovered cell + parent + children + neighbors
+function renderHighlightedRelationships(ctx, cell, boost = null) {
+  const { t, k } = cell;
+
+  // 1. Ring neighbors (coral orange)
+  const neighbors = getRingNeighbors(t, k);
+  for (const n of neighbors) {
+    if (n.k <= depth) {
+      renderCell(ctx, n.t, n.k, boost, {
+        fill: 'rgba(251, 146, 60, 0.35)',
+        stroke: '#fb923c',
+        lineWidth: 2.0
+      });
+    }
+  }
+
+  // 2. Parent (sky blue)
+  const parent = getParent(t, k);
+  if (parent && parent.k <= depth) {
+    renderCell(ctx, parent.t, parent.k, boost, {
+      fill: 'rgba(56, 189, 248, 0.35)',
+      stroke: '#38bdf8',
+      lineWidth: 2.5
+    });
+  }
+
+  // 3. Children (emerald green)
+  const kids = getChildren(t, k);
+  for (const kid of kids) {
+    if (kid.k <= depth) {
+      renderCell(ctx, kid.t, kid.k, boost, {
+        fill: 'rgba(74, 222, 128, 0.38)',
+        stroke: '#4ade80',
+        lineWidth: 2.5
+      });
+    }
+  }
+
+  // 4. Active Cell (golden glow)
+  renderCell(ctx, t, k, boost, {
+    fill: 'rgba(251, 191, 36, 0.72)',
+    stroke: '#fde047',
+    lineWidth: 4.0,
+    glow: '#fbbf24',
+    glowBlur: 22
+  });
+}
+
+function renderEarlyHighlightedRelationships(ctx, cell, boost = null) {
+  const { t, k, m } = cell;
+  const maxM = earlyMaxM();
+
+  const neighbors = getEarlyRingNeighbors(t, k, m);
+  for (const n of neighbors) {
+    if (n.m <= maxM) {
+      renderEarlyCell(ctx, n.t, n.k, n.m, boost, {
+        fill: 'rgba(251, 146, 60, 0.35)',
+        stroke: '#fb923c',
+        lineWidth: 2.0
+      });
+    }
+  }
+
+  const parent = getEarlyParent(t, k, m);
+  if (parent && parent.m <= maxM) {
+    renderEarlyCell(ctx, parent.t, parent.k, parent.m, boost, {
+      fill: 'rgba(56, 189, 248, 0.35)',
+      stroke: '#38bdf8',
+      lineWidth: 2.5
+    });
+  }
+
+  const kids = getEarlyChildren(t, k, m);
+  for (const kid of kids) {
+    if (kid.m <= maxM) {
+      renderEarlyCell(ctx, kid.t, kid.k, kid.m, boost, {
+        fill: 'rgba(74, 222, 128, 0.38)',
+        stroke: '#4ade80',
+        lineWidth: 2.5
+      });
+    }
+  }
+
+  renderEarlyCell(ctx, t, k, m, boost, {
+    fill: 'rgba(251, 191, 36, 0.72)',
+    stroke: '#fde047',
+    lineWidth: 4.0,
+    glow: '#fbbf24',
+    glowBlur: 22
+  });
+}
+
+function updateEarlyHUD(cell) {
+  const { t, m } = cell;
+  const numSectors = earlyNumSectors(m);
+  const maxM = earlyMaxM();
+  let totalAccessible = 0;
+  for (let i = 0; i <= maxM; i++) totalAccessible += earlyNumSectors(i);
+
+  hudCellCount.innerText = initSectors === 1 ? `${totalAccessible} Bins` : `${totalAccessible} Bins (Root ✕)`;
+  hudBinCode.innerText = `(${t}, ${m})`;
+  hudAngleSpan.innerText = `${numSectors}`;
+
+  if (hudEarlyNote) {
+    const dr = earlyRingStep();
+    const wMidLim = (Math.PI * Math.sqrt(earlyBranch)) / initSectors;
+    hudEarlyNote.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; font-family:var(--font-mono); font-size:10.5px; margin-bottom:4px;">
+        <span style="color:var(--text-muted);">Height</span>
+        <span style="color:var(--text-primary);">h = ln(${earlyBranch}) = <b>${dr.toFixed(3)}</b></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-family:var(--font-mono); font-size:10.5px;">
+        <span style="color:var(--text-muted);">Width (r→∞)</span>
+        <span style="color:var(--text-primary);">w = π√${earlyBranch} / ${initSectors} = <b>${wMidLim.toFixed(3)}</b></span>
+      </div>
+    `;
+  }
+}
+
+// ==========================================
+// Clean HUD Updates (No Broken Math / Clean HTML)
+// ==========================================
+
+function updateHUD(cell) {
+  const { t, k } = cell;
+  const numSectors = Math.pow(2, k);
+
+  const totalBins = Math.pow(2, depth + 1) - 1;
+  if (currentTab !== 1) {
+    hudCellCount.innerText = `${totalBins} Total Bins`;
+  }
+
+  hudBinCode.innerText = `(${t}, ${k})`;
+
+  hudAngleSpan.innerText = `${numSectors}`;
+
+}
+
+// ==========================================
+// Mouse & Interaction Handling
+// ==========================================
+
+function getCanvasMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const m = getCanvasMousePos(e);
+  const p = toPoincareCoord(m.x, m.y);
+  const rho = Math.hypot(p.x, p.y);
+
+  if (isDragging) {
+    const dx = (m.x - dragStartX) / diskRadius;
+    const dy = (m.y - dragStartY) / diskRadius;
+    dragStartX = m.x;
+    dragStartY = m.y;
+    let nextBoost = mobiusBoost(camBoost, { x: dx * 0.85, y: dy * 0.85 });
+    const mag = Math.hypot(nextBoost.x, nextBoost.y);
+    if (mag > 0.94) {
+      nextBoost = { x: (nextBoost.x / mag) * 0.94, y: (nextBoost.y / mag) * 0.94 };
+    }
+    camBoost = nextBoost;
+    tooltip.style.display = 'none';
+    return;
+  }
+
+  if (isDraggingIsometry && currentTab === 2) {
+    isDrifting = false;
+    btnToggleDrift.classList.remove('active');
+    btnToggleDrift.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Animate`;
+    const clampedRho = Math.min(0.85, rho);
+    const angle = Math.atan2(p.y, p.x);
+    boostA.x = clampedRho * Math.cos(angle);
+    boostA.y = clampedRho * Math.sin(angle);
+    return;
+  }
+
+  if (currentTab === 1) {
+    // Probe point in mode 2
+    if (rho < 0.96) {
+      const pModel = inverseBoost(p, camBoost);
+      probePos.x = pModel.x;
+      probePos.y = pModel.y;
+      const bin = vectorToHashCode(pModel.x, pModel.y);
+      activeBin = bin;
+      updateHUD(bin);
+    }
+    return;
+  }
+
+  if (currentTab === 0) {
+    if (rho >= 0.99) {
+      tooltip.style.display = 'none';
+      return;
+    }
+
+    const pModel = inverseBoost(p, camBoost);
+    const cell = vectorToHashCode(pModel.x, pModel.y);
+    if (cell.k <= depth) {
+      activeBin = cell;
+      updateHUD(cell);
+
+      // Tooltip positioning
+      tooltip.style.display = 'block';
+      tooltip.style.left = `${e.clientX - wrapper.getBoundingClientRect().left}px`;
+      tooltip.style.top = `${e.clientY - wrapper.getBoundingClientRect().top}px`;
+      ttCode.innerText = `(${cell.t}, ${cell.k})`;
+      ttInfo.innerText = cell.k === 0 ? 'Center Circle' : `Ring ${cell.k}, Sector ${cell.t}`;
+    } else {
+      tooltip.style.display = 'none';
+    }
+  } else if (currentTab === 3) {
+    if (rho >= 0.99) {
+      tooltip.style.display = 'none';
+      return;
+    }
+
+    const pModel = inverseBoost(p, camBoost);
+    const cell = vectorToHashCodeEarly(pModel.x, pModel.y);
+    const maxM = earlyMaxM();
+    if (cell.m <= maxM) {
+      activeEarlyBin = cell;
+      updateEarlyHUD(cell);
+
+      tooltip.style.display = 'block';
+      tooltip.style.left = `${e.clientX - wrapper.getBoundingClientRect().left}px`;
+      tooltip.style.top = `${e.clientY - wrapper.getBoundingClientRect().top}px`;
+      ttCode.innerText = `(${cell.t}, ${cell.m})`;
+      ttInfo.innerText = cell.m === 0 ? (initSectors === 1 ? 'Center Circle' : 'Center Split') : `Ring ${cell.m}, Sector ${cell.t}`;
+    } else {
+      tooltip.style.display = 'none';
+    }
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  tooltip.style.display = 'none';
+  isDragging = false;
+  isDraggingIsometry = false;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  const m = getCanvasMousePos(e);
+  if (currentTab === 2) {
+    isDraggingIsometry = true;
+    const p = toPoincareCoord(m.x, m.y);
+    const rho = Math.hypot(p.x, p.y);
+    const clampedRho = Math.min(0.85, rho);
+    const angle = Math.atan2(p.y, p.x);
+    boostA.x = clampedRho * Math.cos(angle);
+    boostA.y = clampedRho * Math.sin(angle);
+    isDrifting = false;
+    btnToggleDrift.classList.remove('active');
+  } else if (e.button === 0 || e.button === 1 || e.shiftKey) {
+    if (e.button === 1) e.preventDefault();
+    const p = toPoincareCoord(m.x, m.y);
+    if (Math.hypot(p.x, p.y) < 1.02) {
+      isDragging = true;
+      dragStartX = m.x;
+      dragStartY = m.y;
+    }
+  }
+});
+
+canvas.addEventListener('dblclick', () => {
+  camBoost = { x: 0, y: 0 };
+  boostA = { x: 0, y: 0 };
+  zoom = 1.0;
+  resizeCanvas();
+});
+
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  isDraggingIsometry = false;
+});
+
+// Mouse Wheel Zoom
+
+// Zoom & Reset Buttons
+btnZoomIn.addEventListener('click', () => {
+  zoom = Math.min(4.0, zoom * 1.2);
+  resizeCanvas();
+});
+btnZoomOut.addEventListener('click', () => {
+  zoom = Math.max(0.6, zoom / 1.2);
+  resizeCanvas();
+});
+if (btnResetView) btnResetView.addEventListener('click', () => {
+  zoom = 1.0;
+  camBoost = { x: 0, y: 0 };
+  boostA = { x: 0, y: 0 };
+  resizeCanvas();
+});
+
+// ==========================================
+// Mode Switchers & Control Event Handlers
+// ==========================================
+
+function switchTab(index) {
+  currentTab = index;
+  tabGrid.classList.toggle('active', index === 0);
+  tabLookup.classList.toggle('active', index === 1);
+  tabIsometry.classList.toggle('active', index === 2);
+  if (tabEarly) tabEarly.classList.toggle('active', index === 3);
+
+  ctrlMode1.style.display = index === 0 ? 'flex' : 'none';
+  ctrlMode2.style.display = index === 1 ? 'flex' : 'none';
+  ctrlMode3.style.display = index === 2 ? 'flex' : 'none';
+  if (ctrlMode4) ctrlMode4.style.display = index === 3 ? 'flex' : 'none';
+  if (hudEarlyNote) hudEarlyNote.style.display = index === 3 ? 'block' : 'none';
+
+  tooltip.style.display = 'none';
+  const lookupHud = document.getElementById('lookup-hud');
+  if (lookupHud) lookupHud.style.display = index === 2 ? 'none' : 'block';
+
+  if (index === 0) {
+    hudModeName.innerText = 'Cell Inspector';
+    hudLegend.style.display = 'flex';
+    updateHUD(activeBin || { t: 0, k: 0 });
+  } else if (index === 1) {
+    hudModeName.innerText = 'Spatial Query';
+    hudLegend.style.display = 'none';
+    updateHUD(vectorToHashCode(probePos.x, probePos.y));
+  } else if (index === 2) {
+    hudModeName.innerText = 'Hyperbolic Isometry';
+    hudLegend.style.display = 'none';
+    updateHUD({ t: 0, k: 0 });
+  } else if (index === 3) {
+    hudModeName.innerText = 'Scale Freedom Inspector';
+    hudLegend.style.display = 'flex';
+    const clampedDepth = earlyMaxM();
+    if (earlyDepthSlider) earlyDepthSlider.value = clampedDepth;
+    if (earlyDepthVal) earlyDepthVal.innerText = clampedDepth;
+    const m = Math.min(activeEarlyBin.m, clampedDepth);
+    activeEarlyBin = { t: activeEarlyBin.t % earlyNumSectors(m), k: m, m };
+    updateEarlyHUD(activeEarlyBin);
+  }
+}
+
+tabGrid.addEventListener('click', () => switchTab(0));
+tabLookup.addEventListener('click', () => switchTab(1));
+tabIsometry.addEventListener('click', () => switchTab(2));
+if (tabEarly) tabEarly.addEventListener('click', () => switchTab(3));
+
+// Mode 1 Controls
+depthSlider.addEventListener('input', (e) => {
+  depth = parseInt(e.target.value);
+  depthVal.innerText = depth;
+  if (earlyDepthSlider) earlyDepthSlider.value = Math.min(depth, 6);
+  if (earlyDepthVal) earlyDepthVal.innerText = Math.min(depth, 6);
+  if (currentTab === 1) generateParticles(pointCount);
+  if (currentTab === 3) updateEarlyHUD(activeEarlyBin);
+  else updateHUD(activeBin || { t: 0, k: 0 });
+});
+
+if (earlyDepthSlider) {
+  earlyDepthSlider.addEventListener('input', (e) => {
+    depth = parseInt(e.target.value);
+    earlyDepthVal.innerText = earlyMaxM();
+    depthSlider.value = depth;
+    depthVal.innerText = depth;
+    if (activeEarlyBin.m > earlyMaxM()) {
+      activeEarlyBin = { t: 0, k: 0, m: 0 };
+    }
+    updateEarlyHUD(activeEarlyBin);
+  });
+}
+
+function setInitSectors(n) {
+  initSectors = n;
+  const map = [[btnInit1, 1], [btnInit2, 2], [btnInit3, 3], [btnInit4, 4], [btnInit6, 6], [btnInit8, 8]];
+  for (const [btn, val] of map) if (btn) btn.classList.toggle('active', n === val);
+  activeEarlyBin = { t: 0, k: 0, m: 0 };
+  updateEarlyHUD(activeEarlyBin);
+}
+
+function setEarlyBranch(b) {
+  earlyBranch = b;
+  if (btnBr2) btnBr2.classList.toggle('active', b === 2);
+  if (btnBr3) btnBr3.classList.toggle('active', b === 3);
+  if (btnBr4) btnBr4.classList.toggle('active', b === 4);
+  const cap = earlyMaxM();
+  if (earlyDepthSlider) earlyDepthSlider.max = b >= 4 ? 3 : (b === 3 ? 4 : 6);
+  if (earlyDepthSlider) earlyDepthSlider.value = cap;
+  if (earlyDepthVal) earlyDepthVal.innerText = cap;
+  activeEarlyBin = { t: 0, k: 0, m: 0 };
+  updateEarlyHUD(activeEarlyBin);
+}
+
+if (btnInit1) btnInit1.addEventListener('click', () => setInitSectors(1));
+if (btnInit2) btnInit2.addEventListener('click', () => setInitSectors(2));
+if (btnInit3) btnInit3.addEventListener('click', () => setInitSectors(3));
+if (btnInit4) btnInit4.addEventListener('click', () => setInitSectors(4));
+if (btnInit6) btnInit6.addEventListener('click', () => setInitSectors(6));
+if (btnInit8) btnInit8.addEventListener('click', () => setInitSectors(8));
+if (btnBr2) btnBr2.addEventListener('click', () => setEarlyBranch(2));
+if (btnBr3) btnBr3.addEventListener('click', () => setEarlyBranch(3));
+if (btnBr4) btnBr4.addEventListener('click', () => setEarlyBranch(4));
+
+if (btnToggleTree) btnToggleTree.addEventListener('click', () => {
+  showTree = !showTree;
+  btnToggleTree.classList.toggle('active', showTree);
+});
+
+// Mode 2 Controls
+pointsSlider.addEventListener('input', (e) => {
+  pointCount = parseInt(e.target.value);
+  pointsVal.innerText = pointCount;
+  generateParticles(pointCount);
+});
+
+querySlider.addEventListener('input', (e) => {
+  queryHopDistance = parseInt(e.target.value);
+  queryVal.innerText = queryHopDistance;
+});
+
+btnRespawn.addEventListener('click', () => {
+  generateParticles(pointCount);
+});
+
+// Mode 3 Controls
+btnToggleDrift.addEventListener('click', () => {
+  isDrifting = !isDrifting;
+  btnToggleDrift.classList.toggle('active', isDrifting);
+  btnToggleDrift.innerHTML = isDrifting ?
+    `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Animate` :
+    `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Paused`;
+});
+
+btnResetIsometry.addEventListener('click', () => {
+  boostA.x = 0;
+  boostA.y = 0;
+  isDrifting = false;
+  btnToggleDrift.classList.remove('active');
+  btnToggleDrift.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Paused`;
+});
+
+window.addEventListener('resize', () => {
+  resizeCanvas();
+});
+
+// Initialize
+window.addEventListener('load', () => {
+  resizeCanvas();
+  generateParticles(pointCount);
+  updateHUD({ t: 0, k: 0 });
+  requestAnimationFrame(draw);
+});
+
+</script>
+</body>
+</html>

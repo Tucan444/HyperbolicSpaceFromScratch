@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Generating Tilings from Schläfli Symbols — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 460px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-hyperbolic) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 38%, transparent);
+      color: var(--math-hyperbolic);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+    }
+    h1 {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      line-height: 1.15;
+    }
+    .subtitle {
+      font-size: 12.5px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Top Tabs Switcher */
+    #tab-bar {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      background: var(--surface-glass);
+      padding: 4px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+    }
+    #tab-lookup.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+    }
+
+    /* Right Floating Algorithm HUD */
+    #algo-hud {
+      position: absolute;
+      top: 68px;
+      right: 26px;
+      z-index: 15;
+      width: 312px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hud-section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .metrics-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      font-size: 11px;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .metric-key {
+      color: var(--text-muted);
+    }
+    .metric-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      letter-spacing: 0.05em;
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+    }
+    .status-badge.new-tile {
+      background: color-mix(in srgb, var(--math-hyperbolic) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 45%, transparent);
+      color: var(--math-hyperbolic);
+    }
+    .status-badge.dup-tile {
+      background: color-mix(in srgb, var(--math-spacelike) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-spacelike) 45%, transparent);
+      color: var(--math-spacelike);
+    }
+    .status-badge.metrics-step {
+      background: color-mix(in srgb, var(--math-null) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 45%, transparent);
+      color: var(--math-null);
+    }
+    .step-counter {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .hud-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .hud-stat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 9px;
+    }
+    .hud-stat-label {
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .hud-stat-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .meter-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .meter-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+    }
+    .meter-track {
+      width: 100%;
+      height: 6px;
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.12s linear;
+    }
+    .meter-fill.naive {
+      background: var(--math-spacelike);
+    }
+    .meter-fill.lookup {
+      background: var(--math-hyperbolic);
+    }
+
+    .formula-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .steps-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .algo-step {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      padding: 4px 6px;
+      border-left: 2px solid transparent;
+    }
+    .algo-step.active {
+      color: var(--text-primary);
+      border-left-color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 8%, transparent);
+    }
+    .algo-step strong {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-primary);
+    }
+    #katex-complexity {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+
+    /* Bottom Control Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      padding: 8px 16px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-default);
+    }
+    .preset-btn, .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .preset-btn:hover, .action-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .preset-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--text-primary);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--text-primary);
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--math-euclidean);
+      min-width: 34px;
+    }
+    input[type="range"] {
+      width: 78px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.8 • Tiling Generation</div>
+        <h1>Generating Tilings from {p, q}</h1>
+      </div>
+
+      <div id="tab-bar">
+        <button class="tab-btn active" id="tab-naive">1. Naive Flood-Fill</button>
+        <button class="tab-btn" id="tab-lookup">2. H2Lookup (Hypercrystal)</button>
+      </div>
+
+      <div id="algo-hud">
+        <div class="steps-card">
+          <div class="algo-step active" id="algo-step-1"><strong>Step 1:</strong> Find lengths for base shape from Schläfli triangle.</div>
+          <div class="algo-step" id="algo-step-2"><strong>Step 2:</strong> Iterate over tiles, trying to add new neighbors when possible.</div>
+        </div>
+
+        <div class="hud-stat-grid">
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Selected Tile #</div>
+            <div class="hud-stat-val" id="sel-tile-num">#1</div>
+          </div>
+          <div class="hud-stat-box">
+            <div class="hud-stat-label">Layer</div>
+            <div class="hud-stat-val" id="sel-tile-layer">0</div>
+          </div>
+        </div>
+
+        <div class="meter-card">
+          <div class="meter-row">
+            <div class="meter-label-row">
+              <span style="color: var(--math-spacelike);">Naive</span>
+              <span id="meter-naive-val">0</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill naive" id="meter-naive-bar"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-label-row">
+              <span style="color: var(--math-hyperbolic);">H2Lookup</span>
+              <span id="meter-lookup-val">0</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill lookup" id="meter-lookup-bar"></div></div>
+          </div>
+        </div>
+
+        <div class="formula-box">
+          <div id="katex-complexity"></div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Preset</span>
+          <button class="preset-btn active" id="preset-73">{7, 3}</button>
+          <button class="preset-btn" id="preset-54">{5, 4}</button>
+          <button class="preset-btn" id="preset-45">{4, 5}</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="ctrl-group">
+          <button class="action-btn" id="btn-animate">Animate</button>
+          <button class="action-btn" id="btn-step">Step</button>
+          <button class="action-btn" id="btn-layer">+1 Layer</button>
+          <button class="action-btn" id="btn-reset">Reset</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Speed</span>
+          <input type="range" id="speed-slider" min="1" max="25" value="8">
+          <span class="slider-val" id="speed-val">8/s</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const LN2 = Math.LN2;
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM References
+  const tabNaive = document.getElementById('tab-naive');
+  const tabLookup = document.getElementById('tab-lookup');
+  const algoStep1 = document.getElementById('algo-step-1');
+  const algoStep2 = document.getElementById('algo-step-2');
+  const selTileNum = document.getElementById('sel-tile-num');
+  const selTileLayer = document.getElementById('sel-tile-layer');
+  const meterNaiveVal = document.getElementById('meter-naive-val');
+  const meterLookupVal = document.getElementById('meter-lookup-val');
+  const meterNaiveBar = document.getElementById('meter-naive-bar');
+  const meterLookupBar = document.getElementById('meter-lookup-bar');
+  const katexComplexity = document.getElementById('katex-complexity');
+
+  const preset73 = document.getElementById('preset-73');
+  const preset54 = document.getElementById('preset-54');
+  const preset45 = document.getElementById('preset-45');
+  const btnAnimate = document.getElementById('btn-animate');
+  const btnStep = document.getElementById('btn-step');
+  const btnLayer = document.getElementById('btn-layer');
+  const btnReset = document.getElementById('btn-reset');
+  const speedSlider = document.getElementById('speed-slider');
+  const speedVal = document.getElementById('speed-val');
+
+  // State
+  let activeTab = 'naive'; // 'naive' | 'lookup'
+  let currentP = 7;
+  let currentQ = 3;
+  let maxLayers = 4;
+  let simData = null;
+  let currentStep = 0;
+  let clickedTileId = null;
+  let isAnimating = false;
+  let stepsPerSec = 8;
+  let lastFrameTime = 0;
+  let stepAccumulator = 0;
+  let canvasW = 1280;
+  let canvasH = 720;
+  let dpr = window.devicePixelRatio || 1;
+
+  // Theme helper
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function themeRgba(varName, alpha, fallbackHex) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallbackHex);
+    }
+    return fallbackHex || varName;
+  }
+
+  // Hyperboloid Math (x^2 - y^2 - z^2 = 1)
+  function hPt(x, y, z) {
+    return { x, y, z };
+  }
+
+  function hNormalize(p) {
+    const x = Math.sqrt(1.0 + p.y * p.y + p.z * p.z);
+    return { x, y: p.y, z: p.z };
+  }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hDist(a, b) {
+    const d = hDot(a, b);
+    return d <= 1.0 ? 0.0 : Math.acosh(d);
+  }
+
+  function hCross(a, b) {
+    const nx = a.y * b.z - a.z * b.y;
+    const ny = -(a.z * b.x - a.x * b.z);
+    const nz = -(a.x * b.y - a.y * b.x);
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+
+  function hReflect(p, n) {
+    const dot = hDot(p, n);
+    return hNormalize({
+      x: p.x + 2.0 * dot * n.x,
+      y: p.y + 2.0 * dot * n.y,
+      z: p.z + 2.0 * dot * n.z
+    });
+  }
+
+  function hToPoincare(p) {
+    const denom = 1.0 + p.x;
+    return { u: p.y / denom, v: p.z / denom };
+  }
+
+  // H2Lookup Math (exact match to Hypercrystal H2Lookup)
+  function poincareRadiusAt(k) {
+    if (k <= 0) return 0;
+    const p = Math.pow(2, k);
+    return (p - 1) / (p + 1);
+  }
+
+  function poincareToPolar(u, v) {
+    let rho = Math.hypot(u, v);
+    if (rho >= 0.99999) rho = 0.99999;
+    const r = 2 * Math.atanh(rho);
+    let theta = Math.atan2(v, u);
+    if (theta < 0) theta += 2 * Math.PI;
+    return { r, theta, rho };
+  }
+
+  function vectorToHashCode(u, v) {
+    const { r, theta } = poincareToPolar(u, v);
+    const k = Math.floor(r / LN2);
+    const numSectors = Math.pow(2, k);
+    let t = Math.floor((theta / (2 * Math.PI)) * numSectors);
+    if (t >= numSectors) t = numSectors - 1;
+    if (t < 0) t = 0;
+    return { t, k };
+  }
+
+  function binKey(c) {
+    return `${c.t},${c.k}`;
+  }
+
+  function getParentBin(t, k) {
+    if (k <= 0) return null;
+    if (k === 1) return { t: 0, k: 0 };
+    return { t: Math.floor(t / 2), k: k - 1 };
+  }
+
+  function getChildrenBins(t, k) {
+    if (k === 0) return [{ t: 0, k: 1 }, { t: 1, k: 1 }];
+    return [{ t: t * 2, k: k + 1 }, { t: t * 2 + 1, k: k + 1 }];
+  }
+
+  function getRingNeighbors(t, k) {
+    if (k === 0) return [];
+    const num = Math.pow(2, k);
+    return [
+      { t: (t - 1 + num) % num, k },
+      { t: (t + 1) % num, k }
+    ];
+  }
+
+  // Matches Hypercrystal H2Lookup.hashes_around(key, distance=1)
+  function getHashesAround(code, distance = 1) {
+    const map = new Map();
+    const add = (c) => {
+      if (!c) return;
+      const kStr = binKey(c);
+      if (!map.has(kStr)) map.set(kStr, c);
+    };
+
+    add(code);
+    let plusMost = code;
+    let minusMost = code;
+    for (let d = 0; d < distance; d++) {
+      if (plusMost.k > 0) {
+        const num = Math.pow(2, plusMost.k);
+        plusMost = { t: (plusMost.t + 1) % num, k: plusMost.k };
+        minusMost = { t: (minusMost.t - 1 + num) % num, k: minusMost.k };
+        add(plusMost);
+        add(minusMost);
+      }
+    }
+
+    let topmost = Array.from(map.values());
+    let bottommost = Array.from(map.values());
+
+    for (let d = 0; d < distance; d++) {
+      const nextTop = [];
+      for (const item of topmost) {
+        const p = getParentBin(item.t, item.k);
+        if (!p) continue;
+        add(p);
+        nextTop.push(p);
+      }
+      const nextBot = [];
+      for (const item of bottommost) {
+        const kids = getChildrenBins(item.t, item.k);
+        for (const kid of kids) {
+          add(kid);
+          nextBot.push(kid);
+        }
+      }
+      topmost = nextTop;
+      bottommost = nextBot;
+    }
+
+    return Array.from(map.values());
+  }
+
+  // Precompute complete dual-method simulation trace
+  function buildSimulation(p, q, layers) {
+    const alpha = Math.PI / p;
+    const beta = Math.PI / q;
+    const c = Math.acosh((1.0 / Math.tan(alpha)) / Math.tan(beta));
+    const b = Math.acosh(Math.cos(beta) / Math.sin(alpha));
+    const sinhC = Math.sinh(c);
+    const coshC = Math.cosh(c);
+
+    const centralVerts = [];
+    for (let k = 0; k < p; k++) {
+      const angle = (2 * Math.PI * k) / p;
+      centralVerts.push(hPt(coshC, sinhC * Math.cos(angle), sinhC * Math.sin(angle)));
+    }
+
+    const tiles = [];
+    const lookupMap = new Map();
+
+    function addToLookup(tile) {
+      const pd = hToPoincare(tile.center);
+      const code = vectorToHashCode(pd.u, pd.v);
+      tile.bin = code;
+      const key = binKey(code);
+      if (!lookupMap.has(key)) lookupMap.set(key, []);
+      lookupMap.get(key).push(tile);
+    }
+
+    const rootTile = {
+      id: 0,
+      center: hPt(1, 0, 0),
+      verts: centralVerts,
+      pVerts: centralVerts.map(hToPoincare),
+      pCenter: { u: 0, v: 0 },
+      depth: 0,
+      bin: { t: 0, k: 0 }
+    };
+    tiles.push(rootTile);
+    addToLookup(rootTile);
+
+    const events = [];
+    let naiveCumChecks = 0;
+    let lookupCumChecks = 0;
+
+    let currentLayer = [rootTile];
+    for (let d = 1; d <= layers; d++) {
+      const nextLayer = [];
+      for (const parentTile of currentLayer) {
+        for (let i = 0; i < p; i++) {
+          const v1 = parentTile.verts[i];
+          const v2 = parentTile.verts[(i + 1) % p];
+          const normal = hCross(v1, v2);
+          if (!normal) continue;
+
+          const candCenter = hReflect(parentTile.center, normal);
+          const candVerts = parentTile.verts.map(v => hReflect(v, normal));
+          const candPCenter = hToPoincare(candCenter);
+          const candPVerts = candVerts.map(hToPoincare);
+
+          // 1. Simulate Naive scan over all existing tiles
+          const naiveCheckedIds = [];
+          let hitTileId = -1;
+          for (let j = 0; j < tiles.length; j++) {
+            naiveCheckedIds.push(tiles[j].id);
+            if (hDist(candCenter, tiles[j].center) < b) {
+              hitTileId = tiles[j].id;
+              break;
+            }
+          }
+          naiveCumChecks += naiveCheckedIds.length;
+
+          // 2. Simulate H2Lookup scan over distance=1 neighbor bins
+          const candBin = vectorToHashCode(candPCenter.u, candPCenter.v);
+          const neighborBins = getHashesAround(candBin, 1);
+          const lookupCheckedIds = [];
+          let lookupHitId = -1;
+          for (const nb of neighborBins) {
+            const bucket = lookupMap.get(binKey(nb));
+            if (!bucket) continue;
+            for (const t of bucket) {
+              lookupCheckedIds.push(t.id);
+              if (hDist(candCenter, t.center) < b) {
+                lookupHitId = t.id;
+                break;
+              }
+            }
+            if (lookupHitId !== -1) break;
+          }
+          lookupCumChecks += lookupCheckedIds.length;
+
+          const isDuplicate = hitTileId !== -1;
+          let addedTileId = -1;
+          if (!isDuplicate) {
+            addedTileId = tiles.length;
+            const newTile = {
+              id: addedTileId,
+              center: candCenter,
+              verts: candVerts,
+              pVerts: candPVerts,
+              pCenter: candPCenter,
+              depth: d,
+              bin: candBin
+            };
+            tiles.push(newTile);
+            addToLookup(newTile);
+            nextLayer.push(newTile);
+          }
+
+          events.push({
+            stepIdx: events.length + 1,
+            layer: d,
+            parentId: parentTile.id,
+            edgeIdx: i,
+            candCenter,
+            candPCenter,
+            candVerts,
+            candPVerts,
+            isDuplicate,
+            hitTileId,
+            addedTileId,
+            naiveCheckedIds,
+            naiveChecks: naiveCheckedIds.length,
+            naiveCumChecks,
+            lookupCheckedIds,
+            lookupChecks: lookupCheckedIds.length,
+            lookupCumChecks,
+            candBin,
+            neighborBins,
+            tilesCountAfter: tiles.length
+          });
+        }
+      }
+      currentLayer = nextLayer;
+    }
+
+    return {
+      p, q, b, c, layers,
+      tiles,
+      events,
+      maxNaiveCum: naiveCumChecks,
+      maxLookupCum: lookupCumChecks
+    };
+  }
+
+  // Poincaré Geodesic Arc Drawing
+  function traceGeodesicArc(ctx, A, B, centerPx, R_disk) {
+    const x1 = A.u, y1 = A.v;
+    const x2 = B.u, y2 = B.v;
+    const cross = x1 * y2 - y1 * x2;
+    if (Math.abs(cross) < 1e-5) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const normA2 = x1 * x1 + y1 * y1;
+    if (normA2 < 1e-6) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const x3 = x1 / normA2;
+    const y3 = y1 / normA2;
+    const D = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+    if (Math.abs(D) < 1e-7) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const sq1 = x1 * x1 + y1 * y1;
+    const sq2 = x2 * x2 + y2 * y2;
+    const sq3 = x3 * x3 + y3 * y3;
+    const cx = (sq1 * (y2 - y3) + sq2 * (y3 - y1) + sq3 * (y1 - y2)) / D;
+    const cy = (sq1 * (x3 - x2) + sq2 * (x1 - x3) + sq3 * (x2 - x1)) / D;
+    const r = Math.hypot(x1 - cx, y1 - cy);
+
+    const canvasCx = centerPx.x + cx * R_disk;
+    const canvasCy = centerPx.y - cy * R_disk;
+    const canvasR = r * R_disk;
+
+    const a1 = Math.atan2((centerPx.y - y1 * R_disk) - canvasCy, (centerPx.x + x1 * R_disk) - canvasCx);
+    const a2 = Math.atan2((centerPx.y - y2 * R_disk) - canvasCy, (centerPx.x + x2 * R_disk) - canvasCx);
+
+    let diff = a2 - a1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    ctx.arc(canvasCx, canvasCy, canvasR, a1, a2, diff < 0);
+  }
+
+  function tracePolygon(pVerts, centerPx, R_disk) {
+    if (!pVerts.length) return;
+    ctx.beginPath();
+    ctx.moveTo(centerPx.x + pVerts[0].u * R_disk, centerPx.y - pVerts[0].v * R_disk);
+    for (let i = 0; i < pVerts.length; i++) {
+      traceGeodesicArc(ctx, pVerts[i], pVerts[(i + 1) % pVerts.length], centerPx, R_disk);
+    }
+    ctx.closePath();
+  }
+
+  function toPx(p, centerPx, R_disk) {
+    return {
+      x: centerPx.x + p.u * R_disk,
+      y: centerPx.y - p.v * R_disk
+    };
+  }
+
+  function drawPolarBin(t, k, centerPx, R_disk, fillStyle, strokeStyle) {
+    if (k === 0) {
+      const rOuter = poincareRadiusAt(1) * R_disk;
+      ctx.beginPath();
+      ctx.arc(centerPx.x, centerPx.y, rOuter, 0, 2 * Math.PI);
+      if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+      if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = 1.2; ctx.stroke(); }
+      return;
+    }
+    const rInner = poincareRadiusAt(k) * R_disk;
+    const rOuter = poincareRadiusAt(k + 1) * R_disk;
+    const numSectors = Math.pow(2, k);
+    const aStart = (t / numSectors) * 2 * Math.PI;
+    const aEnd = ((t + 1) / numSectors) * 2 * Math.PI;
+
+    // Note: canvas y is inverted vs Poincaré v
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, rOuter, -aStart, -aEnd, true);
+    ctx.arc(centerPx.x, centerPx.y, rInner, -aEnd, -aStart, false);
+    ctx.closePath();
+    if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = 1.1; ctx.stroke(); }
+  }
+
+  function drawArrow(x1, y1, x2, y2, color, width = 2) {
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const headLen = 8;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    if (!simData) return;
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    // Shift disk slightly left so right-hand #algo-hud never overlaps it
+    const availW = canvasW - 340;
+    const availH = canvasH - 110;
+    const R_disk = Math.max(120, Math.min(availW, availH) * 0.47);
+    const centerPx = {
+      x: Math.max(R_disk + 32, (canvasW - 312) * 0.50),
+      y: canvasH * 0.48
+    };
+
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    const bgEdge = themeColor('--bg-stage-edge', '#050814');
+    const bgCenter = themeColor('--bg-stage-center', '#0d152e');
+    const cEuclid = themeColor('--math-euclidean', '#38bdf8');
+    const cHyper = themeColor('--math-hyperbolic', '#4dffc3');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = isLight ? themeColor('--math-spacelike', '#e11d48') : '#fb7185';
+    const cText = themeColor('--text-primary', '#f8fafc');
+    const cGrid = themeColor('--math-grid', '#334155');
+    const cBorder = themeColor('--border-default', 'rgba(255,255,255,0.2)');
+
+    // Disk background & clip
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+    ctx.clip();
+
+    const ev = currentStep > 0 ? simData.events[currentStep - 1] : null;
+    const visibleCount = ev ? ev.tilesCountAfter : 1;
+
+    // Tab 2: Polar Binary-Tree Grid (H2Lookup)
+    if (activeTab === 'lookup') {
+      ctx.save();
+      ctx.strokeStyle = themeRgba('--math-grid', 0.45, cGrid);
+      ctx.lineWidth = 0.8;
+      for (let k = 1; k <= 5; k++) {
+        const rk = poincareRadiusAt(k) * R_disk;
+        const rNext = poincareRadiusAt(k + 1) * R_disk;
+        ctx.beginPath();
+        ctx.arc(centerPx.x, centerPx.y, rk, 0, 2 * Math.PI);
+        ctx.stroke();
+
+        const numSectors = Math.pow(2, k);
+        for (let s = 0; s < numSectors; s++) {
+          const ang = (s / numSectors) * 2 * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(centerPx.x + rk * Math.cos(ang), centerPx.y - rk * Math.sin(ang));
+          ctx.lineTo(centerPx.x + rNext * Math.cos(ang), centerPx.y - rNext * Math.sin(ang));
+          ctx.stroke();
+        }
+      }
+
+      if (ev) {
+        for (const nb of ev.neighborBins) {
+          if (nb.k <= 5) {
+            drawPolarBin(
+              nb.t, nb.k, centerPx, R_disk,
+              themeRgba('--math-euclidean', 0.14, cEuclid),
+              themeRgba('--math-euclidean', 0.45, cEuclid)
+            );
+          }
+        }
+        if (ev.candBin.k <= 5) {
+          drawPolarBin(
+            ev.candBin.t, ev.candBin.k, centerPx, R_disk,
+            themeRgba('--math-null', 0.20, cNull),
+            themeRgba('--math-null', 0.85, cNull)
+          );
+        }
+      }
+      ctx.restore();
+    }
+
+    // Draw placed tiles
+    const checkedSet = new Set(ev ? ev.lookupCheckedIds : []);
+    for (let i = 0; i < visibleCount; i++) {
+      const tile = simData.tiles[i];
+      const isNewlyAdded = ev && !ev.isDuplicate && ev.addedTileId === tile.id;
+      const isParent = ev && ev.parentId === tile.id;
+      const isHit = ev && ev.isDuplicate && ev.hitTileId === tile.id;
+      const isChecked = !!ev && activeTab === 'lookup' && checkedSet.has(tile.id);
+      const isClicked = clickedTileId === tile.id;
+
+      tracePolygon(tile.pVerts, centerPx, R_disk);
+
+      if (isParent) {
+        ctx.fillStyle = themeRgba('--math-euclidean', isLight ? 0.85 : 0.45, cEuclid);
+        ctx.strokeStyle = cEuclid;
+        ctx.lineWidth = 2.6;
+      } else if (isNewlyAdded) {
+        ctx.fillStyle = themeRgba('--math-hyperbolic', isLight ? 0.8 : 0.45, cHyper);
+        ctx.strokeStyle = cHyper;
+        ctx.lineWidth = 2.2;
+      } else if (isChecked && !isHit) {
+        ctx.fillStyle = themeRgba('--math-null', isLight ? 0.75 : 0.42, cNull);
+        ctx.strokeStyle = cNull;
+        ctx.lineWidth = 2.0;
+      } else if (isHit) {
+        ctx.fillStyle = isLight ? 'rgba(239, 68, 68, 0.82)' : 'rgba(251, 113, 133, 0.52)';
+        ctx.strokeStyle = cSpace;
+        ctx.lineWidth = 2.4;
+      } else {
+        const faceColors = [
+          'rgba(14, 116, 144, 0.28)',
+          'rgba(30, 58, 138, 0.24)',
+          'rgba(15, 23, 42, 0.35)',
+          'rgba(16, 185, 129, 0.20)',
+          'rgba(56, 189, 248, 0.16)'
+        ];
+        const dSq = tile.pCenter.u * tile.pCenter.u + tile.pCenter.v * tile.pCenter.v;
+        ctx.fillStyle = faceColors[tile.depth % 5];
+        if (dSq < 0.25) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; }
+        else if (dSq < 0.65) { ctx.strokeStyle = 'rgba(147, 197, 253, 0.65)'; ctx.lineWidth = 1.3; }
+        else { ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 0.9; }
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      if (isClicked) {
+        ctx.save();
+        ctx.strokeStyle = cNull;
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Small center dot
+      const cp = toPx(tile.pCenter, centerPx, R_disk);
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, i === 0 ? 3.5 : 2.1, 0, 2 * Math.PI);
+      ctx.fillStyle = isHit ? cSpace : (isNewlyAdded ? cHyper : themeRgba('--text-primary', 0.6, cText));
+      ctx.fill();
+    }
+
+    // Step 0: Show Step 1 Schläfli Triangle OMV + 2b probe
+    if (currentStep === 0) {
+      const root = simData.tiles[0];
+      const v0 = root.verts[0];
+      const v1 = root.verts[1];
+      const midSum = hPt(v0.x + v1.x, v0.y + v1.y, v0.z + v1.z);
+      const midHypNorm = Math.sqrt(Math.max(1e-12, hDot(midSum, midSum)));
+      const M = hPt(midSum.x / midHypNorm, midSum.y / midHypNorm, midSum.z / midHypNorm);
+
+      const pO = toPx(root.pCenter, centerPx, R_disk);
+      const pV = toPx(hToPoincare(v0), centerPx, R_disk);
+      const pM = toPx(hToPoincare(M), centerPx, R_disk);
+
+      // Triangle OMV fill
+      ctx.beginPath();
+      ctx.moveTo(pO.x, pO.y);
+      ctx.lineTo(pM.x, pM.y);
+      ctx.lineTo(pV.x, pV.y);
+      ctx.closePath();
+      ctx.fillStyle = themeRgba('--math-null', 0.22, cNull);
+      ctx.fill();
+
+      // Inradius b (O -> M)
+      ctx.beginPath();
+      ctx.moveTo(pO.x, pO.y);
+      ctx.lineTo(pM.x, pM.y);
+      ctx.strokeStyle = cHyper;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Circumradius c (O -> V)
+      ctx.beginPath();
+      ctx.moveTo(pO.x, pO.y);
+      ctx.lineTo(pV.x, pV.y);
+      ctx.strokeStyle = cNull;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // 2b probe to first neighbor center
+      const firstEv = simData.events[0];
+      if (firstEv) {
+        const pCand = toPx(firstEv.candPCenter, centerPx, R_disk);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        drawArrow(pM.x, pM.y, pCand.x, pCand.y, cHyper, 2.0);
+        ctx.restore();
+
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = cHyper;
+        ctx.fillText('b', (pO.x + pM.x) * 0.5 - 12, (pO.y + pM.y) * 0.5 - 6);
+        ctx.fillStyle = cNull;
+        ctx.fillText('c', (pO.x + pV.x) * 0.5 + 6, (pO.y + pV.y) * 0.5 - 6);
+        ctx.fillStyle = cHyper;
+        ctx.fillText('step 2b', pCand.x + 8, pCand.y - 6);
+      }
+    }
+
+    // Active step overlays: scan rays, 2b jump, candidate preview
+    if (ev) {
+      const parentTile = simData.tiles[ev.parentId];
+      const pParent = toPx(parentTile.pCenter, centerPx, R_disk);
+      const pCand = toPx(ev.candPCenter, centerPx, R_disk);
+
+      // Conflicting (colliding) tile filled red on top; candidate shown as dashed outline when duplicate
+      ctx.save();
+      if (ev.isDuplicate) {
+        tracePolygon(simData.tiles[ev.hitTileId].pVerts, centerPx, R_disk);
+        ctx.fillStyle = isLight ? themeRgba('--math-spacelike', 0.82, cSpace) : 'rgba(251, 113, 133, 0.52)';
+        ctx.fill();
+        ctx.strokeStyle = cSpace;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Scan rays
+      const checkedIds = activeTab === 'naive' ? ev.naiveCheckedIds : ev.lookupCheckedIds;
+      ctx.save();
+      for (const tid of checkedIds) {
+        const t = simData.tiles[tid];
+        const pt = toPx(t.pCenter, centerPx, R_disk);
+        const isHit = ev.isDuplicate && tid === ev.hitTileId;
+        ctx.beginPath();
+        ctx.moveTo(pCand.x, pCand.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.strokeStyle = isHit
+          ? cSpace
+          : (activeTab === 'naive'
+            ? (isLight ? themeRgba('--math-spacelike', 0.34, cSpace) : 'rgba(251, 113, 133, 0.45)')
+            : themeRgba('--math-hyperbolic', 0.68, cHyper));
+        ctx.lineWidth = isHit ? 2.4 : (activeTab === 'naive' ? 1.1 : 1.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Candidate center marker
+      {
+        const candColor = ev.isDuplicate ? cSpace : cEuclid;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pCand.x, pCand.y, 3.5, 0, 2 * Math.PI);
+        ctx.fillStyle = cText;
+        ctx.fill();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(pCand.x, pCand.y, 3.5, 0, 2 * Math.PI);
+        ctx.fillStyle = candColor;
+        ctx.fill();
+        ctx.strokeStyle = cText;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      if (ev.isDuplicate) {
+
+        // Draw '×' at candidate center
+        ctx.save();
+        ctx.strokeStyle = cSpace;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(pCand.x - 6, pCand.y - 6);
+        ctx.lineTo(pCand.x + 6, pCand.y + 6);
+        ctx.moveTo(pCand.x + 6, pCand.y - 6);
+        ctx.lineTo(pCand.x - 6, pCand.y + 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2b jump arrow from parent to candidate
+      drawArrow(pParent.x, pParent.y, pCand.x, pCand.y, cNull, 2.0);
+    }
+
+    ctx.restore();
+
+    // Outer Poincaré Disk Ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateHUD() {
+    if (!simData) return;
+    const ev = currentStep > 0 ? simData.events[currentStep - 1] : null;
+    const visibleCount = ev ? ev.tilesCountAfter : 1;
+
+    // Highlight Step 1 (Schläfli triangle) vs Step 2 (Flood-fill iteration)
+    algoStep1.classList.toggle('active', currentStep === 0);
+    algoStep2.classList.toggle('active', currentStep > 0);
+
+    // Selected tile info: clicked tile (if still visible) or currently expanding parent tile
+    let selTile = simData.tiles[0];
+    if (clickedTileId !== null && clickedTileId < visibleCount) {
+      selTile = simData.tiles[clickedTileId];
+    } else if (ev && ev.parentId < visibleCount) {
+      selTile = simData.tiles[ev.parentId];
+    }
+    if (selTile) {
+      selTileNum.textContent = `#${selTile.id + 1}`;
+      selTileLayer.textContent = `${selTile.depth}`;
+    }
+
+    if (!ev) {
+      meterNaiveVal.textContent = '0';
+      meterLookupVal.textContent = '0';
+      meterNaiveBar.style.width = '0%';
+      meterLookupBar.style.width = '0%';
+    } else {
+      meterNaiveVal.textContent = ev.naiveCumChecks.toLocaleString();
+      meterLookupVal.textContent = ev.lookupCumChecks.toLocaleString();
+      const maxBar = Math.max(1, simData.maxNaiveCum);
+      meterNaiveBar.style.width = `${Math.min(100, (ev.naiveCumChecks / maxBar) * 100)}%`;
+      meterLookupBar.style.width = `${Math.min(100, (ev.lookupCumChecks / maxBar) * 100)}%`;
+    }
+
+    // Complexity formula
+    if (activeTab === 'naive') {
+      if (katexComplexity && typeof katex !== 'undefined') {
+        katex.render('N = \\text{tiles} \\approx e^{L} \\\\ \\text{Checks} \\approx N^2', katexComplexity, { throwOnError: false });
+      }
+    } else {
+      if (katexComplexity && typeof katex !== 'undefined') {
+        katex.render('N = \\text{tiles} \\approx e^{L} \\\\ \\text{Checks} \\approx N', katexComplexity, { throwOnError: false });
+      }
+    }
+  }
+
+  function setPreset(p, q, layers) {
+    currentP = p;
+    currentQ = q;
+    maxLayers = layers;
+    isAnimating = false;
+    updateAnimateButton();
+    currentStep = 0;
+    clickedTileId = null;
+    simData = buildSimulation(p, q, layers);
+    preset73.classList.toggle('active', p === 7 && q === 3);
+    preset54.classList.toggle('active', p === 5 && q === 4);
+    preset45.classList.toggle('active', p === 4 && q === 5);
+    updateHUD();
+    render();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    tabNaive.classList.toggle('active', tab === 'naive');
+    tabLookup.classList.toggle('active', tab === 'lookup');
+    updateHUD();
+    render();
+  }
+
+  function stepOnce() {
+    if (!simData) return;
+    clickedTileId = null;
+    if (currentStep < simData.events.length) {
+      currentStep++;
+      updateHUD();
+      render();
+    } else {
+      isAnimating = false;
+      updateAnimateButton();
+    }
+  }
+
+  function stepOneLayer() {
+    if (!simData) return;
+    clickedTileId = null;
+    if (currentStep >= simData.events.length) return;
+    const targetLayer = simData.events[currentStep].layer;
+    while (currentStep < simData.events.length && simData.events[currentStep].layer === targetLayer) {
+      currentStep++;
+    }
+    updateHUD();
+    render();
+  }
+
+  function resetSim() {
+    isAnimating = false;
+    updateAnimateButton();
+    currentStep = 0;
+    clickedTileId = null;
+    stepAccumulator = 0;
+    updateHUD();
+    render();
+  }
+
+  function updateAnimateButton() {
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+  }
+
+  function toggleAnimate() {
+    if (!simData) return;
+    if (!isAnimating && currentStep >= simData.events.length) {
+      currentStep = 0;
+    }
+    isAnimating = !isAnimating;
+    stepAccumulator = 0;
+    lastFrameTime = performance.now();
+    updateAnimateButton();
+  }
+
+  function animationLoop(now) {
+    if (isAnimating && simData) {
+      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      stepAccumulator += dt * stepsPerSec;
+      const stepsToAdvance = Math.floor(stepAccumulator);
+      if (stepsToAdvance > 0) {
+        stepAccumulator -= stepsToAdvance;
+        currentStep = Math.min(simData.events.length, currentStep + stepsToAdvance);
+        if (currentStep >= simData.events.length) {
+          isAnimating = false;
+          updateAnimateButton();
+        }
+        updateHUD();
+        render();
+      }
+    } else {
+      lastFrameTime = now;
+    }
+    requestAnimationFrame(animationLoop);
+  }
+
+  function resizeCanvas() {
+    const stage = document.getElementById('stage-area');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width;
+    canvasH = rect.height;
+    canvas.width = Math.round(canvasW * dpr);
+    canvas.height = Math.round(canvasH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+
+  // Event Listeners
+  tabNaive.addEventListener('click', () => switchTab('naive'));
+  tabLookup.addEventListener('click', () => switchTab('lookup'));
+  preset73.addEventListener('click', () => setPreset(7, 3, 4));
+  preset54.addEventListener('click', () => setPreset(5, 4, 3));
+  preset45.addEventListener('click', () => setPreset(4, 5, 3));
+  btnAnimate.addEventListener('click', () => { btnAnimate.blur(); toggleAnimate(); });
+  btnStep.addEventListener('click', () => { isAnimating = false; updateAnimateButton(); stepOnce(); });
+  btnLayer.addEventListener('click', () => { isAnimating = false; updateAnimateButton(); stepOneLayer(); });
+  btnReset.addEventListener('click', resetSim);
+
+  speedSlider.addEventListener('input', (e) => {
+    stepsPerSec = parseInt(e.target.value, 10);
+    speedVal.textContent = `${stepsPerSec}/s`;
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (!simData) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const availW = canvasW - 340;
+    const availH = canvasH - 110;
+    const R_disk = Math.max(120, Math.min(availW, availH) * 0.47);
+    const centerPx = {
+      x: Math.max(R_disk + 32, (canvasW - 312) * 0.50),
+      y: canvasH * 0.48
+    };
+    const u = (mx - centerPx.x) / R_disk;
+    const v = -(my - centerPx.y) / R_disk;
+    if (u * u + v * v >= 1) {
+      clickedTileId = null;
+      updateHUD();
+      render();
+      return;
+    }
+
+    const ev = currentStep > 0 ? simData.events[currentStep - 1] : null;
+    const visibleCount = ev ? ev.tilesCountAfter : 1;
+    let bestId = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < visibleCount; i++) {
+      const tile = simData.tiles[i];
+      // Point-in-polygon check in Poincaré coords
+      let inside = false;
+      const verts = tile.pVerts;
+      for (let a = 0, b = verts.length - 1; a < verts.length; b = a++) {
+        const xi = verts[a].u, yi = verts[a].v;
+        const xj = verts[b].u, yj = verts[b].v;
+        if (((yi > v) !== (yj > v)) && (u < (xj - xi) * (v - yi) / (yj - yi + 1e-12) + xi)) {
+          inside = !inside;
+        }
+      }
+      if (inside) {
+        bestId = tile.id;
+        break;
+      }
+      const du = tile.pCenter.u - u;
+      const dv = tile.pCenter.v - v;
+      const d2 = du * du + dv * dv;
+      if (d2 < bestDist) {
+        bestDist = d2;
+        if (d2 < 0.015) bestId = tile.id;
+      }
+    }
+    clickedTileId = bestId;
+    updateHUD();
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      toggleAnimate();
+    }
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => { updateHUD(); render(); });
+  }
+
+  window.addEventListener('load', () => {
+    setPreset(7, 3, 4);
+    resizeCanvas();
+    requestAnimationFrame(animationLoop);
+  });
+})();
+</script>
+</body>
+</html>

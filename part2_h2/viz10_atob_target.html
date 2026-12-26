@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Target Transform: AtoB(A, B, d) — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      max-width: 620px;
+      line-height: 1.4;
+    }
+
+    /* 3D HUD Pinned Labels Overlay */
+    #labels-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud-label {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      box-shadow: none;
+    }
+    .hud-a {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+      transform: translate(-50%, -135%);
+    }
+    .hud-b {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-spacelike);
+      color: var(--math-spacelike);
+      box-shadow: none;
+      transform: translate(-50%, -135%);
+    }
+    .hud-moved {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+      transform: translate(-50%, -135%);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 16px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      white-space: nowrap;
+      max-width: 98%;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 20%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--math-hyperbolic);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 34px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <!-- 3D HUD Pinned Labels Overlay -->
+    <div id="labels-overlay">
+      <div id="label-a" class="hud-label hud-a">Point A (Source)</div>
+      <div id="label-b" class="hud-label hud-b">Point B (Target)</div>
+      <div id="label-moved" class="hud-label hud-moved">AtoB(A, B, d) · A</div>
+    </div>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">H² Rigid Motion Foundation • Hypercrystal</div>
+      <h1 class="title">The Target Transform: AtoB(A, B, d)</h1>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="controls">
+      <!-- Play / Wandering Controls -->
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-wander" onclick="toggleWander()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate Points
+        </button>
+        <button class="btn" id="btn-anim-dist" onclick="toggleAnimateDist()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Animate Dist
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Distance Slider -->
+      <div class="slider-wrap">
+        <span class="slider-label">Distance d:</span>
+        <input type="range" id="slider-dist" min="-1.5" max="3.5" step="0.05" value="1.0" oninput="onDistanceInput()">
+        <span class="slider-val" id="val-dist">1.00</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Preset Reset -->
+      <button class="btn" id="btn-reset" onclick="resetPositions()">Reset A & B</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 1. Scene, Camera, Renderer Setup
+  const container = document.getElementById('webgl-canvas');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(-2.8, 2.8, 4.4);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.1, 0, 0);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  // 2. Hyperboloid Manifold Construction (x^2 - y^2 - z^2 = 1, x >= 1)
+  const maxR = 2.4;
+  const radialSegments = 72;
+  const heightSegments = 50;
+
+  const hypGeom = new THREE.BufferGeometry();
+  const vertices = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= heightSegments; i++) {
+    const r = (i / heightSegments) * maxR;
+    const x = Math.cosh(r);
+    const radius = Math.sinh(r);
+    for (let j = 0; j <= radialSegments; j++) {
+      const phi = (j / radialSegments) * Math.PI * 2;
+      vertices.push(x, radius * Math.cos(phi), radius * Math.sin(phi));
+      uvs.push(j / radialSegments, i / heightSegments);
+    }
+  }
+
+  for (let i = 0; i < heightSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * (radialSegments + 1) + j;
+      const b = (i + 1) * (radialSegments + 1) + j;
+      const c = (i + 1) * (radialSegments + 1) + (j + 1);
+      const d = i * (radialSegments + 1) + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  hypGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  hypGeom.setIndex(indices);
+  hypGeom.computeVertexNormals();
+
+  const hypMat = new THREE.MeshPhongMaterial({
+    color: 0x172847,
+    emissive: 0x060c18,
+    specular: 0x38bdf8,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.65,
+    shininess: 45
+  });
+  const hyperboloidMesh = new THREE.Mesh(hypGeom, hypMat);
+  scene.add(hyperboloidMesh);
+
+  // Surface wireframe rings (latitude circles)
+  const wireGroup = new THREE.Group();
+  scene.add(wireGroup);
+  for (let k = 1; k <= 6; k++) {
+    const rVal = (k / 6) * maxR;
+    const coshR = Math.cosh(rVal);
+    const sinhR = Math.sinh(rVal);
+    const circlePts = [];
+    for (let j = 0; j <= 64; j++) {
+      const phi = (j / 64) * Math.PI * 2;
+      circlePts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const cGeom = new THREE.BufferGeometry().setFromPoints(circlePts);
+    const cMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16 });
+    wireGroup.add(new THREE.Line(cGeom, cMat));
+  }
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight1.position.set(4, 5, 6);
+  scene.add(dirLight1);
+  const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.4);
+  dirLight2.position.set(-4, -2, -3);
+  scene.add(dirLight2);
+
+  // 3. Hyperbolic Vector Math Helpers
+  function hyperbolicDot(u, v) {
+    return u.x * v.x - u.y * v.y - u.z * v.z;
+  }
+
+  function hDistance(u, v) {
+    const dot = hyperbolicDot(u, v);
+    return Math.acosh(Math.max(1.0, dot));
+  }
+
+  function projectToH2(v) {
+    const yzSq = v.y * v.y + v.z * v.z;
+    v.x = Math.sqrt(1.0 + yzSq);
+    return v;
+  }
+
+  // 4. Transform AtoB(A, B, d) Implementation via Hypercrystal Matrix Formulation
+  // Returns a 3x3 transformation matrix M such that M @ A translates A along geodesic(A, B) by distance d.
+  class Mat3 {
+    constructor() {
+      this.elements = [
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1
+      ];
+    }
+    static identity() { return new Mat3(); }
+    static planeYZ(angle) {
+      const m = new Mat3();
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      m.elements = [
+        1, 0, 0,
+        0, c, -s,
+        0, s, c
+      ];
+      return m;
+    }
+    static planeXY(dist) {
+      const m = new Mat3();
+      const ch = Math.cosh(dist);
+      const sh = Math.sinh(dist);
+      m.elements = [
+        ch, sh, 0,
+        sh, ch, 0,
+        0,  0,  1
+      ];
+      return m;
+    }
+    multiply(other) {
+      const out = new Mat3();
+      const a = this.elements;
+      const b = other.elements;
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          out.elements[r * 3 + c] = 
+            a[r * 3 + 0] * b[0 * 3 + c] +
+            a[r * 3 + 1] * b[1 * 3 + c] +
+            a[r * 3 + 2] * b[2 * 3 + c];
+        }
+      }
+      return out;
+    }
+    applyVector(v) {
+      const e = this.elements;
+      return new THREE.Vector3(
+        e[0] * v.x + e[1] * v.y + e[2] * v.z,
+        e[3] * v.x + e[4] * v.y + e[5] * v.z,
+        e[6] * v.x + e[7] * v.y + e[8] * v.z
+      );
+    }
+    transposeHyperbolicInverse() {
+      // In O(2,1), the hyperbolic inverse of [i, j, k] uses eta = diag(1, -1, -1)
+      // M_inv = eta * M^T * eta
+      const e = this.elements;
+      const inv = new Mat3();
+      inv.elements = [
+         e[0], -e[3], -e[6],
+        -e[1],  e[4],  e[7],
+        -e[2],  e[5],  e[8]
+      ];
+      return inv;
+    }
+  }
+
+  // Point(A): rotates in YZ by -theta, then boosts in XY by -alpha (bringing A to (1,0,0))
+  function getPointTransform(p) {
+    const alpha = Math.acosh(Math.max(1.0, p.x));
+    const theta = Math.atan2(p.z, p.y);
+    const r1 = Mat3.planeYZ(-theta);
+    const r2 = Mat3.planeXY(-alpha);
+    return r2.multiply(r1);
+  }
+
+  // AtoB Matrix calculation exactly matching Hypercrystal
+  function computeAtoBMatrix(A, B, dist) {
+    const pA = getPointTransform(A);
+    const B_prime = pA.applyVector(B);
+    const theta_B = Math.atan2(B_prime.z, B_prime.y);
+
+    const alignToY = Mat3.planeYZ(-theta_B);
+    const lineToXY = alignToY.multiply(pA);
+    const lineToXY_inv = lineToXY.transposeHyperbolicInverse();
+
+    const movement = Mat3.planeXY(dist);
+    // Conjugate: T_inv @ movement @ T
+    return lineToXY_inv.multiply(movement.multiply(lineToXY));
+  }
+
+  // 5. Visual Scene Objects
+  // Markers for Points A, B, and A' (Moved point)
+  const markerMatA = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const markerMatB = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+  const markerMatMoved = new THREE.MeshBasicMaterial({ color: 0x4dffc3 });
+
+  const sphereGeom = new THREE.SphereGeometry(0.065, 24, 24);
+  const meshA = new THREE.Mesh(sphereGeom, markerMatA);
+  const meshB = new THREE.Mesh(sphereGeom, markerMatB);
+  const meshMoved = new THREE.Mesh(new THREE.SphereGeometry(0.08, 24, 24), markerMatMoved);
+  scene.add(meshA);
+  scene.add(meshB);
+  scene.add(meshMoved);
+
+  // Halo around moved point
+  const movedHaloGeom = new THREE.SphereGeometry(0.12, 16, 16);
+  const movedHaloMat = new THREE.MeshBasicMaterial({ color: 0x4dffc3, transparent: true, opacity: 0.35, wireframe: true });
+  meshMoved.add(new THREE.Mesh(movedHaloGeom, movedHaloMat));
+
+  // Geodesic Segment between A and B
+  const segGeom = new THREE.BufferGeometry();
+  const segMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2, transparent: true, opacity: 0.9 });
+  const segLine = new THREE.Line(segGeom, segMat);
+  scene.add(segLine);
+
+  // Active Traveled Geodesic Segment from A to Moved Point
+  const travelGeom = new THREE.BufferGeometry();
+  const travelMat = new THREE.LineBasicMaterial({ color: 0x4dffc3, linewidth: 3 });
+  const travelLine = new THREE.Line(travelGeom, travelMat);
+  scene.add(travelLine);
+
+  // Extended Geodesic Line
+  const extGeom = new THREE.BufferGeometry();
+  const extMat = new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.08, gapSize: 0.05, transparent: true, opacity: 0.6 });
+  const extLine = new THREE.Line(extGeom, extMat);
+  scene.add(extLine);
+
+  // Rigid Transformed Test Shape (Hyperbolic Triangle centered at A and A')
+  const shapeGroup = new THREE.Group();
+  scene.add(shapeGroup);
+
+  const baseTriPts = [
+    new THREE.Vector3(1.0,  0.15,  0.0),
+    new THREE.Vector3(1.0, -0.10,  0.14),
+    new THREE.Vector3(1.0, -0.10, -0.14),
+    new THREE.Vector3(1.0,  0.15,  0.0)
+  ];
+
+  const triSourceGeom = new THREE.BufferGeometry();
+  const triSourceMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
+  const triSourceLine = new THREE.Line(triSourceGeom, triSourceMat);
+  shapeGroup.add(triSourceLine);
+
+  const triMovedGeom = new THREE.BufferGeometry();
+  const triMovedMat = new THREE.LineBasicMaterial({ color: 0x4dffc3, linewidth: 2.5 });
+  const triMovedLine = new THREE.Line(triMovedGeom, triMovedMat);
+  shapeGroup.add(triMovedLine);
+
+  // 6. Interactive State & Simulation
+  let isWandering = true;
+  let isSweepingDist = false;
+  let targetDistance = 1.0;
+  let sweepTime = 0;
+
+  // Initial Point Coordinates (Hyperpolar representation)
+  let ptA = new THREE.Vector3(Math.cosh(0.8), Math.sinh(0.8) * Math.cos(0.4), Math.sinh(0.8) * Math.sin(0.4));
+  let ptB = new THREE.Vector3(Math.cosh(1.2), Math.sinh(1.2) * Math.cos(2.2), Math.sinh(1.2) * Math.sin(2.2));
+
+  function resetPositions() {
+    ptA = new THREE.Vector3(Math.cosh(0.8), Math.sinh(0.8) * Math.cos(0.4), Math.sinh(0.8) * Math.sin(0.4));
+    ptB = new THREE.Vector3(Math.cosh(1.2), Math.sinh(1.2) * Math.cos(2.2), Math.sinh(1.2) * Math.sin(2.2));
+    targetDistance = 1.0;
+    document.getElementById('slider-dist').value = 1.0;
+    document.getElementById('val-dist').textContent = '1.00';
+    updateTransform();
+  }
+
+  function toggleWander() {
+    isWandering = !isWandering;
+    document.getElementById('btn-wander').classList.toggle('btn-active', isWandering);
+  }
+
+  function toggleAnimateDist() {
+    isSweepingDist = !isSweepingDist;
+    document.getElementById('btn-anim-dist').classList.toggle('btn-active', isSweepingDist);
+  }
+
+  function onDistanceInput() {
+    isSweepingDist = false;
+    document.getElementById('btn-anim-dist').classList.remove('btn-active');
+    targetDistance = parseFloat(document.getElementById('slider-dist').value);
+    document.getElementById('val-dist').textContent = targetDistance.toFixed(2);
+    updateTransform();
+  }
+
+  // 7. Core Update: Compute Geodesic & Apply AtoB Matrix
+  function updateTransform() {
+    meshA.position.copy(ptA);
+    meshB.position.copy(ptB);
+
+    const distAB = hDistance(ptA, ptB);
+    const atobMat = computeAtoBMatrix(ptA, ptB, targetDistance);
+
+    // Transformed Point A'
+    const movedA = atobMat.applyVector(ptA);
+    meshMoved.position.copy(movedA);
+
+    // Compute unit tangent vector at A towards B: V = (B - cosh(d) A) / sinh(d)
+    const coshD = Math.cosh(distAB);
+    const sinhD = Math.sinh(distAB);
+    const vTangent = new THREE.Vector3(
+      (ptB.x - coshD * ptA.x) / sinhD,
+      (ptB.y - coshD * ptA.y) / sinhD,
+      (ptB.z - coshD * ptA.z) / sinhD
+    );
+
+    // 1. Geodesic Segment from A to B
+    const segPts = [];
+    const segSteps = 36;
+    for (let i = 0; i <= segSteps; i++) {
+      const s = (i / segSteps) * distAB;
+      const pt = new THREE.Vector3(
+        (ptA.x * Math.cosh(s) + vTangent.x * Math.sinh(s)) * 1.002,
+        (ptA.y * Math.cosh(s) + vTangent.y * Math.sinh(s)) * 1.002,
+        (ptA.z * Math.cosh(s) + vTangent.z * Math.sinh(s)) * 1.002
+      );
+      segPts.push(pt);
+    }
+    segGeom.setFromPoints(segPts);
+
+    // 2. Traveled Path from A to Moved Point
+    const travelPts = [];
+    const travelSteps = 36;
+    for (let i = 0; i <= travelSteps; i++) {
+      const s = (i / travelSteps) * targetDistance;
+      const pt = new THREE.Vector3(
+        (ptA.x * Math.cosh(s) + vTangent.x * Math.sinh(s)) * 1.004,
+        (ptA.y * Math.cosh(s) + vTangent.y * Math.sinh(s)) * 1.004,
+        (ptA.z * Math.cosh(s) + vTangent.z * Math.sinh(s)) * 1.004
+      );
+      travelPts.push(pt);
+    }
+    travelGeom.setFromPoints(travelPts);
+
+    // 3. Extended Geodesic Line
+    const extPts = [];
+    const extSteps = 50;
+    for (let i = -extSteps; i <= extSteps; i++) {
+      const s = (i / extSteps) * (distAB * 1.6 + 1.2);
+      const pt = new THREE.Vector3(
+        (ptA.x * Math.cosh(s) + vTangent.x * Math.sinh(s)) * 1.001,
+        (ptA.y * Math.cosh(s) + vTangent.y * Math.sinh(s)) * 1.001,
+        (ptA.z * Math.cosh(s) + vTangent.z * Math.sinh(s)) * 1.001
+      );
+      if (Math.asinh(Math.sqrt(pt.y * pt.y + pt.z * pt.z)) < maxR * 0.95) {
+        extPts.push(pt);
+      }
+    }
+    if (extPts.length > 1) {
+      extGeom.setFromPoints(extPts);
+      extLine.computeLineDistances();
+    }
+
+    // 4. Rigid Shape Transformation (Transformed Hyperbolic Triangle)
+    const atobA = computeAtoBMatrix(new THREE.Vector3(1, 0, 0), ptA, 0); // moves base shape to A
+    const srcTri = [];
+    const dstTri = [];
+    for (let p of baseTriPts) {
+      const pOnH2 = projectToH2(p.clone());
+      const pAtA = atobA.applyVector(pOnH2);
+      const pAtMoved = atobMat.applyVector(pAtA);
+      srcTri.push(new THREE.Vector3(pAtA.x * 1.003, pAtA.y * 1.003, pAtA.z * 1.003));
+      dstTri.push(new THREE.Vector3(pAtMoved.x * 1.005, pAtMoved.y * 1.005, pAtMoved.z * 1.005));
+    }
+    triSourceGeom.setFromPoints(srcTri);
+    triMovedGeom.setFromPoints(dstTri);
+  }
+
+  // 8. 3D HUD Pinned Labels
+  function updateHudLabels() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+
+    function positionHud(el, worldPos) {
+      if (!el) return;
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1 || v.z < -1) {
+        el.style.display = 'none';
+        return;
+      }
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-(v.y) * 0.5 + 0.5) * h;
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+      el.style.display = 'block';
+    }
+
+    positionHud(document.getElementById('label-a'), meshA.position);
+    positionHud(document.getElementById('label-b'), meshB.position);
+    positionHud(document.getElementById('label-moved'), meshMoved.position);
+  }
+
+  // 9. Animation Loop
+  let simTime = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    if (isWandering) {
+      simTime += 0.008;
+      // Gentle quasi-periodic motion for Point A
+      const alphaA = 0.8 + 0.25 * Math.sin(simTime * 0.9);
+      const thetaA = simTime * 0.45;
+      ptA.set(Math.cosh(alphaA), Math.sinh(alphaA) * Math.cos(thetaA), Math.sinh(alphaA) * Math.sin(thetaA));
+
+      // Gentle quasi-periodic motion for Point B
+      const alphaB = 1.25 + 0.3 * Math.cos(simTime * 0.7);
+      const thetaB = simTime * 0.35 + 2.1;
+      ptB.set(Math.cosh(alphaB), Math.sinh(alphaB) * Math.cos(thetaB), Math.sinh(alphaB) * Math.sin(thetaB));
+      
+      updateTransform();
+    }
+
+    if (isSweepingDist) {
+      sweepTime += 0.02;
+      const distAB = hDistance(ptA, ptB);
+      // Smooth sinusoidal oscillation between 0 and distAB * 1.3
+      targetDistance = (Math.sin(sweepTime) * 0.5 + 0.5) * (distAB * 1.25);
+      document.getElementById('slider-dist').value = targetDistance.toFixed(2);
+      document.getElementById('val-dist').textContent = targetDistance.toFixed(2);
+      updateTransform();
+    }
+
+    updateHudLabels();
+    renderer.render(scene, camera);
+  }
+
+  // Initial Setup Call
+  updateTransform();
+  animate();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Norm & Magnitude: Ray from Origin — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 35%, transparent);
+      color: var(--math-null);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Top-Right Readout Card */
+    #readout-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      min-width: 270px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .row-label {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .row-val {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 10px 22px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-null) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 50%, transparent);
+      color: var(--math-null);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-null) 25%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-label {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 130px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .val-readout {
+      min-width: 44px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-null);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-null);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+    <style>
+      .math-box {
+        background: var(--surface-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-xs);
+        padding: 8px 12px;
+        margin: 6px 0;
+      }
+      .math-title {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        margin-bottom: 4px;
+      }
+      .math-hero {
+        font-size: 17px;
+        color: var(--math-null);
+        display: flex;
+        justify-content: center;
+        margin: 2px 0;
+      }
+      .math-sub {
+        font-size: 13.5px;
+        color: var(--text-secondary);
+        display: flex;
+        justify-content: center;
+        margin: 2px 0;
+      }
+    </style>
+
+    <div id="header-overlay">
+      <div class="badge">Hyperbolic Metric</div>
+      <h1 class="title">Hyperbolic Norm & Length</h1>
+    </div>
+
+    <div id="readout-card">
+      <div class="math-box">
+        <div class="math-title">Direct Equation for Radius r</div>
+        <div id="tex-norm-direct" class="math-hero"></div>
+      </div>
+
+      <div class="math-box">
+        <div class="math-title">Hyperboloid of Radius r</div>
+        <div id="tex-hyp-eq" class="math-sub" style="color: var(--math-null);"></div>
+      </div>
+
+      <div style="margin-top: 8px;">
+        <div class="row">
+          <span class="row-label"><span class="dot" style="background:var(--math-null);"></span>Radius <span id="tex-lbl-r-val"></span>:</span>
+          <span class="row-val" id="val-r" style="color:var(--math-null);">1.00</span>
+        </div>
+        <div class="row">
+          <span class="row-label"><span class="dot" style="background:var(--math-euclidean);"></span>Unit Point <span id="tex-lbl-v0"></span>:</span>
+          <span class="row-val" id="val-v0" style="color:var(--math-euclidean);">(1.00, 0.00, 0.00)</span>
+        </div>
+        <div class="row">
+          <span class="row-label"><span class="dot" style="background:var(--math-null);"></span>Point <span id="tex-lbl-p"></span>:</span>
+          <span class="row-val" id="val-p" style="color:var(--math-null);">(1.00, 0.00, 0.00)</span>
+        </div>
+        <div class="row" style="border-top: 1px solid var(--border-default); padding-top: 6px; margin-top: 6px;">
+          <span class="row-label" id="tex-lbl-euclid">Euclidean ‖P‖_E:</span>
+          <span class="row-val" id="val-euclid" style="color:var(--text-muted);">1.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls">
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play-r" onclick="togglePulseR()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Pulse Radius r
+        </button>
+      </div>
+
+      <div class="slider-wrap">
+        <span class="slider-label">Radius <span id="tex-slider-lbl"></span>:</span>
+        <input type="range" id="slider-r" min="0.25" max="2.4" step="0.01" value="1.00">
+        <span class="val-readout" id="readout-r">1.00</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 3D Scene Initialization
+  const container = document.getElementById('webgl-canvas');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+  camera.position.set(0.6, 1.2, 4.6);
+  camera.lookAt(1.1, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.1, 0, 0);
+
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dir1 = new THREE.DirectionalLight(0xfbbf24, 1.2);
+  dir1.position.set(6, 7, 5);
+  scene.add(dir1);
+  const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.8);
+  dir2.position.set(-6, 3, -6);
+  scene.add(dir2);
+
+  // 1. Reference Unit Hyperboloid Shell: x² - y² - z² = 1
+  const rSteps = 28;
+  const phiSteps = 56;
+  const maxR = 1.35;
+
+  const unitGeom = new THREE.BufferGeometry();
+  const unitPos = [];
+  const unitIndices = [];
+
+  for (let i = 0; i <= rSteps; i++) {
+    const r = (i / rSteps) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    for (let j = 0; j <= phiSteps; j++) {
+      const phi = (j / phiSteps) * Math.PI * 2;
+      unitPos.push(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi));
+    }
+  }
+
+  for (let i = 0; i < rSteps; i++) {
+    for (let j = 0; j < phiSteps; j++) {
+      const a = i * (phiSteps + 1) + j;
+      const b = (i + 1) * (phiSteps + 1) + j;
+      const c = (i + 1) * (phiSteps + 1) + (j + 1);
+      const d = i * (phiSteps + 1) + (j + 1);
+      unitIndices.push(a, b, d);
+      unitIndices.push(b, c, d);
+    }
+  }
+
+  unitGeom.setAttribute('position', new THREE.Float32BufferAttribute(unitPos, 3));
+  unitGeom.setIndex(unitIndices);
+  unitGeom.computeVertexNormals();
+
+  const unitMat = new THREE.MeshPhongMaterial({
+    color: 0x2563eb,
+    emissive: 0x1d4ed8,
+    specular: 0x38bdf8,
+    shininess: 40,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const unitMesh = new THREE.Mesh(unitGeom, unitMat);
+  scene.add(unitMesh);
+
+  // Unit Wireframe contour rings (transverse circular slices)
+  const unitRingsGroup = new THREE.Group();
+  scene.add(unitRingsGroup);
+  for (let i = 1; i <= 5; i++) {
+    const r = (i / 5) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    const pts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      pts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const rg = new THREE.BufferGeometry().setFromPoints(pts);
+    const rm = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
+    unitRingsGroup.add(new THREE.Line(rg, rm));
+  }
+
+  // 2. Scaled Active Hyperboloid: x² - y² - z² = r²
+  const scaledGeom = new THREE.BufferGeometry();
+  const scaledPos = new Float32Array((rSteps + 1) * (phiSteps + 1) * 3);
+  scaledGeom.setAttribute('position', new THREE.BufferAttribute(scaledPos, 3));
+  scaledGeom.setIndex(unitIndices);
+
+  const scaledMat = new THREE.MeshPhongMaterial({
+    color: 0xd97706,
+    emissive: 0x451a03,
+    specular: 0xfef08a,
+    shininess: 50,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const scaledMesh = new THREE.Mesh(scaledGeom, scaledMat);
+  scene.add(scaledMesh);
+
+  // Scaled rings
+  const scaledRings = [];
+  for (let i = 1; i <= 6; i++) {
+    const pts = [];
+    for (let j = 0; j <= 60; j++) pts.push(new THREE.Vector3());
+    const rg = new THREE.BufferGeometry().setFromPoints(pts);
+    const rm = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 });
+    const line = new THREE.Line(rg, rm);
+    scaledRings.push(line);
+    scene.add(line);
+  }
+
+  // 3. Asymptote Light Cone (r = 0 limit: x = sqrt(y² + z²))
+  const coneGroup = new THREE.Group();
+  scene.add(coneGroup);
+  for (let xVal = 0.5; xVal <= 2.8; xVal += 0.5) {
+    const cpts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      cpts.push(new THREE.Vector3(xVal, xVal * Math.cos(phi), xVal * Math.sin(phi)));
+    }
+    const cg = new THREE.BufferGeometry().setFromPoints(cpts);
+    const cm = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.25 });
+    const cl = new THREE.Line(cg, cm);
+    cl.computeLineDistances();
+    coneGroup.add(cl);
+  }
+
+  // 4. The Ray from Origin (0,0,0) through v0 to P
+  const rayGeom = new THREE.BufferGeometry();
+  const rayMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 3, transparent: true, opacity: 0.95 });
+  const rayLine = new THREE.Line(rayGeom, rayMat);
+  scene.add(rayLine);
+
+  // Extended Ray Dashed Line beyond P
+  const extRayGeom = new THREE.BufferGeometry();
+  const extRayMat = new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.45 });
+  const extRayLine = new THREE.Line(extRayGeom, extRayMat);
+  scene.add(extRayLine);
+
+  // Point Markers
+  function createMarker(color, size) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(size, 24, 24),
+      new THREE.MeshBasicMaterial({ color: color })
+    );
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(size * 0.5, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    mesh.add(core);
+    return mesh;
+  }
+
+  const originMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  scene.add(originMarker);
+
+  const markerV0 = createMarker(0x38bdf8, 0.065); // Unit point v0 (r=1)
+  const markerP = createMarker(0xfbbf24, 0.085);  // Scaled point P (r)
+  scene.add(markerV0);
+  scene.add(markerP);
+
+  // KaTeX helper
+  function renderLatex(id, tex, isDisplay = false) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (window.katex) {
+      try {
+        katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+        return;
+      } catch (e) {
+        console.warn('KaTeX error:', e);
+      }
+    }
+    el.textContent = tex;
+  }
+
+  // Initial static KaTeX labels
+  renderLatex('tex-norm-direct', 'r = \\|\\mathbf{P}\\|_H = \\sqrt{x^2 - y^2 - z^2}', true);
+  renderLatex('tex-hyp-eq', 'x^2 - y^2 - z^2 = r^2', true);
+  renderLatex('tex-lbl-r-val', 'r');
+  renderLatex('tex-lbl-v0', '\\mathbf{v}_0');
+  renderLatex('tex-lbl-p', '\\mathbf{P} = r\\mathbf{v}_0');
+  renderLatex('tex-lbl-euclid', '\\|\\mathbf{P}\\|_E = \\sqrt{x^2+y^2+z^2}:');
+  renderLatex('tex-slider-lbl', 'r');
+
+  // State Variables
+  let currentR = 1.00;
+  let isPulsingR = true;
+  let pulseTime = 0.0;
+
+  let rayAngle = 0.4;
+  let rayRadius = 0.55;
+  let isWanderingRay = true;
+  let wanderTime = 0.0;
+
+  // Update Scaled Hyperboloid Surface
+  function updateHyperboloidMesh(rVal) {
+    let pIdx = 0;
+    for (let i = 0; i <= rSteps; i++) {
+      const u = (i / rSteps) * maxR;
+      const coshU = Math.cosh(u);
+      const sinhU = Math.sinh(u);
+      const x = rVal * coshU;
+      const radYZ = rVal * sinhU;
+      for (let j = 0; j <= phiSteps; j++) {
+        const phi = (j / phiSteps) * Math.PI * 2;
+        scaledPos[pIdx++] = x;
+        scaledPos[pIdx++] = radYZ * Math.cos(phi);
+        scaledPos[pIdx++] = radYZ * Math.sin(phi);
+      }
+    }
+    scaledGeom.attributes.position.needsUpdate = true;
+    scaledGeom.computeVertexNormals();
+
+    // Update rings
+    for (let idx = 0; idx < scaledRings.length; idx++) {
+      const u = ((idx + 1) / (scaledRings.length + 1)) * maxR;
+      const coshU = Math.cosh(u);
+      const sinhU = Math.sinh(u);
+      const x = rVal * coshU;
+      const radYZ = rVal * sinhU;
+      const pos = scaledRings[idx].geometry.attributes.position.array;
+      for (let j = 0; j <= 60; j++) {
+        const phi = (j / 60) * Math.PI * 2;
+        pos[j * 3] = x;
+        pos[j * 3 + 1] = radYZ * Math.cos(phi);
+        pos[j * 3 + 2] = radYZ * Math.sin(phi);
+      }
+      scaledRings[idx].geometry.attributes.position.needsUpdate = true;
+    }
+  }
+
+  // Update Ray and Readout
+  function updateRayAndPoints() {
+    // Unit vector v0 on H²: x² - y² - z² = 1
+    const coshR = Math.cosh(rayRadius);
+    const sinhR = Math.sinh(rayRadius);
+    const v0 = new THREE.Vector3(
+      coshR,
+      sinhR * Math.cos(rayAngle),
+      sinhR * Math.sin(rayAngle)
+    );
+
+    markerV0.position.copy(v0);
+
+    // Point P = r * v0: x² - y² - z² = r²
+    const pVec = v0.clone().multiplyScalar(currentR);
+    markerP.position.copy(pVec);
+
+    // Ray from (0,0,0) to P
+    rayLine.geometry.setFromPoints([new THREE.Vector3(0, 0, 0), pVec]);
+
+    // Extended ray from P outward
+    const extEnd = v0.clone().multiplyScalar(Math.max(currentR + 1.2, 3.2));
+    extRayLine.geometry.setFromPoints([pVec, extEnd]);
+    extRayLine.computeLineDistances();
+
+    // Hyperbolic norm: sqrt(x² - y² - z²) = r
+    const xSq = pVec.x * pVec.x;
+    const yzSq = pVec.y * pVec.y + pVec.z * pVec.z;
+    const hypNorm = Math.sqrt(Math.max(0, xSq - yzSq));
+    const euclidNorm = pVec.length();
+
+    // Update UI Coordinates
+    document.getElementById('val-r').textContent = currentR.toFixed(2);
+    document.getElementById('val-v0').textContent = `(${v0.x.toFixed(2)}, ${v0.y.toFixed(2)}, ${v0.z.toFixed(2)})`;
+    document.getElementById('val-p').textContent = `(${pVec.x.toFixed(2)}, ${pVec.y.toFixed(2)}, ${pVec.z.toFixed(2)})`;
+    document.getElementById('val-euclid').textContent = `${euclidNorm.toFixed(2)}`;
+
+    document.getElementById('slider-r').value = currentR;
+    document.getElementById('readout-r').textContent = currentR.toFixed(2);
+  }
+
+  // UI Event Handlers
+  function setR(val) {
+    isPulsingR = false;
+    document.getElementById('btn-play-r').classList.remove('btn-active');
+    document.getElementById('btn-play-r').innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Pulse Radius r`;
+    currentR = parseFloat(val);
+    updateHyperboloidMesh(currentR);
+    updateRayAndPoints();
+  }
+
+  document.getElementById('slider-r').addEventListener('input', (e) => {
+    setR(e.target.value);
+  });
+
+  function togglePulseR() {
+    isPulsingR = !isPulsingR;
+    const btn = document.getElementById('btn-play-r');
+    btn.classList.toggle('btn-active', isPulsingR);
+    btn.innerHTML = isPulsingR ?
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause Radius r` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Pulse Radius r`;
+  }
+
+  function toggleWanderRay() {
+    isWanderingRay = !isWanderingRay;
+    const btn = document.getElementById('btn-wander');
+    btn.classList.toggle('btn-active', isWanderingRay);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePulseR();
+    }
+  });
+
+  // Initial
+  updateHyperboloidMesh(currentR);
+  updateRayAndPoints();
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    let updated = false;
+
+    // Pulse r smoothly between 0.35 and 2.10
+    if (isPulsingR) {
+      pulseTime += 0.014;
+      currentR = 1.25 + 0.85 * Math.sin(pulseTime);
+      updateHyperboloidMesh(currentR);
+      updated = true;
+    }
+
+    // Wander ray smoothly across unit hyperboloid sheet
+    if (isWanderingRay) {
+      wanderTime += 0.012;
+      rayAngle = wanderTime * 0.45;
+      rayRadius = 0.55 + 0.35 * Math.sin(wanderTime * 0.7);
+      updated = true;
+    }
+
+    if (updated) {
+      updateRayAndPoints();
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>

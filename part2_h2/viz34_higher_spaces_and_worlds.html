@@ -1,0 +1,1064 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Higher Dimensions, Infinite Worlds & ℍ²×𝔼 • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Left 3D Viewport */
+    #left-panel {
+      position: relative;
+      flex: 1.25;
+      height: 100%;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #webgl-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    canvas#three-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Right Panel: Floating Overlay Cards */
+    #right-panel {
+      position: absolute;
+      top: 64px;
+      right: 18px;
+      width: 300px;
+      height: auto;
+      max-height: calc(100% - 82px);
+      display: flex;
+      flex-direction: column;
+      background: transparent;
+      overflow-y: auto;
+      padding: 0;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    /* Top Header in Viewport */
+    .viewport-header {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 3px;
+      gap: 3px;
+      pointer-events: auto;
+      box-shadow: none;
+    }
+    .mode-btn {
+      padding: 5px 13px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-muted);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mode-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-euclidean) 35%, transparent) 0%, color-mix(in srgb, var(--math-complex) 35%, transparent) 100%);
+      color: var(--text-primary);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      box-shadow: none;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+
+    .cam-presets {
+      display: flex;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 2px;
+      gap: 2px;
+      pointer-events: auto;
+    }
+    .cam-btn {
+      padding: 5px 10px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: all 0.15s ease;
+    }
+    .cam-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .cam-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      color: var(--math-euclidean);
+      font-weight: 700;
+    }
+
+    /* Bottom Control Bar */
+    .viewport-controls {
+      position: absolute;
+      bottom: 14px;
+      left: 18px;
+      right: 18px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      padding: 5px 11px;
+      border-radius: var(--radius-xs);
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .action-btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .key-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Right Panel Informational Cards */
+    .card {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .card-body {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .card-body b {
+      color: var(--text-primary);
+    }
+    .card-body p {
+      margin-bottom: 6px;
+    }
+    .card-body p:last-child {
+      margin-bottom: 0;
+    }
+    .card-list {
+      list-style: disc;
+      padding-left: 16px;
+      margin: 4px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hl-code {
+      font-family: var(--font-mono);
+      color: var(--math-euclidean);
+      background: var(--surface-card);
+      padding: 1px 4px;
+      border-radius: var(--radius-xs);
+    }
+    .math-pill {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      margin: 4px 0;
+      text-align: center;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    
+    <!-- LEFT PANEL: Interactive Three.js 3D Viewport -->
+    <div id="left-panel">
+      <!-- Top Header -->
+      <div class="viewport-header">
+        <div class="mode-switch">
+          <button class="mode-btn active" id="btn-mode-h2e" onclick="switch3DMode('h2e')">
+            <span class="badge-dot"></span>
+            ℍ²×𝔼 Columns
+          </button>
+          <button class="mode-btn" id="btn-mode-h3" onclick="switch3DMode('h3')">
+            ℍ³ Beyond the Horizon
+          </button>
+        </div>
+
+        <div class="cam-presets">
+          <button class="cam-btn active" id="cam-sub1" onclick="handleSubView(1)">Isometric</button>
+          <button class="cam-btn" id="cam-sub2" onclick="handleSubView(2)">Top-Down</button>
+          <button class="cam-btn" id="cam-sub3" onclick="handleSubView(3)">Profile</button>
+        </div>
+      </div>
+
+      <!-- 3D Canvas -->
+      <div id="webgl-container">
+        <canvas id="three-canvas"></canvas>
+      </div>
+
+      <!-- Compact Bottom Control Pill for H2xE -->
+      <div class="viewport-controls" id="controls-h2e" style="left:18px; right:auto; width:auto;">
+        <div class="btn-group">
+          <button class="action-btn active" id="btn-noise-drift" onclick="toggleNoiseDrift()">
+            <span id="lbl-noise-drift">Noise Drift: ON</span>
+          </button>
+          <button class="action-btn" onclick="resetView()">Reset</button>
+        </div>
+      </div>
+
+      <!-- Compact Bottom Control Pill for H3 -->
+      <div class="viewport-controls" id="controls-h3" style="left:18px; right:auto; width:auto; display:none;">
+        <div class="btn-group">
+          <button class="action-btn active" id="btn-h3-poincare" onclick="setH3Model('poincare')">Poincaré Ball</button>
+          <button class="action-btn" id="btn-h3-klein" onclick="setH3Model('klein')">Klein Ball</button>
+          <div style="width:1px; height:16px; background:var(--border-default); margin:0 2px;"></div>
+          <span style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted); margin-left:2px;">LAYERS</span>
+          <input type="range" id="slider-h3-layers" min="0" max="2" step="1" value="2" style="width:68px; accent-color:var(--math-euclidean); cursor:pointer;" oninput="setH3Layers(this.value)">
+          <span id="lbl-h3-layers" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:var(--text-primary); min-width:12px;">2</span>
+          <div style="width:1px; height:16px; background:var(--border-default); margin:0 2px;"></div>
+          <button class="action-btn active" id="btn-h3-spin" onclick="toggleH3Spin()">
+            <span id="lbl-h3-spin">Spin: ON</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Basic Information & Conceptual Overview -->
+    <div id="right-panel">
+      <!-- Topic 1: 3D Hyperbolic Space H³ -->
+      <div class="card">
+        <div class="card-title">
+          <span style="color: var(--math-complex);">1. 3D Hyperbolic Space ℍ³</span>
+        </div>
+        <div class="card-body">
+          <div class="math-pill" id="eq-h3-metric"></div>
+          <button class="action-btn" style="margin-top: 8px; width: 100%; justify-content: center; font-size: 11px; background: color-mix(in srgb, var(--math-complex) 15%, transparent); border-color: color-mix(in srgb, var(--math-complex) 35%, transparent); color: var(--math-complex);" onclick="switch3DMode('h3')">
+            <span>View ℍ³ in 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Topic 2: Product Space H²xE (Interactive Model) -->
+      <div class="card" style="border-color: color-mix(in srgb, var(--math-complex) 30%, transparent);">
+        <div class="card-title">
+          <span style="color: var(--math-null);">2. Product Space ℍ²×𝔼</span>
+        </div>
+        <div class="card-body">
+          <div class="math-pill" id="eq-h2e-metric"></div>
+          <button class="action-btn" style="margin-top: 8px; width: 100%; justify-content: center; font-size: 11px; background: color-mix(in srgb, var(--math-euclidean) 15%, transparent); border-color: color-mix(in srgb, var(--math-euclidean) 35%, transparent); color: var(--math-euclidean);" onclick="switch3DMode('h2e')">
+            <span>View ℍ²×𝔼 in 3D</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script for Chapter 2 -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX formula rendering
+  function renderAllMath() {
+    if (typeof katex === 'undefined') return;
+    try {
+      const h3El = document.getElementById('eq-h3-metric');
+      if (h3El) katex.render("x^2 - y^2 - z^2 - w^2 = 1, \\quad ds^2 = dx^2 - dy^2 - dz^2 - dw^2", h3El, { throwOnError: false, displayMode: true });
+      const h2eEl = document.getElementById('eq-h2e-metric');
+      if (h2eEl) katex.render("ds^2 = ds_{\\mathbb{H}^2}^2 + dz^2", h2eEl, { throwOnError: false, displayMode: true });
+    } catch(e) {
+      console.warn("KaTeX render notice:", e);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderAllMath);
+  } else {
+    renderAllMath();
+  }
+  window.addEventListener('load', renderAllMath);
+
+  // Three.js Core Setup
+  const container = document.getElementById('webgl-container');
+  const w = container.clientWidth || 800;
+  const h = container.clientHeight || 600;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060914);
+
+  const camera = new THREE.PerspectiveCamera(50, w / h, 0.05, 100);
+  camera.position.set(0, -6.2, 4.8); // Starts further away for expansive view
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas: document.getElementById('three-canvas'),
+    antialias: true,
+    powerPreference: "high-performance"
+  });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  // OrbitControls strictly centered at (0, 0, 0.6)
+  let orbitControls = null;
+  if (typeof THREE.OrbitControls !== 'undefined') {
+    orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.08;
+    orbitControls.enablePan = false;
+    orbitControls.minDistance = 2.0;
+    orbitControls.maxDistance = 18.0;
+    orbitControls.target.set(0, 0, 0.6);
+  }
+
+  // Lights
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+  scene.add(ambLight);
+
+  const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.2);
+  dirLight1.position.set(5, 8, 10);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0xc084fc, 0.9);
+  dirLight2.position.set(-8, -6, 5);
+  scene.add(dirLight2);
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  const groupH2E = new THREE.Group();
+  scene.add(groupH2E);
+
+  // ==========================================
+  // ℍ²×𝔼 PRODUCT SPACE ARCHITECTURE ({7,3} in Klein Model)
+  // Exact vertex radius: cosh(r_v) = cot(π/7) * cot(π/3)
+  // ==========================================
+  const P7 = 7;
+  const Q3 = 3;
+  const cosh_rv7 = (Math.cos(Math.PI / P7) / Math.sin(Math.PI / P7)) * (Math.cos(Math.PI / Q3) / Math.sin(Math.PI / Q3));
+  const rv7 = Math.acosh(cosh_rv7);
+
+  const rootVertsH2 = [];
+  for (let k = 0; k < P7; k++) {
+    const th = k * 2 * Math.PI / P7;
+    rootVertsH2.push([Math.cosh(rv7), Math.sinh(rv7) * Math.cos(th), Math.sinh(rv7) * Math.sin(th)]);
+  }
+
+  const TILES_H2E = [{
+    id: 0,
+    center: [1.0, 0.0, 0.0],
+    verts: rootVertsH2,
+    layer: 0
+  }];
+
+  function dotH2(u, v) { return u[0]*v[0] - u[1]*v[1] - u[2]*v[2]; }
+  function crossH2(A, B) {
+    const Nx = A[1]*B[2] - A[2]*B[1];
+    const Ny = -(A[2]*B[0] - A[0]*B[2]);
+    const Nz = -(A[0]*B[1] - A[1]*B[0]);
+    const d = dotH2([Nx, Ny, Nz], [Nx, Ny, Nz]);
+    if (d >= 0) return null;
+    const scale = 1.0 / Math.sqrt(-d);
+    return [Nx*scale, Ny*scale, Nz*scale];
+  }
+  function reflectH2(P, N) {
+    const d = dotH2(P, N);
+    return [P[0] + 2*d*N[0], P[1] + 2*d*N[1], P[2] + 2*d*N[2]];
+  }
+
+  // Generate 3 clean, non-intersecting layers of {7, 3}
+  let layerTilesH2 = [TILES_H2E[0]];
+  for (let layer = 1; layer <= 3; layer++) {
+    const nextL = [];
+    layerTilesH2.forEach(parent => {
+      for (let k = 0; k < P7; k++) {
+        const A = parent.verts[k];
+        const B = parent.verts[(k + 1) % P7];
+        const N = crossH2(A, B);
+        if (!N) continue;
+        const newC = reflectH2(parent.center, N);
+
+        let exists = false;
+        for (let i = 0; i < TILES_H2E.length; i++) {
+          let d = dotH2(TILES_H2E[i].center, newC);
+          if (d < 1.0) d = 1.0;
+          if (Math.acosh(d) < 0.25) { exists = true; break; }
+        }
+        if (!exists) {
+          const newV = parent.verts.map(v => reflectH2(v, N)).reverse();
+          const newT = {
+            id: TILES_H2E.length,
+            center: newC,
+            verts: newV,
+            layer: layer
+          };
+          TILES_H2E.push(newT);
+          nextL.push(newT);
+        }
+      }
+    });
+    layerTilesH2 = nextL;
+  }
+
+  // Lorentz 3x3 boost along direction (cos a, sin a) by hyperbolic distance d
+  function matBoostDir(d, ang) {
+    const ch = Math.cosh(d), sh = Math.sinh(d);
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    return [
+      ch,      sh * ca,                  sh * sa,
+      sh * ca, 1 + (ch - 1) * ca * ca,   (ch - 1) * ca * sa,
+      sh * sa, (ch - 1) * ca * sa,       1 + (ch - 1) * sa * sa
+    ];
+  }
+  function applyMatH2(M, v) {
+    return [
+      M[0]*v[0] + M[1]*v[1] + M[2]*v[2],
+      M[3]*v[0] + M[4]*v[1] + M[5]*v[2],
+      M[6]*v[0] + M[7]*v[1] + M[8]*v[2]
+    ];
+  }
+
+  // Build crisp flat-shaded H2xE Klein Prism Meshes + clean edge wireframes
+  const KLEIN_SCALE = 2.25;
+  const h2eEntries = [];
+
+  // Static index pattern for a 7-gon prism (vertices 0..6 = top, 7..13 = bottom)
+  // Using non-indexed triangles (24 tris = 72 verts) gives razor-sharp flat normals without bloating!
+  // Plus 21 edges (42 verts) for crisp Klein wireframe outlines!
+  const edgeMatH2E = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.42 });
+
+  TILES_H2E.forEach(tile => {
+    const triPositions = new Float32Array(24 * 3 * 3); // 5 top + 5 bot + 14 side = 24 tris
+    const edgePositions = new Float32Array(21 * 2 * 3); // 7 top + 7 bot + 7 vertical = 21 edges
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(triPositions, 3));
+
+    const mat = new THREE.MeshPhongMaterial({
+      color: 0x38bdf8,
+      specular: 0xe2e8f0,
+      shininess: 22,
+      flatShading: true,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1
+    });
+    const mesh = new THREE.Mesh(geom, mat);
+    groupH2E.add(mesh);
+
+    const edgeGeom = new THREE.BufferGeometry();
+    edgeGeom.setAttribute('position', new THREE.BufferAttribute(edgePositions, 3));
+    const edgeLines = new THREE.LineSegments(edgeGeom, edgeMatH2E);
+    groupH2E.add(edgeLines);
+
+    h2eEntries.push({ tile, mesh, geom, triPositions, mat, edgeGeom, edgePositions });
+  });
+
+  function writeTri(arr, offset, a, b, c) {
+    arr[offset]     = a[0]; arr[offset + 1] = a[1]; arr[offset + 2] = a[2];
+    arr[offset + 3] = b[0]; arr[offset + 4] = b[1]; arr[offset + 5] = b[2];
+    arr[offset + 6] = c[0]; arr[offset + 7] = c[1]; arr[offset + 8] = c[2];
+    return offset + 9;
+  }
+  function writeSeg(arr, offset, a, b) {
+    arr[offset]     = a[0]; arr[offset + 1] = a[1]; arr[offset + 2] = a[2];
+    arr[offset + 3] = b[0]; arr[offset + 4] = b[1]; arr[offset + 5] = b[2];
+    return offset + 6;
+  }
+
+  const colorNear = new THREE.Color(0x0284c7);
+  const colorMid  = new THREE.Color(0x6366f1);
+  const colorFar  = new THREE.Color(0x94a3b8);
+  const tmpColor  = new THREE.Color();
+
+  function updateH2EColumns(driftMat) {
+    for (let idx = 0; idx < h2eEntries.length; idx++) {
+      const entry = h2eEntries[idx];
+      const { tile, geom, triPositions, mat, edgeGeom, edgePositions } = entry;
+
+      const cT = driftMat ? applyMatH2(driftMat, tile.center) : tile.center;
+      const dist = Math.acosh(Math.max(1.0, cT[0]));
+      // Height strictly by hyperbolic distance from origin in H^2
+      const h = 2.35 / Math.cosh(0.75 * dist);
+
+      // Project vertices to Klein disk (straight lines stay straight!) with tiny 0.992 inset for crisp seams
+      const rawK = [];
+      let cx = 0, cy = 0;
+      for (let k = 0; k < P7; k++) {
+        const vT = driftMat ? applyMatH2(driftMat, tile.verts[k]) : tile.verts[k];
+        const kx = (vT[1] / vT[0]) * KLEIN_SCALE;
+        const ky = (vT[2] / vT[0]) * KLEIN_SCALE;
+        rawK.push([kx, ky]);
+        cx += kx; cy += ky;
+      }
+      cx /= P7; cy /= P7;
+
+      const top = [], bot = [];
+      for (let k = 0; k < P7; k++) {
+        const x = cx + (rawK[k][0] - cx) * 0.992;
+        const y = cy + (rawK[k][1] - cy) * 0.992;
+        top.push([x, y, h]);
+        bot.push([x, y, 0]);
+      }
+
+      // Write 24 triangles (5 top + 5 bot + 14 side)
+      let off = 0;
+      for (let k = 1; k < P7 - 1; k++) off = writeTri(triPositions, off, top[0], top[k], top[k + 1]);
+      for (let k = 1; k < P7 - 1; k++) off = writeTri(triPositions, off, bot[0], bot[k + 1], bot[k]);
+      for (let k = 0; k < P7; k++) {
+        const kn = (k + 1) % P7;
+        off = writeTri(triPositions, off, top[k], bot[k], top[kn]);
+        off = writeTri(triPositions, off, top[kn], bot[k], bot[kn]);
+      }
+      geom.attributes.position.needsUpdate = true;
+      geom.computeVertexNormals();
+
+      // Write 21 crisp edges
+      let eOff = 0;
+      for (let k = 0; k < P7; k++) {
+        const kn = (k + 1) % P7;
+        eOff = writeSeg(edgePositions, eOff, top[k], top[kn]);
+        eOff = writeSeg(edgePositions, eOff, bot[k], bot[kn]);
+        eOff = writeSeg(edgePositions, eOff, top[k], bot[k]);
+      }
+      edgeGeom.attributes.position.needsUpdate = true;
+
+      // Smooth color gradient by hyperbolic distance from origin
+      const tCol = Math.min(1.0, dist / 2.8);
+      if (tCol < 0.5) tmpColor.copy(colorNear).lerp(colorMid, tCol * 2);
+      else tmpColor.copy(colorMid).lerp(colorFar, (tCol - 0.5) * 2);
+      mat.color.copy(tmpColor);
+    }
+  }
+
+  // Initial static Klein layout at origin
+  updateH2EColumns(null);
+
+  // Floor boundary in H2xE (Klein disk horizon)
+  const kleinFloorCirclePts = [];
+  for (let i = 0; i <= 96; i++) {
+    const th = (i / 96) * Math.PI * 2;
+    kleinFloorCirclePts.push(new THREE.Vector3(Math.cos(th) * KLEIN_SCALE, Math.sin(th) * KLEIN_SCALE, 0.0));
+  }
+  const floorGeom = new THREE.BufferGeometry().setFromPoints(kleinFloorCirclePts);
+  const floorMat = new THREE.LineBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.65 });
+  groupH2E.add(new THREE.Line(floorGeom, floorMat));
+
+  // ==========================================
+  // ℍ³ ORDER-5 CUBIC HONEYCOMB {4, 3, 5}
+  // Exact Minkowski H³ (x² - y² - z² - w² = 1):
+  //   1 opaque central hyperbolic cube + 6 face-reflected neighbor cubes
+  //   (5 cubes meet around every edge: dihedral angle 72° = 2π/5)
+  // ==========================================
+  const groupH3 = new THREE.Group();
+  scene.add(groupH3);
+  groupH3.visible = false; // Initially in H²×𝔼 mode
+
+  const ballRadiusH3 = 2.45;
+  let h3Model = 'poincare'; // 'poincare' | 'klein'
+  let h3MaxLayers = 2;      // 0 = central cube, 1 = +6 neighbors, 2 = +30 second-layer cubes
+
+  // Ultra-faint outer horizon sphere so the hyperbolic cubes stay crystal clear
+  const sphereGeomH3 = new THREE.SphereGeometry(ballRadiusH3, 32, 20);
+  const sphereMatH3 = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.045
+  });
+  groupH3.add(new THREE.Mesh(sphereGeomH3, sphereMatH3));
+
+  function dotH3(a, b) { return a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3]; }
+  function reflectH3(P, N) {
+    const d = dotH3(P, N);
+    return [P[0] + 2*d*N[0], P[1] + 2*d*N[1], P[2] + 2*d*N[2], P[3] + 2*d*N[3]];
+  }
+  function projH3(P, model) {
+    const inv = model === 'klein' ? (ballRadiusH3 / P[0]) : (ballRadiusH3 / (1.0 + P[0]));
+    return new THREE.Vector3(P[1] * inv, P[2] * inv, P[3] * inv);
+  }
+
+  // Exact {4, 3, 5} geometry: sinh²(inradius d) = cos(2π/5) = (sqrt(5) - 1) / 4
+  const sinh2D = Math.cos((2 * Math.PI) / 5);
+  const sinhD = Math.sqrt(sinh2D);
+  const coshD = Math.sqrt(1 + sinh2D);
+  const tanhD = sinhD / coshD;
+
+  // 6 unit face normals of a cube -> 6 spacelike face-plane normals in R^{1,3}
+  const cubeFaceDirs = [
+    [1, 0, 0], [-1, 0, 0],
+    [0, 1, 0], [0, -1, 0],
+    [0, 0, 1], [0, 0, -1]
+  ];
+  const faceNormalsH3 = cubeFaceDirs.map(n => [sinhD, coshD * n[0], coshD * n[1], coshD * n[2]]);
+
+  // 8 cube vertices: tanh(r_v) = sqrt(3) * tanh(d)
+  const tanhRv = Math.sqrt(3) * tanhD;
+  const coshRv = 1 / Math.sqrt(1 - tanhRv * tanhRv);
+  const sinhRv = tanhRv * coshRv;
+  const invSqrt3 = 1 / Math.sqrt(3);
+
+  const cubeVertSigns = [
+    [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+    [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
+  ];
+  const centralVertsH3 = cubeVertSigns.map(s => [
+    coshRv,
+    sinhRv * s[0] * invSqrt3,
+    sinhRv * s[1] * invSqrt3,
+    sinhRv * s[2] * invSqrt3
+  ]);
+
+  // 12 edges of the cube
+  const cubeEdgesH3 = [
+    [0,1],[1,2],[2,3],[3,0],
+    [4,5],[5,6],[6,7],[7,4],
+    [0,4],[1,5],[2,6],[3,7]
+  ];
+
+  // Exact geodesic curve between H³ points A and B (exact hyperboloid slerp!)
+  function sampleH3Geodesic(A, B, model, steps = 14) {
+    if (model === 'klein') return [projH3(A, 'klein'), projH3(B, 'klein')];
+    const chL = Math.max(1.0, dotH3(A, B));
+    const L = Math.acosh(chL);
+    const shL = Math.sinh(L);
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const wA = shL < 1e-6 ? (1 - t) : Math.sinh((1 - t) * L) / shL;
+      const wB = shL < 1e-6 ? t : Math.sinh(t * L) / shL;
+      pts.push(projH3([
+        wA * A[0] + wB * B[0],
+        wA * A[1] + wB * B[1],
+        wA * A[2] + wB * B[2],
+        wA * A[3] + wB * B[3]
+      ], 'poincare'));
+    }
+    return pts;
+  }
+
+  // Build an opaque curved hyperbolic face mesh for one of the 6 faces of the central cube!
+  // On face axis = ±1, Klein coords are (axis*tanhD, u*tanhD, v*tanhD) for u, v in [-1, 1],
+  // which lifts directly onto the exact hyperboloid H³!
+  function buildCentralCubeFaceMesh(axis, sign, model) {
+    const segs = model === 'klein' ? 1 : 10;
+    const positions = [];
+    const indices = [];
+    const gridPt = (u, v) => {
+      const k = [0, 0, 0];
+      k[axis] = sign * tanhD;
+      k[(axis + 1) % 3] = u * tanhD;
+      k[(axis + 2) % 3] = v * tanhD;
+      const k2 = k[0]*k[0] + k[1]*k[1] + k[2]*k[2];
+      const x0 = 1 / Math.sqrt(Math.max(1e-6, 1 - k2));
+      return projH3([x0, x0 * k[0], x0 * k[1], x0 * k[2]], model);
+    };
+    for (let i = 0; i <= segs; i++) {
+      const u = -1 + (2 * i) / segs;
+      for (let j = 0; j <= segs; j++) {
+        const v = -1 + (2 * j) / segs;
+        const p = gridPt(u, v);
+        positions.push(p.x, p.y, p.z);
+      }
+    }
+    const stride = segs + 1;
+    for (let i = 0; i < segs; i++) {
+      for (let j = 0; j < segs; j++) {
+        const a = i * stride + j, b = a + 1, c = a + stride, d = c + 1;
+        if (sign > 0) indices.push(a, b, d, a, d, c);
+        else indices.push(a, d, b, a, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Precompute BFS layers 0..2 of {4, 3, 5} cubes (1 + 6 + 30 = 37 cubes)
+  const H3_CUBES = [{
+    layer: 0,
+    center: [1, 0, 0, 0],
+    verts: centralVertsH3,
+    normals: faceNormalsH3
+  }];
+  let h3Frontier = [H3_CUBES[0]];
+  for (let layer = 1; layer <= 2; layer++) {
+    const nextF = [];
+    for (const parent of h3Frontier) {
+      for (let f = 0; f < 6; f++) {
+        const N = parent.normals[f];
+        const newC = reflectH3(parent.center, N);
+        let exists = false;
+        for (let i = 0; i < H3_CUBES.length; i++) {
+          if (dotH3(H3_CUBES[i].center, newC) < 1.04) { exists = true; break; }
+        }
+        if (!exists) {
+          const cube = {
+            layer,
+            center: newC,
+            verts: parent.verts.map(v => reflectH3(v, N)),
+            normals: parent.normals.map(n => reflectH3(n, N))
+          };
+          H3_CUBES.push(cube);
+          nextF.push(cube);
+        }
+      }
+    }
+    h3Frontier = nextF;
+  }
+
+  const h3DynamicGroup = new THREE.Group();
+  groupH3.add(h3DynamicGroup);
+
+  function rebuildH3Honeycomb() {
+    while (h3DynamicGroup.children.length > 0) {
+      const obj = h3DynamicGroup.children.pop();
+      if (obj.geometry) obj.geometry.dispose();
+    }
+
+    // 1. Opaque central hyperbolic cube (exact curved faces in Poincare, flat in Klein!)
+    const solidCubeMat = new THREE.MeshPhongMaterial({
+      color: 0x0284c7,
+      specular: 0xe0f2fe,
+      shininess: 35,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1
+    });
+    for (let axis = 0; axis < 3; axis++) {
+      for (const sign of [-1, 1]) {
+        h3DynamicGroup.add(new THREE.Mesh(buildCentralCubeFaceMesh(axis, sign, h3Model), solidCubeMat));
+      }
+    }
+
+    // Helper to deduplicate shared edges across neighboring cubes by quantized H³ midpoint
+    const seenEdges = new Set();
+    const edgeKey = (A, B) => {
+      const mx = Math.round((A[1] + B[1]) * 120);
+      const my = Math.round((A[2] + B[2]) * 120);
+      const mz = Math.round((A[3] + B[3]) * 120);
+      return `${mx},${my},${mz}`;
+    };
+
+    const layerSegs = [[], [], []];
+    for (const cube of H3_CUBES) {
+      if (cube.layer > h3MaxLayers) continue;
+      const steps = cube.layer === 0 ? 14 : (cube.layer === 1 ? 10 : 7);
+      const bucket = layerSegs[cube.layer];
+      for (const [i, j] of cubeEdgesH3) {
+        const A = cube.verts[i], B = cube.verts[j];
+        const key = edgeKey(A, B);
+        if (seenEdges.has(key)) continue;
+        seenEdges.add(key);
+        const pts = sampleH3Geodesic(A, B, h3Model, steps);
+        for (let k = 0; k < pts.length - 1; k++) {
+          bucket.push(pts[k].x, pts[k].y, pts[k].z, pts[k+1].x, pts[k+1].y, pts[k+1].z);
+        }
+      }
+    }
+
+    const layerMats = [
+      new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.88 }),
+      new THREE.LineBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.72 }),
+      new THREE.LineBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.34 })
+    ];
+    for (let l = 0; l <= h3MaxLayers; l++) {
+      if (layerSegs[l].length === 0) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(layerSegs[l], 3));
+      h3DynamicGroup.add(new THREE.LineSegments(geo, layerMats[l]));
+    }
+  }
+
+  function setH3Model(model) {
+    h3Model = model;
+    const bp = document.getElementById('btn-h3-poincare');
+    const bk = document.getElementById('btn-h3-klein');
+    if (bp) bp.classList.toggle('active', model === 'poincare');
+    if (bk) bk.classList.toggle('active', model === 'klein');
+    rebuildH3Honeycomb();
+  }
+
+  function setH3Layers(val) {
+    h3MaxLayers = parseInt(val, 10);
+    const lbl = document.getElementById('lbl-h3-layers');
+    if (lbl) lbl.textContent = `${h3MaxLayers}`;
+    rebuildH3Honeycomb();
+  }
+
+  rebuildH3Honeycomb();
+
+  // ==========================================
+  // MODE SWITCHING & CAMERA CONTROLS
+  // ==========================================
+  let current3DMode = 'h2e'; // 'h2e' or 'h3'
+  let isH3Spinning = true;
+
+  function switch3DMode(mode) {
+    current3DMode = mode;
+    const btnH2e = document.getElementById('btn-mode-h2e');
+    const btnH3 = document.getElementById('btn-mode-h3');
+    const ctrlH2e = document.getElementById('controls-h2e');
+    const ctrlH3 = document.getElementById('controls-h3');
+
+    if (mode === 'h2e') {
+      btnH2e.classList.add('active');
+      btnH3.classList.remove('active');
+      groupH2E.visible = true;
+      groupH3.visible = false;
+      if (ctrlH2e) ctrlH2e.style.display = 'flex';
+      if (ctrlH3) ctrlH3.style.display = 'none';
+      camera.position.set(0, -6.2, 4.8);
+      if (orbitControls) {
+        orbitControls.target.set(0, 0, 0.6);
+        orbitControls.update();
+      }
+    } else {
+      btnH3.classList.add('active');
+      btnH2e.classList.remove('active');
+      groupH2E.visible = false;
+      groupH3.visible = true;
+      if (ctrlH2e) ctrlH2e.style.display = 'none';
+      if (ctrlH3) ctrlH3.style.display = 'flex';
+      camera.position.set(0, -4.5, 3.2);
+      if (orbitControls) {
+        orbitControls.target.set(0, 0, 0);
+        orbitControls.update();
+      }
+    }
+  }
+
+  function toggleH3Spin() {
+    isH3Spinning = !isH3Spinning;
+    const btn = document.getElementById('btn-h3-spin');
+    const lbl = document.getElementById('lbl-h3-spin');
+    if (btn) btn.classList.toggle('active', isH3Spinning);
+    if (lbl) lbl.textContent = isH3Spinning ? 'Spin: ON' : 'Spin: OFF';
+  }
+
+  function pulseH3Lattice() {
+    let pTime = 0;
+    const pTimer = setInterval(() => {
+      pTime += 0.08;
+      const s = 1.0 + Math.sin(pTime) * 0.15;
+      groupH3.scale.set(s, s, s);
+      if (pTime >= Math.PI) {
+        clearInterval(pTimer);
+        groupH3.scale.set(1, 1, 1);
+      }
+    }, 20);
+  }
+
+  function handleSubView(idx) {
+    document.querySelectorAll('.cam-btn').forEach((b, i) => b.classList.toggle('active', i + 1 === idx));
+    if (current3DMode === 'h2e') {
+      if (idx === 1) camera.position.set(0, -6.2, 4.8);
+      else if (idx === 2) camera.position.set(0.001, 0.001, 7.5);
+      else if (idx === 3) camera.position.set(0, -6.5, 1.2);
+      if (orbitControls) {
+        orbitControls.target.set(0, 0, 0.6);
+        orbitControls.update();
+      }
+    } else {
+      if (idx === 1) camera.position.set(0, -4.5, 3.2);
+      else if (idx === 2) camera.position.set(0.001, 0.001, 5.5);
+      else if (idx === 3) camera.position.set(0, -5.2, 0.0);
+      if (orbitControls) {
+        orbitControls.target.set(0, 0, 0);
+        orbitControls.update();
+      }
+    }
+  }
+
+  let isNoiseDrifting = true;
+  let noiseTime = 0;
+  let lastFrameTime = performance.now();
+
+  function toggleNoiseDrift() {
+    isNoiseDrifting = !isNoiseDrifting;
+    const btn = document.getElementById('btn-noise-drift');
+    const lbl = document.getElementById('lbl-noise-drift');
+    if (btn) btn.classList.toggle('active', isNoiseDrifting);
+    if (lbl) lbl.textContent = isNoiseDrifting ? 'Noise Drift: ON' : 'Noise Drift: OFF';
+  }
+
+  function resetView() {
+    isNoiseDrifting = false;
+    noiseTime = 0;
+    const btn = document.getElementById('btn-noise-drift');
+    const lbl = document.getElementById('lbl-noise-drift');
+    if (btn) btn.classList.remove('active');
+    if (lbl) lbl.textContent = 'Noise Drift: OFF';
+    updateH2EColumns(null);
+    camera.position.set(0, -6.2, 4.8);
+    if (orbitControls) {
+      orbitControls.target.set(0, 0, 0.6);
+      orbitControls.update();
+    }
+  }
+
+  // Smooth multi-frequency 2D noise pattern wandering around the origin in H^2
+  function evalNoiseDriftMatrix(t) {
+    const nx = 0.55 * Math.sin(t * 0.71) + 0.30 * Math.sin(t * 1.63 + 1.1) + 0.14 * Math.cos(t * 2.57 + 0.4);
+    const ny = 0.55 * Math.cos(t * 0.59 + 0.6) + 0.30 * Math.sin(t * 1.37 + 2.3) + 0.14 * Math.sin(t * 2.29 + 1.7);
+    const dist = Math.hypot(nx, ny);
+    const ang = Math.atan2(ny, nx);
+    return matBoostDir(dist, ang);
+  }
+
+  // Animation Loop
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, ((now || performance.now()) - lastFrameTime) / 1000);
+    lastFrameTime = now || performance.now();
+
+    if (current3DMode === 'h2e' && isNoiseDrifting) {
+      noiseTime += dt;
+      updateH2EColumns(evalNoiseDriftMatrix(noiseTime));
+    } else if (current3DMode === 'h3') {
+      if (isH3Spinning) {
+        groupH3.rotation.y += 0.004;
+        groupH3.rotation.x = Math.sin(now * 0.0004) * 0.14;
+      }
+    }
+
+    if (orbitControls) orbitControls.update();
+    renderer.render(scene, camera);
+  }
+
+  animate();
+</script>
+
+</body>
+</html>

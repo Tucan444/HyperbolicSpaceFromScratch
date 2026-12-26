@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Horocyclic Binary Tiling Lazy Walker</title>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas#main-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #header-overlay .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 4px;
+    }
+    #header-overlay h1 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    /* Right HUD */
+    #horo-hud {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      width: 296px;
+      z-index: 20;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: auto;
+    }
+    .hud-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 8px;
+    }
+    .stat-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* State Rule Table (same style as GRTS & Binary Anchors) */
+    .rule-table {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rule-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 6px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+    }
+    .rule-row.active {
+      border-color: var(--text-secondary);
+      background: transparent;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-secondary) 35%, transparent);
+    }
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      border-radius: var(--radius-xs);
+      flex-shrink: 0;
+    }
+    .state-pill.A { background: color-mix(in srgb, var(--math-euclidean) 22%, transparent); color: var(--math-euclidean); }
+    .edge-list {
+      display: flex;
+      gap: 3px;
+      flex-wrap: nowrap;
+    }
+    .edge-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 21px;
+      height: 19px;
+      padding: 0 4px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+      transition: all 0.12s ease;
+    }
+    .edge-chip.P  { background: rgba(148, 163, 184, 0.22); color: var(--text-primary); }
+    .edge-chip.Lw { background: color-mix(in srgb, var(--math-null) 22%, transparent); color: var(--math-null); }
+    .edge-chip.C  { background: color-mix(in srgb, var(--math-euclidean) 20%, transparent); color: var(--math-euclidean); }
+    .edge-chip.Rw { background: color-mix(in srgb, var(--math-dual) 20%, transparent); color: var(--math-dual); }
+    .edge-chip.active-chip {
+      border-color: var(--math-spacelike);
+      box-shadow: 0 0 0 1px var(--math-spacelike);
+      transform: translateY(-1px);
+    }
+
+    .rule-note {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .stack-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 8px;
+      min-height: 44px;
+      max-height: 92px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stack-empty {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: center;
+      margin: auto 0;
+    }
+    .stack-entry {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .stack-entry.lw { border-left: 3px solid var(--math-null); }
+    .stack-entry.rw { border-left: 3px solid var(--math-dual); }
+
+    .case-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .case-item {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 4px 7px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-muted);
+      transition: all 0.14s ease;
+    }
+    .case-item.active-conn {
+      color: var(--math-dual);
+      border-color: var(--math-dual);
+      background: color-mix(in srgb, var(--math-dual) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-child {
+      color: var(--math-euclidean);
+      border-color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-wall {
+      color: var(--math-null);
+      border-color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      font-weight: 700;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .leg-swatch {
+      width: 10px;
+      height: 4px;
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--text-muted);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.12 • Infinite Worlds</div>
+        <h1>Horocyclic Binary Tiling Lazy Walker</h1>
+      </div>
+
+      <div id="horo-hud">
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">Horocycle Level m</div>
+            <div class="stat-val" id="val-m">m = 0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Tiles Built</div>
+            <div class="stat-val" id="val-built">6</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-title">Universal State Rule</div>
+          <div class="rule-table">
+            <div class="rule-row active" id="rule-row-A">
+              <span class="state-pill A">A</span>
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);">→</span>
+              <div class="edge-list">
+                <span class="edge-chip P" data-move="P">P</span>
+                <span class="edge-chip Lw" data-move="Lw">Lw</span>
+                <span class="edge-chip C" data-move="CL">A</span>
+                <span class="edge-chip C" data-move="CR">A</span>
+                <span class="edge-chip Rw" data-move="Rw">Rw</span>
+              </div>
+            </div>
+          </div>
+          <div class="rule-note">Constant matrices · Invisible root ∅ on γ₀</div>
+        </div>
+
+        <div>
+          <div class="hud-title">Move Case</div>
+          <div class="case-list">
+            <div class="case-item" id="case-conn">1. Edge Connected → Walk</div>
+            <div class="case-item" id="case-child">2. Tree Parent / Child → Create &amp; Walk</div>
+            <div class="case-item" id="case-wall">3. Wall → Push Stack &amp; Zip</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-title">Wall Stack</div>
+          <div class="stack-box" id="stack-box">
+            <div class="stack-empty">Stack empty</div>
+          </div>
+        </div>
+
+        <div class="legend-row">
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-null);"></span>Lw side</div>
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-dual);"></span>Rw side</div>
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-complex);"></span>Non-tree link</div>
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-null);"></span>Seam γ₀ / Root ∅</div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <button class="action-btn active" id="btn-toggle-algo">Animate Wall Algo</button>
+        <div class="divider"></div>
+        <button class="action-btn" id="btn-animate">Animate</button>
+        <button class="action-btn" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const LN2 = Math.LN2;
+  const PI = Math.PI;
+  // Exact horocyclic cell width at center (matches the k -> inf limit of viz33d!)
+  const W = PI / (2 * Math.SQRT2); // ≈ 1.11072
+
+  // 3x3 Lorentz matrix helpers (row-major, signature +,-,-)
+  const matI = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function matMul(A, B) {
+    const C = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return C;
+  }
+  function matVec(M, v) {
+    return [
+      M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+      M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+      M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+    ];
+  }
+  function matInvLorentz(M) {
+    return [M[0], -M[3], -M[6], -M[1], M[4], M[7], -M[2], M[5], M[8]];
+  }
+  function matBoostXY(d) {
+    const ch = Math.cosh(d), sh = Math.sinh(d);
+    return [ch, sh, 0, sh, ch, 0, 0, 0, 1];
+  }
+
+  // Exact parabolic horocycle translation P(t), fixing the ideal point Ω = (1, -1, 0)
+  // Satisfies B(d) * P(t) * B(-d) = P(t * e^{-d}), so B(ln2) * P(W) = P(0.5*W) * B(ln2)
+  function matParabolic(t) {
+    const h = 0.5 * t * t;
+    return [
+      1 + h,  h,     t,
+     -h,      1 - h, -t,
+      t,      t,     1
+    ];
+  }
+
+  // CONSTANT local transition matrices for EVERY tile in the entire horocyclic tiling!
+  const MAT_RW = matParabolic(+W);
+  const MAT_LW = matParabolic(-W);
+  const MAT_CL = matMul(matParabolic(-0.25 * W), matBoostXY(+LN2));
+  const MAT_CR = matMul(matParabolic(+0.25 * W), matBoostXY(+LN2));
+  const MAT_P_FROM_L = matInvLorentz(MAT_CL); // B(-ln2) * P(+0.25*W)
+  const MAT_P_FROM_R = matInvLorentz(MAT_CR); // B(-ln2) * P(-0.25*W)
+
+  function getMoveMatrix(move, isRightChild) {
+    if (move === 'Rw') return MAT_RW;
+    if (move === 'Lw') return MAT_LW;
+    if (move === 'CL') return MAT_CL;
+    if (move === 'CR') return MAT_CR;
+    if (move === 'P') return isRightChild ? MAT_P_FROM_R : MAT_P_FROM_L;
+    return matI();
+  }
+
+  // Precomputed constant local horocyclic cell boundary (centered at (1, 0, 0)):
+  //   Inner horocycle arc (toward Ω): dr = -0.5*ln2, f in [-0.5, +0.5]
+  //   Outer horocycle arc (away from Ω): dr = +0.5*ln2, f in [+0.5, -0.5]
+  const CELL_ARC_STEPS = 14;
+  const LOCAL_CELL_POLY = (() => {
+    const pts = [];
+    for (let i = 0; i <= CELL_ARC_STEPS; i++) {
+      const f = -0.5 + (i / CELL_ARC_STEPS);
+      const M = matMul(matParabolic(f * W), matBoostXY(-0.5 * LN2));
+      pts.push([M[0], M[3], M[6]]);
+    }
+    for (let i = 0; i <= CELL_ARC_STEPS; i++) {
+      const f = 0.5 - (i / CELL_ARC_STEPS);
+      const M = matMul(matParabolic(f * W), matBoostXY(+0.5 * LN2));
+      pts.push([M[0], M[3], M[6]]);
+    }
+    return pts;
+  })();
+
+  // Precomputed local outer wall boundary samples (f = -0.5 for Lw, +0.5 for Rw)
+  function makeWallSamples(f, steps = 8) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const dr = -0.5 * LN2 + (i / steps) * LN2;
+      const M = matMul(matParabolic(f * W), matBoostXY(dr));
+      pts.push([M[0], M[3], M[6]]);
+    }
+    return pts;
+  }
+  const LOCAL_LW_WALL = makeWallSamples(-0.5, 8);
+  const LOCAL_RW_WALL = makeWallSamples(+0.5, 8);
+
+  function projectPoincare(pt) {
+    const d = 1.0 + pt[0];
+    // +y (away from Ω) -> UP on screen, +z (right) -> RIGHT on screen
+    // Ideal point Ω = (1, -1, 0) -> (u = 0, v = -1) at BOTTOM of disk
+    return { u: pt[2] / d, v: pt[1] / d };
+  }
+
+  // ================================================================
+  // STATE & UI
+  // ================================================================
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const valM = document.getElementById('val-m');
+  const valBuilt = document.getElementById('val-built');
+  const ruleRowA = document.getElementById('rule-row-A');
+  const caseConn = document.getElementById('case-conn');
+  const caseChild = document.getElementById('case-child');
+  const caseWall = document.getElementById('case-wall');
+  const stackBox = document.getElementById('stack-box');
+
+  const btnToggleAlgo = document.getElementById('btn-toggle-algo');
+  const btnAnimate = document.getElementById('btn-animate');
+  const btnReset = document.getElementById('btn-reset');
+
+  // ================================================================
+  // LAZY HOROCYCLIC BINARY TILING WITH INVISIBLE ROOT ON γ₀
+  //   - Level m = 0 at start; m increases (+1) going UP toward Ω (Parent P)
+  //     and decreases (-1) going DOWN away from Ω (Children CL, CR).
+  //   - Invisible root sits on the central orthogonal geodesic γ₀,
+  //     connecting topL (left of γ₀, always a future CR child) and
+  //     topR (right of γ₀, always a future CL child).
+  //   - Whenever the walker or wall-zipper climbs P past topL or topR,
+  //     liftInvisibleRoot() lazily creates the next pair (topL', topR')
+  //     one level closer to Ω and moves the invisible root up to them!
+  // ================================================================
+  let nextNodeId = 0;
+  let allNodes = [];
+  let topL = null;
+  let topR = null;
+  let currentNode = null;
+  let hoveredMove = null; // 'P' | 'Lw' | 'CL' | 'CR' | 'Rw' | null
+  let glideAnim = null;   // { move, nextNode, startTime, duration }
+  let wallMachine = null; // Animated wall-zipping stack machine
+  let animateWallAlgo = true;
+  let isAnimating = false;
+  let lastAnimTime = 0;
+
+  function createNode(m, isRightChild, parent, side) {
+    const node = {
+      id: nextNodeId++,
+      m,             // horocycle level (higher = closer to Ω)
+      isRightChild,  // true if CR of its parent (topL is always true; topR is always false)
+      parent,        // null only for topL and topR (attached to invisible root)
+      side,          // 'L' (left of γ₀) or 'R' (right of γ₀)
+      neighbors: { P: null, Lw: null, CL: null, CR: null, Rw: null },
+      isTree: { P: false, Lw: false, CL: false, CR: false, Rw: false }
+    };
+    allNodes.push(node);
+    return node;
+  }
+
+  function linkEdge(a, moveA, b, moveB, tree) {
+    a.neighbors[moveA] = b;
+    a.isTree[moveA] = tree;
+    b.neighbors[moveB] = a;
+    b.isTree[moveB] = tree;
+  }
+
+  function oppMove(m) {
+    if (m === 'Lw') return 'Rw';
+    if (m === 'Rw') return 'Lw';
+    return 'P';
+  }
+
+  // Lift the invisible root one level toward Ω, creating new topL & topR parents
+  function liftInvisibleRoot() {
+    const nextM = topL.m + 1;
+    const newL = createNode(nextM, true, null, 'L');
+    const newR = createNode(nextM, false, null, 'R');
+    // Old topL is CR of newL; old topR is CL of newR
+    topL.parent = newL;
+    topR.parent = newR;
+    linkEdge(newL, 'CR', topL, 'P', true);
+    linkEdge(newR, 'CL', topR, 'P', true);
+    // Invisible root connects newL <-> newR across γ₀
+    linkEdge(newL, 'Rw', newR, 'Lw', false);
+    topL = newL;
+    topR = newR;
+  }
+
+  // Start minimal: invisible root connecting L0 & R0 (m = 0) + 1 layer of children (m = -1)
+  function initMinimalHorocycleTree() {
+    nextNodeId = 0;
+    allNodes = [];
+    const l0 = createNode(0, true, null, 'L');
+    const r0 = createNode(0, false, null, 'R');
+    linkEdge(l0, 'Rw', r0, 'Lw', false); // Invisible root bridge across γ₀
+    topL = l0;
+    topR = r0;
+
+    // One initial layer of children so the starting neighborhood is clear
+    const l0CL = createNode(-1, false, l0, 'L');
+    const l0CR = createNode(-1, true, l0, 'L');
+    linkEdge(l0, 'CL', l0CL, 'P', true);
+    linkEdge(l0, 'CR', l0CR, 'P', true);
+
+    const r0CL = createNode(-1, false, r0, 'R');
+    const r0CR = createNode(-1, true, r0, 'R');
+    linkEdge(r0, 'CL', r0CL, 'P', true);
+    linkEdge(r0, 'CR', r0CR, 'P', true);
+
+    return l0;
+  }
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+  function themeRgba(varName, alpha, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallback);
+    }
+    return fallback;
+  }
+
+  function renderStackUI(stack) {
+    if (!stack || stack.length === 0) {
+      stackBox.innerHTML = '<div class="stack-empty">Stack empty</div>';
+      return;
+    }
+    stackBox.innerHTML = stack.map((item, idx) => `
+      <div class="stack-entry ${item.move === 'Lw' ? 'lw' : 'rw'}">
+        <span>#${idx + 1} A(m=${item.node.m})</span>
+        <span style="color:${item.move === 'Lw' ? 'var(--math-null)' : 'var(--math-dual)'};">${item.move}</span>
+      </div>
+    `).join('');
+  }
+
+  function highlightRuleChip() {
+    const activeMove = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorMove : hoveredMove;
+    ruleRowA.querySelectorAll('.edge-chip').forEach(ch => {
+      ch.classList.toggle('active-chip', ch.getAttribute('data-move') === activeMove);
+    });
+  }
+
+  function setCaseHighlight(type) {
+    caseConn.className = 'case-item' + (type === 'conn' ? ' active-conn' : '');
+    caseChild.className = 'case-item' + (type === 'child' ? ' active-child' : '');
+    caseWall.className = 'case-item' + (type === 'wall' ? ' active-wall' : '');
+  }
+
+  function updateHUD() {
+    highlightRuleChip();
+    renderStackUI(wallMachine ? wallMachine.stack : []);
+    valM.textContent = `m = ${currentNode.m}`;
+    valBuilt.textContent = `${allNodes.length}`;
+  }
+
+  // Smooth interpolation along a constant move (P, Lw, CL, CR, Rw) from t=0 to t=1
+  function getGlideMatrix(move, t) {
+    if (move === 'Rw') return matParabolic(-W * t);
+    if (move === 'Lw') return matParabolic(+W * t);
+    if (move === 'CL') return matMul(matBoostXY(-LN2 * t), matParabolic(+0.25 * W * t));
+    if (move === 'CR') return matMul(matBoostXY(-LN2 * t), matParabolic(-0.25 * W * t));
+    if (move === 'P') {
+      const sign = currentNode.isRightChild ? +0.25 : -0.25;
+      return matMul(matParabolic(sign * W * t), matBoostXY(+LN2 * t));
+    }
+    return matI();
+  }
+
+  function triggerMove(move) {
+    if (glideAnim || wallMachine) return;
+
+    const existing = currentNode.neighbors[move];
+    if (existing) {
+      setCaseHighlight('conn');
+      hoveredMove = move;
+      updateHUD();
+      glideAnim = { move, nextNode: existing, startTime: performance.now(), duration: 340 };
+      return;
+    }
+
+    if (move === 'CL' || move === 'CR') {
+      setCaseHighlight('child');
+      const child = createNode(currentNode.m - 1, move === 'CR', currentNode, currentNode.side);
+      linkEdge(currentNode, move, child, 'P', true);
+      hoveredMove = move;
+      updateHUD();
+      glideAnim = { move, nextNode: child, startTime: performance.now(), duration: 340 };
+      return;
+    }
+
+    if (move === 'P') {
+      // At topL or topR: lift the invisible root toward Ω to lazily create the parent!
+      setCaseHighlight('child');
+      liftInvisibleRoot();
+      const parent = currentNode.neighbors.P;
+      hoveredMove = move;
+      updateHUD();
+      glideAnim = { move, nextNode: parent, startTime: performance.now(), duration: 340 };
+      return;
+    }
+
+    // Unconnected Wall (Lw or Rw): run animated stack-based wall-zipping!
+    setCaseHighlight('wall');
+    wallMachine = {
+      startNode: currentNode,
+      startMove: move,
+      stack: [{ node: currentNode, move }],
+      cursorNode: currentNode,
+      cursorMove: move,
+      phase: 'climb',
+      otherNode: null,
+      lastTick: performance.now(),
+      stepMs: 260
+    };
+    hoveredMove = move;
+    updateHUD();
+    render();
+
+    if (!animateWallAlgo) {
+      while (wallMachine) stepWallMachine();
+    }
+  }
+
+  function stepWallMachine() {
+    const wm = wallMachine;
+    if (!wm) return;
+
+    if (wm.phase === 'climb') {
+      const top = wm.stack[wm.stack.length - 1];
+      const u = top.node;
+      const m = top.move;
+      // If u is attached to the invisible root, lift the invisible root one level toward Ω!
+      if (!u.parent) {
+        liftInvisibleRoot();
+      }
+      wm.cursorNode = u.parent;
+      const isSameParent = (m === 'Rw' && !u.isRightChild) || (m === 'Lw' && u.isRightChild);
+      if (isSameParent) {
+        const sibMove = m === 'Rw' ? 'CR' : 'CL';
+        wm.cursorMove = sibMove;
+        wm.phase = 'from_parent_sib';
+      } else {
+        wm.cursorMove = m;
+        wm.phase = 'from_parent_wall';
+      }
+    } else if (wm.phase === 'from_parent_sib') {
+      const top = wm.stack.pop();
+      const parent = top.node.parent;
+      const sibMove = top.move === 'Rw' ? 'CR' : 'CL';
+      let sib = parent.neighbors[sibMove];
+      if (!sib) {
+        sib = createNode(parent.m - 1, sibMove === 'CR', parent, parent.side);
+        linkEdge(parent, sibMove, sib, 'P', true);
+      }
+      linkEdge(top.node, top.move, sib, oppMove(top.move), false);
+      wm.otherNode = sib;
+      wm.cursorNode = sib;
+      wm.cursorMove = oppMove(top.move);
+      if (wm.stack.length === 0) {
+        const startM = wm.startMove;
+        const target = wm.startNode.neighbors[startM];
+        wallMachine = null;
+        updateHUD();
+        glideAnim = { move: startM, nextNode: target, startTime: performance.now(), duration: 340 };
+        return;
+      }
+      wm.phase = 'unzip';
+    } else if (wm.phase === 'from_parent_wall') {
+      const top = wm.stack[wm.stack.length - 1];
+      const parent = top.node.parent;
+      const m = top.move;
+      const pSide = parent.neighbors[m];
+      if (pSide) {
+        // Reached connected side (including the invisible-root bridge across γ₀!) -> descend & unzip!
+        wm.otherNode = pSide;
+        wm.cursorNode = pSide;
+        wm.cursorMove = m === 'Rw' ? 'CL' : 'CR';
+        wm.phase = 'unzip';
+      } else {
+        // Parent's side wall is also unconnected -> push onto stack and keep climbing!
+        wm.stack.push({ node: parent, move: m });
+        wm.cursorNode = parent;
+        wm.cursorMove = m;
+        wm.phase = 'climb';
+      }
+    } else if (wm.phase === 'unzip') {
+      const top = wm.stack.pop();
+      const descendMove = top.move === 'Rw' ? 'CL' : 'CR';
+      let child = wm.otherNode.neighbors[descendMove];
+      if (!child) {
+        child = createNode(wm.otherNode.m - 1, descendMove === 'CR', wm.otherNode, wm.otherNode.side);
+        linkEdge(wm.otherNode, descendMove, child, 'P', true);
+      }
+      linkEdge(top.node, top.move, child, oppMove(top.move), false);
+      wm.otherNode = child;
+      wm.cursorNode = child;
+      wm.cursorMove = oppMove(top.move);
+      if (wm.stack.length === 0) {
+        const startM = wm.startMove;
+        const target = wm.startNode.neighbors[startM];
+        wallMachine = null;
+        updateHUD();
+        glideAnim = { move: startM, nextNode: target, startTime: performance.now(), duration: 340 };
+        return;
+      }
+    }
+    updateHUD();
+    render();
+  }
+
+  // BFS over currently BUILT tiles around currentNode to get exact local Lorentz matrices
+  function gatherVisibleBuiltTiles(maxDist = 5) {
+    const visited = new Map();
+    const queue = [{ node: currentNode, mat: matI(), dist: 0 }];
+    visited.set(currentNode.id, { node: currentNode, mat: matI(), dist: 0 });
+
+    const moves = ['P', 'Lw', 'CL', 'CR', 'Rw'];
+    while (queue.length > 0) {
+      const item = queue.shift();
+      if (item.dist >= maxDist) continue;
+      for (const m of moves) {
+        const nb = item.node.neighbors[m];
+        if (!nb || visited.has(nb.id)) continue;
+        const step = getMoveMatrix(m, item.node.isRightChild);
+        const nbMat = matMul(item.mat, step);
+        const entry = { node: nb, mat: nbMat, dist: item.dist + 1 };
+        visited.set(nb.id, entry);
+        queue.push(entry);
+      }
+    }
+    return Array.from(visited.values());
+  }
+
+  // ================================================================
+  // RENDERING
+  // ================================================================
+  let viewCx = 0, viewCy = 0, viewR = 1;
+
+  function render(camMat = matI()) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const Wpx = Math.max(1, Math.round(rect.width * dpr));
+    const Hpx = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== Wpx || canvas.height !== Hpx) {
+      canvas.width = Wpx;
+      canvas.height = Hpx;
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const w = rect.width;
+    const h = rect.height;
+
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    const cBg = themeColor('--bg-stage-edge', '#050914');
+    const cSpace = isLight ? themeColor('--math-spacelike', '#e11d48') : '#fb7185';
+    const cEuc = themeColor('--math-euclidean', '#38bdf8');
+    const cDual = themeColor('--math-dual', '#4ade80');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cComplex = themeColor('--math-complex', '#c084fc');
+    const cMuted = themeColor('--text-muted', '#64748b');
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Center disk slightly left & above bottom bar so neither HUD nor controls crowd it
+    viewCx = w * 0.41;
+    viewCy = h * 0.46;
+    viewR = Math.min(w * 0.34, h * 0.39);
+
+    const toScreen = (pt) => {
+      const p = projectPoincare(pt);
+      return { x: viewCx + p.u * viewR, y: viewCy - p.v * viewR };
+    };
+
+    // Disk background & subtle border (matches viz33c & viz33d)
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR, 0, PI * 2);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR - 0.5, 0, PI * 2);
+    ctx.clip();
+
+    const visibleTiles = gatherVisibleBuiltTiles(5);
+    const tileMatMap = new Map();
+    for (const item of visibleTiles) {
+      tileMatMap.set(item.node.id, matMul(camMat, item.mat));
+    }
+
+    // 1. Draw built horocyclic cells + 2-sided Lw/Rw walls (identical styling to GRTS & Binary Anchors!)
+    const ringColors = [
+      themeRgba('--math-euclidean', 0.16, cEuc),
+      themeRgba('--math-dual', 0.15, cDual),
+      themeRgba('--math-complex', 0.15, cComplex),
+      themeRgba('--math-null', 0.15, cNull)
+    ];
+    const stackedKeys = new Set();
+    if (wallMachine) {
+      for (const st of wallMachine.stack) stackedKeys.add(`${st.node.id}_${st.move}`);
+    }
+
+    for (const item of visibleTiles) {
+      const node = item.node;
+      const M = tileMatMap.get(node.id);
+      const isCurrent = node.id === currentNode.id;
+      const cPt = toScreen([M[0], M[3], M[6]]);
+
+      ctx.beginPath();
+      for (let i = 0; i < LOCAL_CELL_POLY.length; i++) {
+        const s = toScreen(matVec(M, LOCAL_CELL_POLY[i]));
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      }
+      ctx.closePath();
+
+      if (isCurrent) {
+        ctx.fillStyle = themeRgba('--math-euclidean', 0.30, cEuc);
+      } else if (wallMachine && wallMachine.cursorNode && wallMachine.cursorNode.id === node.id) {
+        ctx.fillStyle = themeRgba('--math-spacelike', 0.28, cSpace);
+      } else {
+        ctx.fillStyle = ringColors[((node.m % 4) + 4) % 4];
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = isCurrent ? cEuc : 'rgba(148, 163, 184, 0.48)';
+      ctx.lineWidth = isCurrent ? 2.2 : 1.0;
+      ctx.stroke();
+
+      // Draw 2-sided Lw (yellow) and Rw (green) walls on ALL close tiles (dist <= 3)
+      if (item.dist <= 3) {
+        const walls = [
+          { move: 'Lw', samples: LOCAL_LW_WALL, col: cNull },
+          { move: 'Rw', samples: LOCAL_RW_WALL, col: cDual }
+        ];
+        for (const wEdge of walls) {
+          const isStacked = stackedKeys.has(`${node.id}_${wEdge.move}`);
+          const isLinked = !!node.neighbors[wEdge.move];
+          const pull = isLinked ? 0.08 : 0.13;
+          const outerPts = wEdge.samples.map(pt => toScreen(matVec(M, pt)));
+
+          ctx.save();
+          // Glowing inner side-band (pulled toward tile center)
+          ctx.beginPath();
+          for (let i = 0; i < outerPts.length; i++) {
+            const p = outerPts[i];
+            const qx = p.x + (cPt.x - p.x) * pull;
+            const qy = p.y + (cPt.y - p.y) * pull;
+            if (i === 0) ctx.moveTo(qx, qy);
+            else ctx.lineTo(qx, qy);
+          }
+          ctx.strokeStyle = wEdge.col;
+          ctx.globalAlpha = isStacked ? 1.0 : (isLinked ? 0.30 : 0.90);
+          ctx.lineWidth = isStacked ? 4.4 : (isLinked ? 1.6 : 3.2);
+          ctx.shadowColor = wEdge.col;
+          ctx.shadowBlur = isStacked ? 10 : 5;
+          ctx.stroke();
+
+          // Dark crisp wall seam on the outer edge itself
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          for (let i = 0; i < outerPts.length; i++) {
+            const p = outerPts[i];
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.strokeStyle = isStacked ? cSpace : (isLight ? '#334155' : 'rgba(226, 232, 240, 0.45)');
+          ctx.globalAlpha = isLinked ? 0.25 : 0.85;
+          ctx.lineWidth = isStacked ? 3.2 : (isLinked ? 1.1 : 2.0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 2. Draw central orthogonal geodesic γ₀ (the seam between L_m and R_m, ending at Ω!)
+    let seamMat = null;
+    if (tileMatMap.has(topL.id)) {
+      seamMat = matMul(tileMatMap.get(topL.id), matParabolic(+0.5 * W));
+    } else if (tileMatMap.has(topR.id)) {
+      seamMat = matMul(tileMatMap.get(topR.id), matParabolic(-0.5 * W));
+    } else {
+      for (const item of visibleTiles) {
+        if (item.node.side === 'L' && item.node.neighbors.Rw && item.node.neighbors.Rw.side === 'R') {
+          seamMat = matMul(tileMatMap.get(item.node.id), matParabolic(+0.5 * W));
+          break;
+        }
+        if (item.node.side === 'R' && item.node.neighbors.Lw && item.node.neighbors.Lw.side === 'L') {
+          seamMat = matMul(tileMatMap.get(item.node.id), matParabolic(-0.5 * W));
+          break;
+        }
+      }
+    }
+    if (seamMat) {
+      ctx.save();
+      ctx.beginPath();
+      const geoSteps = 60;
+      for (let i = 0; i <= geoSteps; i++) {
+        const s = -6.5 + (i / geoSteps) * 13.0;
+        const pt = matVec(seamMat, [Math.cosh(s), Math.sinh(s), 0]);
+        const sp = toScreen(pt);
+        if (i === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      }
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = cNull;
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Draw Tree Edges (directed child -> parent) & Non-Tree Wall Links (dashed violet)
+    const drawnNonTree = new Set();
+    for (const item of visibleTiles) {
+      const node = item.node;
+      const Mu = tileMatMap.get(node.id);
+      const pA = toScreen([Mu[0], Mu[3], Mu[6]]);
+      if (node.parent && tileMatMap.has(node.parent.id)) {
+        const Mp = tileMatMap.get(node.parent.id);
+        const pB = toScreen([Mp[0], Mp[3], Mp[6]]);
+        ctx.save();
+        ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.65)' : 'rgba(203, 213, 225, 0.62)';
+        ctx.fillStyle = isLight ? 'rgba(51, 65, 85, 0.80)' : 'rgba(226, 232, 240, 0.82)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+
+        const mx = (pA.x + pB.x) * 0.5;
+        const my = (pA.y + pB.y) * 0.5;
+        const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+        const hs = 6.0;
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(ang) * hs * 0.6, my + Math.sin(ang) * hs * 0.6);
+        ctx.lineTo(mx - Math.cos(ang - 0.55) * hs, my - Math.sin(ang - 0.55) * hs);
+        ctx.lineTo(mx - Math.cos(ang + 0.55) * hs, my - Math.sin(ang + 0.55) * hs);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const m of ['Lw', 'Rw']) {
+        const nb = node.neighbors[m];
+        if (!nb || !tileMatMap.has(nb.id)) continue;
+        const key = node.id < nb.id ? `${node.id}_${nb.id}` : `${nb.id}_${node.id}`;
+        if (drawnNonTree.has(key)) continue;
+        drawnNonTree.add(key);
+        const Mv = tileMatMap.get(nb.id);
+        const pB = toScreen([Mv[0], Mv[3], Mv[6]]);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = cComplex;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 5. Draw the Invisible Root ∅ on γ₀ connecting topL and topR (when visible!)
+    if (tileMatMap.has(topL.id) && tileMatMap.has(topR.id)) {
+      const mTopL = tileMatMap.get(topL.id);
+      const mTopR = tileMatMap.get(topR.id);
+      const sL = toScreen([mTopL[0], mTopL[3], mTopL[6]]);
+      const sR = toScreen([mTopR[0], mTopR[3], mTopR[6]]);
+      // Place invisible root ∅ slightly toward Ω along γ₀ from the topL/topR seam
+      const mRoot = matMul(matMul(mTopL, matParabolic(+0.5 * W)), matBoostXY(-0.55 * LN2));
+      const sRoot = toScreen([mRoot[0], mRoot[3], mRoot[6]]);
+
+      // Dashed edges from invisible root ∅ to topL and topR
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = cNull;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sRoot.x, sRoot.y);
+      ctx.lineTo(sL.x, sL.y);
+      ctx.moveTo(sRoot.x, sRoot.y);
+      ctx.lineTo(sR.x, sR.y);
+      ctx.stroke();
+
+      // Hollow dashed circle for invisible root ∅
+      ctx.beginPath();
+      ctx.arc(sRoot.x, sRoot.y, 9.5, 0, PI * 2);
+      ctx.fillStyle = cBg;
+      ctx.fill();
+      ctx.strokeStyle = cNull;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = cNull;
+      ctx.fillText('∅', sRoot.x, sRoot.y + 0.5);
+    }
+
+    // 6. Draw tile center badges ('A')
+    for (const item of visibleTiles) {
+      if (item.dist > 3) continue;
+      const M = tileMatMap.get(item.node.id);
+      const sc = toScreen([M[0], M[3], M[6]]);
+      const isCur = item.node.id === currentNode.id;
+
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, isCur ? 10 : 8.5, 0, PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fill();
+
+      ctx.font = `700 ${isCur ? 10.5 : 9.5}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isCur ? cSpace : cEuc;
+      ctx.fillText('A', sc.x, sc.y + 0.5);
+    }
+
+    // 7. Highlight hovered / active move edge + Walker cursor
+    const walkerNode = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorNode : currentNode;
+    const walkerMove = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorMove : hoveredMove;
+    if (tileMatMap.has(walkerNode.id)) {
+      const Mw = tileMatMap.get(walkerNode.id);
+      const sw = toScreen([Mw[0], Mw[3], Mw[6]]);
+
+      // Red walker ring (stays red during walking & wall-zipping!)
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, 14, 0, PI * 2);
+      ctx.strokeStyle = cSpace;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      if (walkerMove) {
+        const step = getMoveMatrix(walkerMove, walkerNode.isRightChild);
+        const Mtgt = matMul(Mw, step);
+        const stgt = toScreen([Mtgt[0], Mtgt[3], Mtgt[6]]);
+        const dx = stgt.x - sw.x;
+        const dy = stgt.y - sw.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8) {
+          const ux = dx / dist, uy = dy / dist;
+          const ax1 = sw.x + ux * 15, ay1 = sw.y + uy * 15;
+          const ax2 = sw.x + ux * Math.min(dist * 0.48, 42), ay2 = sw.y + uy * Math.min(dist * 0.48, 42);
+          ctx.beginPath();
+          ctx.moveTo(ax1, ay1);
+          ctx.lineTo(ax2, ay2);
+          ctx.strokeStyle = cSpace;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          const ang = Math.atan2(uy, ux);
+          ctx.beginPath();
+          ctx.moveTo(ax2 + Math.cos(ang) * 4, ay2 + Math.sin(ang) * 4);
+          ctx.lineTo(ax2 + Math.cos(ang + 2.4) * 7, ay2 + Math.sin(ang + 2.4) * 7);
+          ctx.lineTo(ax2 + Math.cos(ang - 2.4) * 7, ay2 + Math.sin(ang - 2.4) * 7);
+          ctx.closePath();
+          ctx.fillStyle = cSpace;
+          ctx.fill();
+        }
+      }
+    }
+
+    ctx.restore();
+
+    // Outer Poincaré disk rim
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR, 0, PI * 2);
+    ctx.strokeStyle = cEuc;
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = cEuc;
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.restore();
+
+    // Ideal point Ω at the bottom of the Poincaré disk (0, -1)
+    const omegaX = viewCx;
+    const omegaY = viewCy + viewR;
+    ctx.beginPath();
+    ctx.arc(omegaX, omegaY, 4.5, 0, PI * 2);
+    ctx.fillStyle = cNull;
+    ctx.fill();
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cNull;
+    ctx.fillText('Ω (ideal point)', omegaX + 10, omegaY + 2);
+
+    ctx.restore();
+  }
+
+  // Hit-test which of the 5 neighbor directions around currentNode the cursor is aiming at
+  function findHoveredMove(e) {
+    if (wallMachine) return null;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const distFromCenter = Math.hypot(mx - viewCx, my - viewCy);
+    if (distFromCenter < 8 || distFromCenter > viewR * 1.05) return null;
+
+    const toScreen = (pt) => {
+      const p = projectPoincare(pt);
+      return { x: viewCx + p.u * viewR, y: viewCy - p.v * viewR };
+    };
+
+    const candidates = ['P', 'Lw', 'CL', 'CR', 'Rw'];
+    const mouseAng = Math.atan2(my - viewCy, mx - viewCx);
+
+    let bestMove = null;
+    let bestDiff = Infinity;
+    for (const m of candidates) {
+      const step = getMoveMatrix(m, currentNode.isRightChild);
+      const st = toScreen([step[0], step[3], step[6]]);
+      const ang = Math.atan2(st.y - viewCy, st.x - viewCx);
+      let diff = Math.abs(mouseAng - ang);
+      if (diff > PI) diff = 2 * PI - diff;
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function loop(now) {
+    if (wallMachine && animateWallAlgo) {
+      if (now - wallMachine.lastTick >= wallMachine.stepMs) {
+        wallMachine.lastTick = now;
+        stepWallMachine();
+      }
+    }
+    if (glideAnim) {
+      const rawT = Math.min(1, (now - glideAnim.startTime) / glideAnim.duration);
+      const t = easeInOutCubic(rawT);
+      if (rawT >= 1) {
+        currentNode = glideAnim.nextNode;
+        glideAnim = null;
+        updateHUD();
+        render();
+      } else {
+        render(getGlideMatrix(glideAnim.move, t));
+      }
+    } else if (isAnimating && !wallMachine) {
+      if (now - lastAnimTime > 520) {
+        lastAnimTime = now;
+        const moves = ['P', 'Lw', 'CL', 'CR', 'Rw'];
+        const pick = moves[Math.floor(Math.random() * moves.length)];
+        triggerMove(pick);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function resetWorld() {
+    isAnimating = false;
+    btnAnimate.classList.remove('active');
+    btnAnimate.textContent = 'Animate';
+    glideAnim = null;
+    wallMachine = null;
+    currentNode = initMinimalHorocycleTree();
+    hoveredMove = null;
+    setCaseHighlight(null);
+    updateHUD();
+    render();
+  }
+
+  // Events
+  canvas.addEventListener('mousemove', (e) => {
+    if (glideAnim) return;
+    const m = findHoveredMove(e);
+    if (m !== hoveredMove) {
+      hoveredMove = m;
+      highlightRuleChip();
+      render();
+    }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    if (hoveredMove !== null) {
+      hoveredMove = null;
+      highlightRuleChip();
+      render();
+    }
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || glideAnim) return;
+    const m = findHoveredMove(e);
+    if (m) triggerMove(m);
+  });
+
+  btnToggleAlgo.addEventListener('click', () => {
+    animateWallAlgo = !animateWallAlgo;
+    btnToggleAlgo.classList.toggle('active', animateWallAlgo);
+    if (!animateWallAlgo && wallMachine) {
+      while (wallMachine) stepWallMachine();
+    }
+  });
+
+  btnAnimate.addEventListener('click', () => {
+    btnAnimate.blur();
+    isAnimating = !isAnimating;
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+    lastAnimTime = performance.now();
+  });
+
+  btnReset.addEventListener('click', resetWorld);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      btnAnimate.click();
+    }
+  });
+  window.addEventListener('resize', () => { if (!glideAnim) render(); });
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => { if (!glideAnim) render(); });
+  }
+
+  window.addEventListener('load', () => {
+    resetWorld();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

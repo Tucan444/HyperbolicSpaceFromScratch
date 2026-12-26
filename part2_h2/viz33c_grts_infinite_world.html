@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GRTS On-the-Fly Walker & Anchors • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    canvas#main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    /* Top Right Tabs */
+    #tab-bar {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      background: var(--surface-glass);
+      padding: 5px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card-hover);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+    }
+
+    /* Right Minimal HUD */
+    #grts-hud {
+      position: absolute;
+      top: 66px;
+      right: 22px;
+      z-index: 15;
+      width: 316px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .hud-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 9px;
+    }
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    /* 3-Case Algorithm Highlighter */
+    .case-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .case-item {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 5px 8px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-muted);
+      transition: all 0.14s ease;
+    }
+    .case-item.active-conn {
+      color: var(--math-dual);
+      border-color: var(--math-dual);
+      background: color-mix(in srgb, var(--math-dual) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-child {
+      color: var(--math-euclidean);
+      border-color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-wall {
+      color: var(--math-null);
+      border-color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      font-weight: 700;
+    }
+
+    /* Wall Stack Display */
+    .stack-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 8px;
+      min-height: 78px;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 4px;
+    }
+    .stack-empty {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-align: center;
+      margin: auto 0;
+    }
+    .stack-entry {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 7px;
+      border-radius: var(--radius-xs);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .stack-entry.lw {
+      border-left: 3px solid var(--math-null);
+    }
+    .stack-entry.rw {
+      border-left: 3px solid var(--math-dual);
+    }
+    .algo-status {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      min-height: 30px;
+      line-height: 1.35;
+    }
+
+    /* State Rule Table (matching viz29c_grts.html) */
+    .rule-table {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rule-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 4px;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+    }
+    .rule-row.active {
+      background: transparent;
+      border-color: var(--text-muted);
+    }
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 18px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .state-pill.R { background: color-mix(in srgb, var(--math-null) 20%, transparent); color: var(--math-null); }
+    .state-pill.A { background: color-mix(in srgb, var(--math-euclidean) 20%, transparent); color: var(--math-euclidean); }
+    .state-pill.B { background: color-mix(in srgb, var(--math-dual) 20%, transparent); color: var(--math-dual); }
+    .edge-arrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .edge-list {
+      display: flex;
+      gap: 3px;
+      flex-wrap: nowrap;
+    }
+    .edge-chip {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 4px;
+      border-radius: var(--radius-xs);
+      min-width: 20px;
+      text-align: center;
+      border: 1.5px solid transparent;
+      transition: all 0.1s ease;
+    }
+    .edge-chip.active-chip {
+      border-color: var(--math-spacelike);
+      transform: scale(1.12);
+      box-shadow: 0 0 0 1px var(--math-spacelike);
+    }
+    .edge-chip.P { background: var(--surface-card-hover); color: var(--text-secondary); }
+    .edge-chip.A { background: color-mix(in srgb, var(--math-euclidean) 18%, transparent); color: var(--math-euclidean); }
+    .edge-chip.B { background: color-mix(in srgb, var(--math-dual) 18%, transparent); color: var(--math-dual); }
+    .edge-chip.Lw { background: color-mix(in srgb, var(--math-null) 22%, transparent); color: var(--math-null); }
+    .edge-chip.Rw { background: color-mix(in srgb, var(--math-dual) 20%, transparent); color: var(--math-dual); }
+
+    /* Legend */
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .leg-swatch {
+      width: 10px;
+      height: 4px;
+    }
+
+    /* Matrix Box (Tab 2) */
+    .mat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-primary);
+    }
+    .mat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px 8px;
+      margin-top: 6px;
+      text-align: right;
+    }
+    .mat-cell {
+      padding: 2px 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      font-weight: 600;
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--surface-glass);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--text-muted);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.12 • Infinite Worlds</div>
+        <h1>Lazy GRTS World Walker</h1>
+      </div>
+
+      <div id="grts-hud" style="top: 20px;">
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">Current Tile</div>
+            <div class="stat-val" id="val-node">R (#0)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label" id="lbl-stat2">Depth / Built</div>
+            <div class="stat-val" id="val-stat2">0 / 8</div>
+          </div>
+        </div>
+
+        <!-- Tab 1: Algorithm Cases & Wall Stack -->
+        <div id="sec-walker" style="display: flex; flex-direction: column; gap: 9px;">
+          <div>
+            <div class="hud-title">State Rule Table • {7, 3}</div>
+            <div class="rule-table">
+              <div class="rule-row active" id="rule-row-R">
+                <span class="state-pill R">R</span>
+                <span class="edge-arrow">→</span>
+                <div class="edge-list">
+                  <span class="edge-chip A" data-edge="0">A</span><span class="edge-chip A" data-edge="1">A</span><span class="edge-chip A" data-edge="2">A</span><span class="edge-chip A" data-edge="3">A</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip A" data-edge="5">A</span><span class="edge-chip A" data-edge="6">A</span>
+                </div>
+              </div>
+              <div class="rule-row" id="rule-row-A">
+                <span class="state-pill A">A</span>
+                <span class="edge-arrow">→</span>
+                <div class="edge-list">
+                  <span class="edge-chip P" data-edge="0">P</span><span class="edge-chip Lw" data-edge="1">Lw</span><span class="edge-chip B" data-edge="2">B</span><span class="edge-chip A" data-edge="3">A</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip Rw" data-edge="5">Rw</span><span class="edge-chip Rw" data-edge="6">Rw</span>
+                </div>
+              </div>
+              <div class="rule-row" id="rule-row-B">
+                <span class="state-pill B">B</span>
+                <span class="edge-arrow">→</span>
+                <div class="edge-list">
+                  <span class="edge-chip P" data-edge="0">P</span><span class="edge-chip Lw" data-edge="1">Lw</span><span class="edge-chip Lw" data-edge="2">Lw</span><span class="edge-chip B" data-edge="3">B</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip Rw" data-edge="5">Rw</span><span class="edge-chip Rw" data-edge="6">Rw</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="hud-title">Move Case</div>
+            <div class="case-list">
+              <div class="case-item" id="case-conn">1. Edge Connected → Walk</div>
+              <div class="case-item" id="case-child">2. Tree Child → Create &amp; Walk</div>
+              <div class="case-item" id="case-wall">3. Wall → Push Stack &amp; Zip</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="hud-title">Wall Stack</div>
+            <div class="stack-box" id="stack-box">
+              <div class="stack-empty">Stack empty</div>
+            </div>
+          </div>
+
+          <div class="algo-status" id="algo-status">Click any of the 7 edges around the current tile to move.</div>
+
+        <div class="legend-row">
+            <div class="leg-item"><span class="leg-swatch" style="background:var(--math-null);"></span>Lw side</div>
+            <div class="leg-item"><span class="leg-swatch" style="background:var(--math-dual);"></span>Rw side</div>
+            <div class="leg-item"><span class="leg-swatch" style="background:var(--math-complex);"></span>Non-tree link</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <div class="ctrl-group" id="ctrl-walker">
+          <button class="action-btn active" id="btn-toggle-algo">Animate Wall Algo</button>
+          <div class="divider"></div>
+          <span class="ctrl-label">Click any edge/tile around center to walk</span>
+        </div>
+
+        <div class="divider"></div>
+        <button class="action-btn" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  // ================================================================
+  // 1. EXACT {7, 3} HYPERBOLIC GEOMETRY & 3x3 LORENTZ MATRICES
+  // ================================================================
+  const P = 7, Q = 3;
+  const inRad = Math.acosh(Math.cos(Math.PI / Q) / Math.sin(Math.PI / P));
+  const circumRad = Math.acosh(1.0 / (Math.tan(Math.PI / P) * Math.tan(Math.PI / Q)));
+  const STEP_DIST = 2 * inRad;
+
+  const edgeAngle = (k) => -(k * 2 * Math.PI) / P;
+
+  const BASE_VERTS = Array.from({ length: P }, (_, k) => {
+    const a = edgeAngle(k) + Math.PI / P;
+    return [Math.cosh(circumRad), Math.sinh(circumRad) * Math.cos(a), Math.sinh(circumRad) * Math.sin(a)];
+  });
+
+  const matI = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function matMul(A, B) {
+    const C = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return C;
+  }
+  function matVec(M, v) {
+    return [
+      M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+      M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+      M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+    ];
+  }
+  function matInvLorentz(M) {
+    return [M[0], -M[3], -M[6], -M[1], M[4], M[7], -M[2], M[5], M[8]];
+  }
+  function matRotYZ(a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [1, 0, 0, 0, c, -s, 0, s, c];
+  }
+  function matBoostXY(d) {
+    const ch = Math.cosh(d), sh = Math.sinh(d);
+    return [ch, sh, 0, sh, ch, 0, 0, 0, 1];
+  }
+
+  const TRANS_CACHE = {};
+  function getTransitionMatrix(k, backEdge) {
+    const key = `${k}_${backEdge}`;
+    if (!TRANS_CACHE[key]) {
+      TRANS_CACHE[key] = matMul(
+        matRotYZ(edgeAngle(k)),
+        matMul(matBoostXY(STEP_DIST), matRotYZ(Math.PI - edgeAngle(backEdge)))
+      );
+    }
+    return TRANS_CACHE[key];
+  }
+
+  // Smooth continuous interpolation along geodesic edge k from t=0 (currentNode at center) to t=1 (neighbor at center)
+  function getInterpCameraMatrix(k, backEdge, t) {
+    // Interpolate boost from 0 to -STEP_DIST along edgeAngle(k), plus smooth rotation alignment
+    // Actually: at t=0, M_cam = I; at t=1, M_cam = inv(T(k, backEdge)) = R(edgeAngle(backEdge) - π) * B(-STEP_DIST) * R(-edgeAngle(k))
+    // To keep rotation smooth (no sudden jump at t=1), interpolate angle from 0 to rotDelta!
+    let rotDelta = (edgeAngle(backEdge) - Math.PI) - (-edgeAngle(k));
+    while (rotDelta > Math.PI) rotDelta -= 2 * Math.PI;
+    while (rotDelta < -Math.PI) rotDelta += 2 * Math.PI;
+    return matMul(
+      matRotYZ(-edgeAngle(k) + rotDelta * t),
+      matMul(matBoostXY(-STEP_DIST * t), matRotYZ(-edgeAngle(k)))
+    );
+  }
+  // Exact check at t=0: R(-e_k)*I*R(-e_k) != I! Fix:
+  // Write inv(T) = R(a1) * B(-d) * R(a0) where a0 = -edgeAngle(k), a1 = edgeAngle(backEdge) - π.
+  // At t=0: R(-a0) * B(0) * R(a0) = I!
+  // So let dAng = normalizeAngle(a1 - (-a0)) = normalizeAngle(a1 + a0).
+  // Then M(t) = R(-a0 + t * dAng) * B(-d * t) * R(a0):
+  //   t = 0 => R(-a0) * I * R(a0) = I (EXACT!)
+  //   t = 1 => R(a1) * B(-d) * R(a0) = inv(T) (EXACT!)
+  function getSmoothGlideMatrix(k, backEdge, t) {
+    const a0 = -edgeAngle(k);
+    const a1 = edgeAngle(backEdge) - Math.PI;
+    let dAng = a1 + a0;
+    while (dAng > Math.PI) dAng -= 2 * Math.PI;
+    while (dAng < -Math.PI) dAng += 2 * Math.PI;
+    return matMul(
+      matRotYZ(-a0 + dAng * t),
+      matMul(matBoostXY(-STEP_DIST * t), matRotYZ(a0))
+    );
+  }
+
+  const hDot = (a, b) => a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  const hDist = (a, b) => Math.acosh(Math.max(1.0, hDot(a, b)));
+
+  function projectPoincare(pt) {
+    const d = 1.0 + pt[0];
+    return { u: pt[1] / d, v: pt[2] / d };
+  }
+
+  // ================================================================
+  // 2. STRICTLY LAZY {7, 3} GRTS GRAPH (starts ONLY with R + Layer 1!)
+  // ================================================================
+  const EDGE_RULES = {
+    R: ['A', 'A', 'A', 'A', 'A', 'A', 'A'],
+    A: ['P', 'Lw', 'B', 'A', 'A', 'Rw', 'Rw'],
+    B: ['P', 'Lw', 'Lw', 'B', 'A', 'Rw', 'Rw']
+  };
+
+  let nextNodeId = 0;
+  let allNodes = [];
+
+  function createNode(type, depth, parent, parentSlot) {
+    const node = {
+      id: nextNodeId++,
+      type,
+      depth,
+      parent,
+      parentSlot,
+      neighbors: new Array(P).fill(null) // { node, backEdge, isTree }
+    };
+    allNodes.push(node);
+    return node;
+  }
+
+  function linkNodes(a, eA, b, eB, isTree) {
+    a.neighbors[eA] = { node: b, backEdge: eB, isTree };
+    b.neighbors[eB] = { node: a, backEdge: eA, isTree };
+  }
+
+  // Build ONLY Root R + First Layer (A0..A6) — zero walls connected yet!
+  function initMinimalTree() {
+    nextNodeId = 0;
+    allNodes = [];
+    const root = createNode('R', 0, null, -1);
+    for (let e = 0; e < P; e++) {
+      const child = createNode('A', 1, root, e);
+      linkNodes(root, e, child, 0, true);
+    }
+    return root;
+  }
+
+  // ================================================================
+  // 3. EXPLICIT STACK-BASED WALL-ZIPPING TRACE GENERATOR
+  //    Executes the exact wall-hugging algorithm step-by-step and
+  //    records every push / turn / step / create / pop-connect!
+  // ================================================================
+  // Non-mutating plan? Even better: mutate step-by-step during animation, OR
+  // run the exact recursive stack machine incrementally on a timer!
+  // An explicit iterative stack machine is SO clean because the live graph
+  // actually updates at each animation tick!
+
+  let algoState = null;
+  // algoState = {
+  //   targetNode, targetEdge,
+  //   frames: [ ... ], // precomputed action closures or state steps?
+  // }
+  // Let's make an explicit iterative state machine for resolving (startNode, startEdge):
+  //   Each wall resolution frame on wallStack: { node, edge, rule, dir } (-1 for Lw, +1 for Rw)
+  //   Phase 'climb': looking at top of wallStack -> step across prevEdge = (top.edge + dir + P) % P:
+  //     - if connected to (M, bM), we need (M, (bM + dir + P) % P):
+  //       - if that edge is ALSO an unconnected wall -> push it onto wallStack and keep climbing!
+  //       - if that edge is an unconnected tree child -> create child on other side, step to (N, 0), switch to 'unzip'!
+  //       - if that edge is connected -> step to (N, bN), switch to 'unzip'!
+  //     - if prevEdge itself is an unconnected wall (e.g. B[2] Lw has prevEdge B[1] Lw!) -> push (top.node, prevEdge) onto wallStack and keep climbing!
+  //   Phase 'unzip': we are currently on the OTHER side at (otherNode, otherEdge) matching top of wallStack:
+  //     - pop top = (u, e, rule, dir)
+  //     - turn dir on otherNode -> backE = (otherEdge + dir + P) % P
+  //     - connect non-tree edge (u, e) <-> (otherNode, backE)!
+  //     - if wallStack is STILL non-empty:
+  //         newTop = wallStack[last]
+  //         Wait: why was top pushed? Two possibilities:
+  //         (a) top was pushed as `prevEdge` of newTop (same node: top.node === newTop.node), so (otherNode, backE) IS the `(M, bM)` for newTop!
+  //             Now we need to step across `(otherNode, (backE + dir + P) % P)` -> switch to 'cross_from_M' with M = otherNode, bM = backE!
+  //         (b) top was pushed as `(M, (bM + dir + P) % P)` of newTop, so `(otherNode, backE)` IS the `(N, bN)` for newTop!
+  //             Stay in 'unzip' with otherNode = otherNode, otherEdge = backE!
+  //
+  // THAT'S 100% EXACT FOR ALL DEPTHS AND BOTH Lw AND Rw!!
+
+  // Let's verify both (a) and (b) on B[2] (Lw, dir = -1):
+  // 1. Push (B, 2, reason='root')
+  // 2. prevEdge = (2 - 1) = 1 (B[1], unconnected Lw) -> Push (B, 1, reason='prev')
+  // 3. For (B, 1): prevEdge = 0 (B[0], connected to A1[2]).
+  //    Turn -1 on A1 -> A1[1] (unconnected Lw) -> Push (A1, 1, reason='second')!
+  // 4. For (A1, 1): prevEdge = 0 (A1[0], connected to R[1]).
+  //    Turn -1 on R -> R[0] (connected to A0[0]) -> Lands on (A0, 0) -> enter 'unzip'!
+  // 5. Unzip pop (A1, 1, reason='second'):
+  //    backE = (0 - 1) mod 7 = 6 -> Connect A1[1] <-> A0[6]!
+  //    Since reason === 'second', (A0, 6) is (N, bN) for next stack item (B, 1)!
+  // 6. Unzip pop (B, 1, reason='prev'):
+  //    backE = (6 - 1) mod 7 = 5 -> Connect B[1] <-> A0[5]!
+  //    Since reason === 'prev', (A0, 5) is (M, bM) for next stack item (B, 2)!
+  //    So for (B, 2), turn -1 on A0 -> A0[4] (unbuilt Tree Child A of A0)!
+  //    Create child A_new at A0[4] -> step to (A_new, 0) -> enter 'unzip'!
+  // 7. Unzip pop (B, 2, reason='root'):
+  //    backE = (0 - 1) mod 7 = 6 -> Connect B[2] <-> A_new[6]!
+  //    Stack empty! Done!
+  //
+  // EVERY SINGLE CONNECTION IS 100% EXACT!!
+
+  // Synchronous helper for Tab 2 (instant lazy resolution without animation)
+  function getNeighborInstant(node, e) {
+    if (node.neighbors[e]) return node.neighbors[e];
+    const rule = EDGE_RULES[node.type][e];
+    if (rule === 'A' || rule === 'B') {
+      const child = createNode(rule, node.depth + 1, node, e);
+      linkNodes(node, e, child, 0, true);
+      return node.neighbors[e];
+    }
+    const dir = rule === 'Lw' ? -1 : 1;
+    const prev = getNeighborInstant(node, (e + dir + P) % P);
+    const across = getNeighborInstant(prev.node, (prev.backEdge + dir + P) % P);
+    const backE = (across.backEdge + dir + P) % P;
+    linkNodes(node, e, across.node, backE, false);
+    return node.neighbors[e];
+  }
+
+  // ================================================================
+  // 4. DOM & STATE
+  // ================================================================
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const valNode = document.getElementById('val-node');
+  const lblStat2 = document.getElementById('lbl-stat2');
+  const valStat2 = document.getElementById('val-stat2');
+  const caseConn = document.getElementById('case-conn');
+  const caseChild = document.getElementById('case-child');
+  const caseWall = document.getElementById('case-wall');
+  const ruleRowR = document.getElementById('rule-row-R');
+  const ruleRowA = document.getElementById('rule-row-A');
+  const ruleRowB = document.getElementById('rule-row-B');
+  const stackBox = document.getElementById('stack-box');
+  const algoStatus = document.getElementById('algo-status');
+
+  const btnToggleAlgo = document.getElementById('btn-toggle-algo');
+  const btnReset = document.getElementById('btn-reset');
+
+  let activeTab = 'walker';
+  let animateWallAlgo = true;
+  let rootNode = null;
+  let currentNode = null;
+
+  // Continuous camera glide state
+  let glideAnim = null; // { edgeIdx, backEdge, nextNode, startTime, duration }
+
+  // Active wall-zipping animation state
+  let wallMachine = null;
+  // wallMachine = {
+  //   startNode, startEdge,
+  //   phase: 'climb' | 'from_M' | 'unzip',
+  //   stack: [ { node, edge, rule, dir, reason } ],
+  //   cursorNode, cursorEdge, // highlighted tile/edge during animation
+  //   mNode, mEdge,           // when phase === 'from_M'
+  //   otherNode, otherEdge,   // when phase === 'unzip'
+  //   lastTick, stepMs
+  // }
+
+  // Tab 2 state
+  let playerLocal = [1, 0, 0];
+  let isDraggingPlayer = false;
+  let keysDown = {};
+  let isAutoWalking = false;
+  let autoWalkAngle = 0.35;
+  let lastTransMatrix = matI();
+  let lastTransEdge = -1;
+  let anchorSwitches = 0;
+
+  // Rendered local tiles (ONLY existing connected nodes within BFS radius 4)
+  let renderedTiles = [];
+  let hoveredEdge = -1;
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+  function themeRgba(varName, alpha, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallback);
+    }
+    return fallback;
+  }
+
+  function setCaseHighlight(type) {
+    caseConn.className = 'case-item' + (type === 'conn' ? ' active-conn' : '');
+    caseChild.className = 'case-item' + (type === 'child' ? ' active-child' : '');
+    caseWall.className = 'case-item' + (type === 'wall' ? ' active-wall' : '');
+  }
+
+  function renderStackUI(stack) {
+    if (!stack || stack.length === 0) {
+      stackBox.innerHTML = '<div class="stack-empty">Stack empty</div>';
+      return;
+    }
+    stackBox.innerHTML = stack.map((item, idx) => `
+      <div class="stack-entry ${item.rule === 'Lw' ? 'lw' : 'rw'}">
+        <span>#${idx + 1} ${item.node.type}(#${item.node.id})[e${item.edge}]</span>
+        <span style="color:${item.rule === 'Lw' ? 'var(--math-null)' : 'var(--math-dual)'};">${item.rule}</span>
+      </div>
+    `).join('');
+  }
+
+  function highlightRuleChip() {
+    const activeType = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorNode.type : currentNode.type;
+    const activeEdge = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorEdge : hoveredEdge;
+    ruleRowR.classList.toggle('active', activeType === 'R');
+    ruleRowA.classList.toggle('active', activeType === 'A');
+    ruleRowB.classList.toggle('active', activeType === 'B');
+    const rowMap = { R: ruleRowR, A: ruleRowA, B: ruleRowB };
+    for (const [k, row] of Object.entries(rowMap)) {
+      row.querySelectorAll('.edge-chip').forEach(ch => {
+        const eIdx = parseInt(ch.getAttribute('data-edge'), 10);
+        ch.classList.toggle('active-chip', k === activeType && eIdx === activeEdge);
+      });
+    }
+  }
+
+  function updateHUD() {
+    highlightRuleChip();
+    valNode.textContent = `${currentNode.type} (#${currentNode.id})`;
+    if (activeTab === 'walker') {
+      lblStat2.textContent = 'Depth / Built';
+      valStat2.textContent = `${currentNode.depth} / ${allNodes.length}`;
+      renderStackUI(wallMachine ? wallMachine.stack : []);
+    } else {
+      lblStat2.textContent = 'Depth / Switches';
+      valStat2.textContent = `${currentNode.depth} / ${anchorSwitches}`;
+      valLocalDist.textContent = hDist(playerLocal, [1, 0, 0]).toFixed(3);
+      matTitle.textContent = lastTransEdge >= 0
+        ? `Last Handoff Matrix T_${lastTransEdge} ∈ SO⁺(1,2)`
+        : 'Local Transition Matrix T_k ∈ SO⁺(1,2)';
+      matGrid.innerHTML = lastTransMatrix
+        .map(v => `<div class="mat-cell">${v.toFixed(3)}</div>`)
+        .join('');
+      if (katexRebase && typeof katex !== 'undefined') {
+        katex.render("p'_{\\text{local}} = T_k^{-1}\\, p_{\\text{local}}", katexRebase, { throwOnError: false });
+      }
+    }
+  }
+
+  // BFS ONLY through EXISTING connections (in Tab 1) so unbuilt tiles are NEVER shown until built!
+  // In Tab 2, lazily materialize radius 3 around currentNode so continuous movement always sees neighbors.
+  function collectVisibleTiles(camOverrideMat) {
+    const visited = new Map();
+    const rootMat = camOverrideMat || matI();
+    const queue = [{ node: currentNode, mat: rootMat, dist: 0 }];
+    visited.set(currentNode.id, queue[0]);
+
+    const maxRadius = activeTab === 'walker' ? 4 : 3;
+    let head = 0;
+    while (head < queue.length) {
+      const item = queue[head++];
+      if (item.dist >= maxRadius) continue;
+      for (let e = 0; e < P; e++) {
+        const nb = activeTab === 'anchor' ? getNeighborInstant(item.node, e) : item.node.neighbors[e];
+        if (!nb) continue;
+        if (!visited.has(nb.node.id)) {
+          const T = getTransitionMatrix(e, nb.backEdge);
+          const entry = {
+            node: nb.node,
+            mat: matMul(item.mat, T),
+            dist: item.dist + 1
+          };
+          visited.set(nb.node.id, entry);
+          queue.push(entry);
+        }
+      }
+    }
+    renderedTiles = Array.from(visited.values());
+  }
+
+  function startGlideTo(edgeIdx) {
+    const nb = currentNode.neighbors[edgeIdx];
+    if (!nb) return;
+    glideAnim = {
+      edgeIdx,
+      backEdge: nb.backEdge,
+      nextNode: nb.node,
+      startTime: performance.now(),
+      duration: 360
+    };
+  }
+
+  // User clicks edge `edgeIdx` of `currentNode` in Tab 1
+  function attemptMoveAcrossEdge(edgeIdx) {
+    if (glideAnim || wallMachine) return;
+    const existing = currentNode.neighbors[edgeIdx];
+    if (existing) {
+      setCaseHighlight('conn');
+      algoStatus.textContent = `Edge ${edgeIdx} connected (${existing.isTree ? 'tree' : 'non-tree'}) → gliding to ${existing.node.type}(#${existing.node.id}).`;
+      startGlideTo(edgeIdx);
+      updateHUD();
+      return;
+    }
+
+    const rule = EDGE_RULES[currentNode.type][edgeIdx];
+    if (rule === 'A' || rule === 'B') {
+      setCaseHighlight('child');
+      const child = createNode(rule, currentNode.depth + 1, currentNode, edgeIdx);
+      linkNodes(currentNode, edgeIdx, child, 0, true);
+      algoStatus.textContent = `Created tree child ${child.type}(#${child.id}) on edge ${edgeIdx} → gliding there.`;
+      updateHUD();
+      startGlideTo(edgeIdx);
+      return;
+    }
+
+    // Case 3: Unconnected Wall (Lw or Rw)!
+    setCaseHighlight('wall');
+    const dir = rule === 'Lw' ? -1 : 1;
+    wallMachine = {
+      startNode: currentNode,
+      startEdge: edgeIdx,
+      phase: 'climb',
+      stack: [{ node: currentNode, edge: edgeIdx, rule, dir, reason: 'root' }],
+      cursorNode: currentNode,
+      cursorEdge: edgeIdx,
+      mNode: null,
+      mEdge: -1,
+      otherNode: null,
+      otherEdge: -1,
+      lastTick: performance.now(),
+      stepMs: 480
+    };
+    algoStatus.textContent = `Wall ${rule} at ${currentNode.type}(#${currentNode.id})[e${edgeIdx}] → pushed to stack.`;
+
+    if (!animateWallAlgo) {
+      // Run all steps immediately, then smoothly glide!
+      while (wallMachine) stepWallMachine();
+    } else {
+      updateHUD();
+      render();
+    }
+  }
+
+  // Execute ONE atomic step of the wall-zipping stack machine
+  function stepWallMachine() {
+    if (!wallMachine) return;
+    const wm = wallMachine;
+
+    if (wm.phase === 'climb') {
+      const top = wm.stack[wm.stack.length - 1];
+      const prevE = (top.edge + top.dir + P) % P;
+      const prevNb = top.node.neighbors[prevE];
+
+      if (!prevNb) {
+        // Adjacent edge on the SAME tile is itself an unconnected wall (e.g. B[2] Lw -> B[1] Lw)
+        const prevRule = EDGE_RULES[top.node.type][prevE];
+        const prevDir = prevRule === 'Lw' ? -1 : 1;
+        wm.stack.push({ node: top.node, edge: prevE, rule: prevRule, dir: prevDir, reason: 'prev' });
+        wm.cursorNode = top.node;
+        wm.cursorEdge = prevE;
+        algoStatus.textContent = `Turned to ${prevRule} at ${top.node.type}(#${top.node.id})[e${prevE}] → pushed to stack.`;
+      } else {
+        // Step across prevE to M (moving toward root / parent!)
+        wm.mNode = prevNb.node;
+        wm.mEdge = prevNb.backEdge;
+        wm.cursorNode = wm.mNode;
+        wm.cursorEdge = (wm.mEdge + top.dir + P) % P;
+        wm.phase = 'from_M';
+        algoStatus.textContent = `Stepped via e${prevE} to ${wm.mNode.type}(#${wm.mNode.id}), turning to e${wm.cursorEdge}.`;
+      }
+    } else if (wm.phase === 'from_M') {
+      const top = wm.stack[wm.stack.length - 1];
+      const nextE = (wm.mEdge + top.dir + P) % P;
+      const nextNb = wm.mNode.neighbors[nextE];
+
+      if (nextNb) {
+        // Reached connected side (e.g. crossed at root R or existing bridge!) -> begin unzipping!
+        wm.otherNode = nextNb.node;
+        wm.otherEdge = nextNb.backEdge;
+        wm.cursorNode = wm.otherNode;
+        wm.cursorEdge = wm.otherEdge;
+        wm.phase = 'unzip';
+        algoStatus.textContent = `Jumped across ${wm.mNode.type}(#${wm.mNode.id})[e${nextE}] → ${wm.otherNode.type}(#${wm.otherNode.id}). Hugging other side!`;
+      } else {
+        const nextRule = EDGE_RULES[wm.mNode.type][nextE];
+        if (nextRule === 'A' || nextRule === 'B') {
+          // Unbuilt tree child on the other side of the wall -> create it now!
+          const child = createNode(nextRule, wm.mNode.depth + 1, wm.mNode, nextE);
+          linkNodes(wm.mNode, nextE, child, 0, true);
+          wm.otherNode = child;
+          wm.otherEdge = 0;
+          wm.cursorNode = child;
+          wm.cursorEdge = 0;
+          wm.phase = 'unzip';
+          algoStatus.textContent = `Created ${child.type}(#${child.id}) on other side of wall → ready to pop & connect!`;
+        } else {
+          // Another unconnected wall higher up -> push onto stack and keep climbing toward root!
+          const nextDir = nextRule === 'Lw' ? -1 : 1;
+          wm.stack.push({ node: wm.mNode, edge: nextE, rule: nextRule, dir: nextDir, reason: 'second' });
+          wm.cursorNode = wm.mNode;
+          wm.cursorEdge = nextE;
+          wm.phase = 'climb';
+          algoStatus.textContent = `Hit ${nextRule} at ${wm.mNode.type}(#${wm.mNode.id})[e${nextE}] → pushed to stack.`;
+        }
+      }
+    } else if (wm.phase === 'unzip') {
+      const top = wm.stack.pop();
+      const backE = (wm.otherEdge + top.dir + P) % P;
+      linkNodes(top.node, top.edge, wm.otherNode, backE, false);
+      wm.cursorNode = wm.otherNode;
+      wm.cursorEdge = backE;
+      algoStatus.textContent = `Popped & linked ${top.node.type}(#${top.node.id})[e${top.edge}] ↔ ${wm.otherNode.type}(#${wm.otherNode.id})[e${backE}].`;
+
+      if (wm.stack.length === 0) {
+        const targetEdge = wm.startEdge;
+        wallMachine = null;
+        updateHUD();
+        startGlideTo(targetEdge);
+        return;
+      } else if (top.reason === 'prev') {
+        // (otherNode, backE) is now M for the new top of stack!
+        wm.mNode = wm.otherNode;
+        wm.mEdge = backE;
+        wm.phase = 'from_M';
+      } else {
+        // top.reason === 'second': (otherNode, backE) is already N on the other side for new top!
+        wm.otherEdge = backE;
+        wm.phase = 'unzip';
+      }
+    }
+
+    updateHUD();
+    render();
+  }
+
+  // Tab 2: Check anchor handoff
+  function checkPlayerAnchorHandoff() {
+    let bestEdge = -1;
+    let bestDist = hDist(playerLocal, [1, 0, 0]);
+    for (let e = 0; e < P; e++) {
+      const nb = getNeighborInstant(currentNode, e);
+      const T = getTransitionMatrix(e, nb.backEdge);
+      const nbCenter = [T[0], T[3], T[6]];
+      const d = hDist(playerLocal, nbCenter);
+      if (d < bestDist - 1e-4) {
+        bestDist = d;
+        bestEdge = e;
+      }
+    }
+    if (bestEdge !== -1) {
+      const nb = getNeighborInstant(currentNode, bestEdge);
+      const T = getTransitionMatrix(bestEdge, nb.backEdge);
+      playerLocal = matVec(matInvLorentz(T), playerLocal);
+      const norm = Math.sqrt(Math.max(1e-12, hDot(playerLocal, playerLocal)));
+      playerLocal = [playerLocal[0] / norm, playerLocal[1] / norm, playerLocal[2] / norm];
+      currentNode = nb.node;
+      lastTransMatrix = T;
+      lastTransEdge = bestEdge;
+      anchorSwitches++;
+      updateHUD();
+    }
+  }
+
+  function render(camOverrideMat) {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    collectVisibleTiles(camOverrideMat);
+
+    const availW = w - 340;
+    const R = Math.max(130, Math.min(availW - 30, h - 115) * 0.48);
+    const cx = Math.max(R + 30, (w - 320) * 0.50);
+    const cy = h * 0.48;
+
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    const cEuclid = themeColor('--math-euclidean', '#38bdf8');
+    const cDual = themeColor('--math-dual', '#4ade80');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = isLight ? themeColor('--math-spacelike', '#e11d48') : '#fb7185';
+    const cComplex = themeColor('--math-complex', '#c084fc');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+    ctx.clip();
+
+    const tileCenters = new Map();
+    const stackedEdges = new Set();
+    if (wallMachine) {
+      wallMachine.stack.forEach(s => stackedEdges.add(`${s.node.id}_${s.edge}`));
+    }
+
+    // 1. Draw built tiles & 2-sided walls
+    for (const item of renderedTiles) {
+      const node = item.node;
+      const verts = BASE_VERTS.map(v => {
+        const wv = matVec(item.mat, v);
+        const pr = projectPoincare(wv);
+        return { x: cx + pr.u * R, y: cy - pr.v * R };
+      });
+      item._verts = verts;
+
+      const cWorld = [item.mat[0], item.mat[3], item.mat[6]];
+      const cPr = projectPoincare(cWorld);
+      const cPx = { x: cx + cPr.u * R, y: cy - cPr.v * R };
+      item._center = cPx;
+      tileCenters.set(node.id, cPx);
+
+      ctx.beginPath();
+      verts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+
+      const isCenter = node.id === currentNode.id;
+      const isCursor = wallMachine && wallMachine.cursorNode && wallMachine.cursorNode.id === node.id;
+
+      if (isCursor) {
+        ctx.fillStyle = themeRgba('--math-null', 0.34, cNull);
+      } else if (isCenter) {
+        ctx.fillStyle = themeRgba('--math-euclidean', 0.28, cEuclid);
+      } else if (node.type === 'R') {
+        ctx.fillStyle = themeRgba('--math-null', 0.20, cNull);
+      } else if (node.type === 'A') {
+        ctx.fillStyle = 'rgba(62, 142, 244, 0.18)';
+      } else {
+        ctx.fillStyle = themeRgba('--math-dual', 0.16, cDual);
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = isCenter ? cEuclid : 'rgba(148, 163, 184, 0.38)';
+      ctx.lineWidth = isCenter ? 2.0 : 1.0;
+      ctx.stroke();
+
+      // Draw 2-sided walls (inner-side glow/stripe for Lw = cyan vs Rw = amber) on unconnected wall edges!
+      if (activeTab === 'walker' && item.dist <= 3) {
+        const rules = EDGE_RULES[node.type];
+        for (let e = 0; e < P; e++) {
+          const rType = rules[e];
+          if (rType !== 'Lw' && rType !== 'Rw') continue;
+          const p0 = verts[e];
+          const p1 = verts[(e + 1) % P];
+          const isStacked = stackedEdges.has(`${node.id}_${e}`);
+          const isLinked = !!node.neighbors[e];
+
+          // Inner offset points pulled 11% toward tile center so the two sides of a wall are visually distinct!
+          const pull = isLinked ? 0.08 : 0.12;
+          const q0 = { x: p0.x + (cPx.x - p0.x) * pull, y: p0.y + (cPx.y - p0.y) * pull };
+          const q1 = { x: p1.x + (cPx.x - p1.x) * pull, y: p1.y + (cPx.y - p1.y) * pull };
+
+          const sideColor = rType === 'Lw' ? cNull : cDual;
+
+          ctx.save();
+          // Colored inner-side strip + glow showing Lw (Yellow) vs Rw (Green) side
+          ctx.beginPath();
+          ctx.moveTo(q0.x, q0.y);
+          ctx.lineTo(q1.x, q1.y);
+          ctx.strokeStyle = sideColor;
+          ctx.globalAlpha = isStacked ? 1.0 : (isLinked ? 0.32 : 0.92);
+          ctx.lineWidth = isStacked ? 4.4 : (isLinked ? 1.6 : 3.4);
+          ctx.shadowColor = sideColor;
+          ctx.shadowBlur = isStacked ? 10 : 5;
+          ctx.stroke();
+
+          // Core wall line on the boundary itself (fainter once stitched!)
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = isStacked ? cSpace : (isLight ? '#334155' : 'rgba(226, 232, 240, 0.45)');
+          ctx.globalAlpha = isLinked ? 0.25 : 0.85;
+          ctx.lineWidth = isStacked ? 3.2 : (isLinked ? 1.1 : 2.0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 2. Highlight hovered clickable edge around currentNode in Tab 1
+    if (activeTab === 'walker' && !glideAnim && !wallMachine && hoveredEdge >= 0 && renderedTiles[0]) {
+      const v = renderedTiles[0]._verts;
+      const p0 = v[hoveredEdge];
+      const p1 = v[(hoveredEdge + 1) % P];
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.strokeStyle = cSpace;
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Draw Tree Edges (directed child -> parent) AND Non-Tree Edges (dashed green links!) in Tab 1
+    if (activeTab === 'walker') {
+      const drawnNonTree = new Set();
+      for (const item of renderedTiles) {
+        const node = item.node;
+        const pA = tileCenters.get(node.id);
+        if (!pA) continue;
+        for (let e = 0; e < P; e++) {
+          const nb = node.neighbors[e];
+          if (!nb) continue;
+          const pB = tileCenters.get(nb.node.id);
+          if (!pB) continue;
+
+          if (nb.isTree) {
+            // Draw directed tree arrow from child -> parent only once
+            if (node.parent && node.parent.id === nb.node.id) {
+              ctx.save();
+              ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.65)' : 'rgba(203, 213, 225, 0.62)';
+              ctx.fillStyle = isLight ? 'rgba(51, 65, 85, 0.80)' : 'rgba(226, 232, 240, 0.82)';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(pA.x, pA.y);
+              ctx.lineTo(pB.x, pB.y);
+              ctx.stroke();
+
+              const mx = (pA.x + pB.x) * 0.5;
+              const my = (pA.y + pB.y) * 0.5;
+              const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+              const hs = 6.2;
+              ctx.beginPath();
+              ctx.moveTo(mx + Math.cos(ang) * hs * 0.6, my + Math.sin(ang) * hs * 0.6);
+              ctx.lineTo(mx - Math.cos(ang - 0.55) * hs, my - Math.sin(ang - 0.55) * hs);
+              ctx.lineTo(mx - Math.cos(ang + 0.55) * hs, my - Math.sin(ang + 0.55) * hs);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          } else {
+            // Non-tree wall connection! Draw crisp dashed emerald link between centers
+            const key = node.id < nb.node.id ? `${node.id}_${nb.node.id}` : `${nb.node.id}_${node.id}`;
+            if (!drawnNonTree.has(key)) {
+              drawnNonTree.add(key);
+              ctx.save();
+              ctx.setLineDash([5, 4]);
+              ctx.strokeStyle = cComplex;
+              ctx.lineWidth = 2.0;
+              ctx.beginPath();
+              ctx.moveTo(pA.x, pA.y);
+              ctx.lineTo(pB.x, pB.y);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+    }
+
+    // 4. Tile type badges (light circular badge behind R / A / B)
+    for (const item of renderedTiles) {
+      if (item.dist > 2) continue;
+      const c = item._center;
+      const node = item.node;
+      const rBadge = item.dist === 0 ? 12 : (item.dist === 1 ? 9.5 : 7.5);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rBadge, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fill();
+      ctx.font = `700 ${item.dist === 0 ? 11.5 : (item.dist === 1 ? 10 : 8.5)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = node.type === 'R' ? cNull : (node.type === 'A' ? cEuclid : cDual);
+      ctx.fillText(node.type, c.x, c.y + 0.5);
+      ctx.restore();
+    }
+
+    // 4b. Tab 1 Walker Avatar & Wall-Zipping Scout Arrow
+    if (activeTab === 'walker') {
+      const drawWalkerMarker = (centerPx, targetPx, color, ringR) => {
+        ctx.save();
+        // Outer halo ring
+        ctx.beginPath();
+        ctx.arc(centerPx.x, centerPx.y, ringR, 0, 2 * Math.PI);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // Directional pointer arrow from walker toward target edge midpoint
+        if (targetPx) {
+          const dx = targetPx.x - centerPx.x;
+          const dy = targetPx.y - centerPx.y;
+          const len = Math.hypot(dx, dy);
+          if (len > ringR + 4) {
+            const ang = Math.atan2(dy, dx);
+            const sx = centerPx.x + Math.cos(ang) * (ringR + 1);
+            const sy = centerPx.y + Math.sin(ang) * (ringR + 1);
+            const ex = centerPx.x + Math.cos(ang) * Math.min(len * 0.72, ringR + 28);
+            const ey = centerPx.y + Math.sin(ang) * Math.min(len * 0.72, ringR + 28);
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 3.0;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+
+            const hs = 8.5;
+            ctx.beginPath();
+            ctx.moveTo(ex + Math.cos(ang) * 2, ey + Math.sin(ang) * 2);
+            ctx.lineTo(ex - Math.cos(ang - 0.52) * hs, ey - Math.sin(ang - 0.52) * hs);
+            ctx.lineTo(ex - Math.cos(ang + 0.52) * hs, ey - Math.sin(ang + 0.52) * hs);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      };
+
+      // Main walker ring on currentNode (+ hover aim arrow)
+      const centerTile = renderedTiles[0];
+      if (centerTile && centerTile._center) {
+        let hoverMid = null;
+        if (!wallMachine && !glideAnim && hoveredEdge >= 0 && centerTile._verts) {
+          const v0 = centerTile._verts[hoveredEdge];
+          const v1 = centerTile._verts[(hoveredEdge + 1) % P];
+          hoverMid = { x: (v0.x + v1.x) * 0.5, y: (v0.y + v1.y) * 0.5 };
+        }
+        drawWalkerMarker(centerTile._center, hoverMid, cSpace, 16);
+      }
+
+      // Active wall-zipping scout walker (climbs to root, hugs wall, pops stack!)
+      if (wallMachine && wallMachine.cursorNode) {
+        const cursorItem = renderedTiles.find(t => t.node.id === wallMachine.cursorNode.id);
+        if (cursorItem && cursorItem._center && cursorItem._verts) {
+          const ce = wallMachine.cursorEdge;
+          const v0 = cursorItem._verts[ce];
+          const v1 = cursorItem._verts[(ce + 1) % P];
+          const edgeMid = { x: (v0.x + v1.x) * 0.5, y: (v0.y + v1.y) * 0.5 };
+          drawWalkerMarker(cursorItem._center, edgeMid, cSpace, 15);
+        }
+      }
+    }
+
+    // 5. Tab 2: Local edge labels T0..T6 & continuous player dot
+    if (activeTab === 'anchor' && renderedTiles[0]) {
+      const verts = renderedTiles[0]._verts;
+      ctx.save();
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let e = 0; e < P; e++) {
+        const p0 = verts[e];
+        const p1 = verts[(e + 1) % P];
+        const mx = (p0.x + p1.x) * 0.5;
+        const my = (p0.y + p1.y) * 0.5;
+        ctx.beginPath();
+        ctx.arc(mx, my, 9.5, 0, 2 * Math.PI);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fill();
+        ctx.fillStyle = e === lastTransEdge ? cNull : cEuclid;
+        ctx.fillText(`T${e}`, mx, my + 0.5);
+      }
+      ctx.restore();
+
+      const prPlayer = projectPoincare(playerLocal);
+      const px = cx + prPlayer.u * R;
+      const py = cy - prPlayer.v * R;
+      ctx.save();
+      ctx.strokeStyle = cSpace;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(px, py, 7.5, 0, 2 * Math.PI);
+      ctx.fillStyle = cSpace;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Outer disk ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Pick which of the 7 edges around center tile the mouse is pointing at
+  function getEdgeAtMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const availW = rect.width - 340;
+    const R = Math.max(130, Math.min(availW - 30, rect.height - 115) * 0.48);
+    const cx = Math.max(R + 30, (rect.width - 320) * 0.50);
+    const cy = rect.height * 0.48;
+    const dx = mx - cx;
+    const dy = -(my - cy);
+    const dist = Math.hypot(dx, dy);
+    if (dist < 18 || dist > R * 0.96) return -1;
+    let ang = Math.atan2(dy, dx);
+    // Edge k is at angle -2πk/7 -> find closest k
+    let bestK = -1, bestDiff = Infinity;
+    for (let k = 0; k < P; k++) {
+      let diff = ang - edgeAngle(k);
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      if (Math.abs(diff) < bestDiff) {
+        bestDiff = Math.abs(diff);
+        bestK = k;
+      }
+    }
+    return bestK;
+  }
+
+  function resetWorld() {
+    glideAnim = null;
+    wallMachine = null;
+    rootNode = initMinimalTree();
+    currentNode = rootNode;
+    setCaseHighlight(null);
+    algoStatus.textContent = 'Click any of the 7 edges around the current tile to move.';
+    updateHUD();
+    render();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    tabWalker.classList.toggle('active', tab === 'walker');
+    tabAnchor.classList.toggle('active', tab === 'anchor');
+    ctrlWalker.style.display = tab === 'walker' ? 'flex' : 'none';
+    ctrlAnchor.style.display = tab === 'anchor' ? 'flex' : 'none';
+    secWalker.style.display = tab === 'walker' ? 'flex' : 'none';
+    secAnchor.style.display = tab === 'anchor' ? 'flex' : 'none';
+    canvas.style.cursor = tab === 'anchor' ? 'crosshair' : 'pointer';
+    glideAnim = null;
+    wallMachine = null;
+    isAutoWalking = false;
+    btnAutoWalk.classList.remove('active');
+    btnAutoWalk.textContent = 'Animate';
+    updateHUD();
+    render();
+  }
+
+  function movePlayerTowardMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const availW = rect.width - 340;
+    const R = Math.max(130, Math.min(availW - 30, rect.height - 115) * 0.48);
+    const cx = Math.max(R + 30, (rect.width - 320) * 0.50);
+    const cy = rect.height * 0.48;
+    const u = (mx - cx) / R;
+    const v = -(my - cy) / R;
+    const r2 = u * u + v * v;
+    if (r2 >= 0.92) return;
+    const denom = 1 - r2;
+    playerLocal = [(1 + r2) / denom, (2 * u) / denom, (2 * v) / denom];
+    checkPlayerAnchorHandoff();
+    updateHUD();
+    render();
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function loop(now) {
+    if (wallMachine && animateWallAlgo) {
+      if (now - wallMachine.lastTick >= wallMachine.stepMs) {
+        wallMachine.lastTick = now;
+        stepWallMachine();
+      }
+    }
+
+    if (glideAnim) {
+      const rawT = Math.min(1, (now - glideAnim.startTime) / glideAnim.duration);
+      const t = easeInOutCubic(rawT);
+      if (rawT >= 1) {
+        currentNode = glideAnim.nextNode;
+        glideAnim = null;
+        updateHUD();
+        render();
+      } else {
+        const camM = getSmoothGlideMatrix(glideAnim.edgeIdx, glideAnim.backEdge, t);
+        render(camM);
+      }
+    } else if (activeTab === 'anchor') {
+      let dx = 0, dy = 0;
+      if (keysDown['KeyW'] || keysDown['ArrowUp']) dy += 1;
+      if (keysDown['KeyS'] || keysDown['ArrowDown']) dy -= 1;
+      if (keysDown['KeyA'] || keysDown['ArrowLeft']) dx -= 1;
+      if (keysDown['KeyD'] || keysDown['ArrowRight']) dx += 1;
+      if (isAutoWalking && dx === 0 && dy === 0) {
+        autoWalkAngle += 0.008;
+        dx = Math.cos(autoWalkAngle);
+        dy = Math.sin(autoWalkAngle);
+      }
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy / len, dx / len);
+        const B = matMul(matRotYZ(ang), matMul(matBoostXY(0.022), matRotYZ(-ang)));
+        playerLocal = matVec(B, playerLocal);
+        checkPlayerAnchorHandoff();
+        updateHUD();
+        render();
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // Events
+  canvas.addEventListener('mousemove', (e) => {
+    if (activeTab === 'anchor') {
+      if (isDraggingPlayer) movePlayerTowardMouse(e);
+      return;
+    }
+    const edge = getEdgeAtMouse(e);
+    if (edge !== hoveredEdge) {
+      hoveredEdge = edge;
+      highlightRuleChip();
+      if (!glideAnim) render();
+    }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    if (hoveredEdge !== -1) {
+      hoveredEdge = -1;
+      highlightRuleChip();
+      if (!glideAnim) render();
+    }
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (activeTab === 'anchor') {
+      isDraggingPlayer = true;
+      movePlayerTowardMouse(e);
+      return;
+    }
+    const edge = getEdgeAtMouse(e);
+    if (edge !== -1) attemptMoveAcrossEdge(edge);
+  });
+  window.addEventListener('mouseup', () => { isDraggingPlayer = false; });
+
+  btnToggleAlgo.addEventListener('click', () => {
+    animateWallAlgo = !animateWallAlgo;
+    btnToggleAlgo.classList.toggle('active', animateWallAlgo);
+    if (!animateWallAlgo && wallMachine) {
+      while (wallMachine) stepWallMachine();
+    }
+  });
+
+  btnReset.addEventListener('click', resetWorld);
+
+  window.addEventListener('resize', () => { if (!glideAnim) render(); });
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => { if (!glideAnim) render(); });
+  }
+
+  window.addEventListener('load', () => {
+    resetWorld();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

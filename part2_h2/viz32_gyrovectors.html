@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Gyrovectors — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Dual Panels */
+    #left-panel {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      border-right: 1px solid var(--border-subtle);
+    }
+    #right-panel {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #klein-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .panel-tag {
+      position: absolute;
+      bottom: 74px;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+    #tag-left { left: 20px; }
+    #tag-right { left: 20px; }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 480px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-complex) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 40%, transparent);
+      color: var(--math-complex);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+      text-shadow: none;
+    }
+
+    /* Top Tabs Switcher (Restored to top right) */
+    #tab-bar {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      background: var(--surface-glass);
+      padding: 5px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: linear-gradient(135deg, var(--math-complex) 0%, var(--math-vec-v) 100%);
+      box-shadow: none;
+    }
+
+    /* Compact Info HUD (Positioned in Left Panel under Header, Collapsed by default) */
+    #gyro-hud {
+      position: absolute;
+      top: 66px;
+      left: 26px;
+      z-index: 15;
+      width: 285px;
+      max-height: calc(100% - 170px);
+      overflow-y: auto;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 10px 14px;
+      box-shadow: none;
+      pointer-events: auto;
+      transition: width 0.2s ease, padding 0.2s ease;
+    }
+    #gyro-hud.collapsed {
+      width: auto;
+      padding: 5px 10px;
+      background: var(--surface-glass);
+    }
+    #gyro-hud.collapsed #hud-stats,
+    #gyro-hud.collapsed #hud-description,
+    #gyro-hud.collapsed #hud-legend {
+      display: none !important;
+    }
+    #gyro-hud.collapsed .hud-title {
+      margin-bottom: 0;
+      gap: 10px;
+    }
+    .hud-toggle-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .hud-toggle-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .hud-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--math-complex);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .hud-stat-box {
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+    }
+    .hud-stat-label {
+      font-size: 8.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .hud-stat-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 1px;
+    }
+    .hud-desc {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 9px;
+      margin-bottom: 6px;
+    }
+    .hud-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 9.5px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* Bottom Floating Control Bar (Centered Down Center) */
+    #bottom-bar {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-glass);
+      padding: 7px 18px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ctrl-slider {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    .ctrl-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .ctrl-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 28px;
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-complex) 25%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Left: 3D Hyperboloid View -->
+    <div id="left-panel">
+      <div id="webgl-canvas"></div>
+      <div class="panel-tag" id="tag-left">3D Hyperboloid Sheet</div>
+    </div>
+
+    <!-- Right: 2D Klein Model View -->
+    <div id="right-panel">
+      <canvas id="klein-canvas"></canvas>
+      <div class="panel-tag" id="tag-right">2D Klein Model (Straight Geodesics)</div>
+    </div>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="slide-badge">HYPERBOLIC ALGEBRA • GYROVECTORS</div>
+      <h1 id="slide-title">Gyrovectors</h1>
+    </div>
+
+    <!-- Top Tabs Switcher -->
+    <div id="tab-bar">
+      <button class="tab-btn active" id="tab-addition">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+        1. Gyro-Addition (u ⊕ v)
+      </button>
+      <button class="tab-btn" id="tab-scalar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        2. Scalar Scaling (s ⊗ v)
+      </button>
+      <button class="tab-btn" id="tab-mult">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        3. Gyro-Multiplication (u ⊙ v)
+      </button>
+      <button class="tab-btn" id="tab-relativity">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg>
+        4. Relativistic Velocity (v/c)
+      </button>
+    </div>
+
+    <!-- Compact Info HUD (Collapsible, Collapsed by default) -->
+    <div id="gyro-hud" class="collapsed">
+      <div class="hud-title">
+        <span id="hud-op-name">Gyro-Addition</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="hud-defect-pill" style="font-size: 10px; color: var(--math-spacelike); font-family: var(--font-mono);">Defect: 18.4°</span>
+          <button id="btn-toggle-hud" class="hud-toggle-btn" title="Collapse / Expand Info HUD">[ + ] Info</button>
+        </div>
+      </div>
+
+      <div class="hud-stat-grid" id="hud-stats">
+        <div class="hud-stat-box">
+          <div class="hud-stat-label" id="hud-label-1">Vector u</div>
+          <div class="hud-stat-val" id="hud-val-1">r = 0.65</div>
+        </div>
+        <div class="hud-stat-box">
+          <div class="hud-stat-label" id="hud-label-2">Vector v</div>
+          <div class="hud-stat-val" id="hud-val-2">r = 0.58</div>
+        </div>
+      </div>
+
+      <div class="hud-desc" id="hud-description">
+        In hyperbolic space, <b>u ⊕ v ≠ v ⊕ u</b>! They differ by a rotation called <b>Thomas precession</b>, which equals the parallel transport defect around the geodesic triangle.
+      </div>
+
+      <div class="hud-legend" id="hud-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--math-euclidean);"></div><span>u (Cyan)</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--math-dual);"></div><span>v (Green)</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--math-spacelike);"></div><span>u ⊕ v (Fuchsia)</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--math-null);"></div><span>v ⊕ u (Gold)</span></div>
+      </div>
+    </div>
+
+    <!-- Bottom Floating Control Bar -->
+    <div id="bottom-bar">
+      <!-- Mode 1: Addition -->
+      <div class="ctrl-group mode-ctrl" id="ctrl-addition">
+        <button class="action-btn active" id="btn-transport">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Transport Animation
+        </button>
+        <span class="ctrl-label" style="color:var(--text-secondary); margin-left: 6px;">Drag dots in Klein disk</span>
+      </div>
+
+      <!-- Mode 2: Scalar Scaling -->
+      <div class="ctrl-group mode-ctrl" id="ctrl-scalar" style="display:none;">
+        <span class="ctrl-label">Scale Factor s</span>
+        <input type="range" id="scalar-slider" class="ctrl-slider" min="0.1" max="4.0" value="1.5" step="0.05">
+        <span class="ctrl-val" id="scalar-val">1.50×</span>
+
+        <button class="action-btn active" id="btn-auto-scalar" title="Toggle Auto Oscillation">
+          Auto: ON
+        </button>
+
+        <div class="divider"></div>
+        <span class="ctrl-label" style="color:var(--text-secondary);">Rapidities scale: ξ → s·ξ • Stays in disk</span>
+      </div>
+
+      <!-- Mode 3: Multiplication -->
+      <div class="ctrl-group mode-ctrl" id="ctrl-mult" style="display:none;">
+        <span class="ctrl-label">Formula</span>
+        <span class="ctrl-val" style="color:var(--math-complex);">θ = θ₁ + θ₂,  r = r₁ · r₂</span>
+        <div class="divider"></div>
+        <span class="ctrl-label" style="color:var(--text-secondary);">Drag u & v to multiply</span>
+      </div>
+
+      <!-- Mode 4: Relativistic Velocity -->
+      <div class="ctrl-group mode-ctrl" id="ctrl-relativity" style="display:none;">
+        <span class="ctrl-label">Preset Speed:</span>
+        <button class="action-btn" id="btn-rel-50">0.50c</button>
+        <button class="action-btn" id="btn-rel-80">0.80c</button>
+        <button class="action-btn" id="btn-rel-95">0.95c</button>
+        <button class="action-btn" id="btn-rel-99">0.99c</button>
+        <div class="divider"></div>
+        <span class="ctrl-label" style="color:var(--text-secondary);">Drag vector • Boundary is light speed c</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <button class="action-btn" id="btn-reset-vectors">Reset</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Presentation Controller -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+/**
+ * Slide 31: Gyrovectors, Thomas Precession & Parallel Transport
+ *
+ * Mathematical Core:
+ * 1. Gyrovector Addition (Einstein velocity addition in Klein model):
+ *    u ⊕ v = (1 / (1 + u·v)) * [ u + (1/gamma_u)*v + (gamma_u / (1 + gamma_u))*(u·v)*u ]
+ *    Notice: u ⊕ v ≠ v ⊕ u.
+ *    The Thomas precession angle epsilon is the rotation needed to align (v ⊕ u) into (u ⊕ v).
+ *    Geometrically, epsilon equals the angular defect of the geodesic triangle!
+ *
+ * 2. Scalar Gyro-Multiplication:
+ *    s ⊗ v = tanh(s * artanh ||v||) * (v / ||v||)
+ *    Preserves direction while scaling hyperbolic distance by s without ever leaving the unit ball!
+ *
+ * 3. Complex-like Gyro-Multiplication:
+ *    In 2D polar hyperbolic coordinates (r, theta):
+ *    u ⊙ v has angle theta = theta_1 + theta_2, and hyperbolic distance r = r_1 * r_2!
+ *    Magnitudes multiply and angles add, exactly like complex numbers!
+ */
+
+// 1. Dual Canvas & Rendering Setups
+const container3D = document.getElementById('webgl-canvas');
+const kleinCanvas = document.getElementById('klein-canvas');
+const kleinCtx = kleinCanvas.getContext('2d');
+
+// Three.js Scene Setup (Left Panel)
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, (container3D.clientWidth || 600) / (container3D.clientHeight || 700), 0.1, 100);
+camera.position.set(0.8, 2.6, 4.0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(container3D.clientWidth || 600, container3D.clientHeight || 700);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container3D.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.target.set(1.4, 0, 0);
+
+// State
+let currentTab = 0; // 0: Addition, 1: Scalar, 2: Multiplication, 3: Relativity
+let isTransporting = true;
+let transportProgress = 0; // 0 to 1 along closed loop
+let scalarS = 1.5;
+let autoScalarActive = true;
+let scalarTime = 0;
+let isHudCollapsed = true;
+
+// Vectors in Klein coordinates (||u|| < 1, ||v|| < 1)
+let vecU = { x: 0.38, y: 0.22 };
+let vecV = { x: -0.15, y: 0.44 };
+
+// Dragging in Klein Canvas
+let isDraggingU = false;
+let isDraggingV = false;
+
+// DOM Elements
+const hudOpName = document.getElementById('hud-op-name');
+const hudDefectPill = document.getElementById('hud-defect-pill');
+const btnToggleHud = document.getElementById('btn-toggle-hud');
+const gyroHud = document.getElementById('gyro-hud');
+const hudLabel1 = document.getElementById('hud-label-1');
+const hudVal1 = document.getElementById('hud-val-1');
+const hudLabel2 = document.getElementById('hud-label-2');
+const hudVal2 = document.getElementById('hud-val-2');
+const hudDesc = document.getElementById('hud-description');
+const hudLegend = document.getElementById('hud-legend');
+
+const tabAddition = document.getElementById('tab-addition');
+const tabScalar = document.getElementById('tab-scalar');
+const tabMult = document.getElementById('tab-mult');
+const tabRelativity = document.getElementById('tab-relativity');
+
+const ctrlAddition = document.getElementById('ctrl-addition');
+const ctrlScalar = document.getElementById('ctrl-scalar');
+const ctrlMult = document.getElementById('ctrl-mult');
+const ctrlRelativity = document.getElementById('ctrl-relativity');
+
+const btnRel50 = document.getElementById('btn-rel-50');
+const btnRel80 = document.getElementById('btn-rel-80');
+const btnRel95 = document.getElementById('btn-rel-95');
+const btnRel99 = document.getElementById('btn-rel-99');
+
+const btnTransport = document.getElementById('btn-transport');
+const scalarSlider = document.getElementById('scalar-slider');
+const scalarVal = document.getElementById('scalar-val');
+const btnAutoScalar = document.getElementById('btn-auto-scalar');
+const btnReset = document.getElementById('btn-reset-vectors');
+
+// ==========================================
+// 2. Gyrovector Math Engine
+// ==========================================
+
+function kleinNorm(v) {
+  return Math.hypot(v.x, v.y);
+}
+
+function kleinDot(u, v) {
+  return u.x * v.x + u.y * v.y;
+}
+
+function gamma(v) {
+  const nSq = v.x * v.x + v.y * v.y;
+  return 1 / Math.sqrt(Math.max(1e-6, 1 - nSq));
+}
+
+// Einstein Gyro-Addition: u ⊕ v in Klein model
+function gyroAdd(u, v) {
+  const uv = kleinDot(u, v);
+  const den = 1 + uv;
+  if (Math.abs(den) < 1e-6) return { x: 0, y: 0 };
+
+  const gU = gamma(u);
+  const factorV = 1 / gU;
+  const factorU = (gU / (1 + gU)) * uv;
+
+  const resX = (u.x + factorV * v.x + factorU * u.x) / den;
+  const resY = (u.y + factorV * v.y + factorU * u.y) / den;
+  return { x: resX, y: resY };
+}
+
+// Scalar Gyro-Multiplication: s ⊗ v
+function gyroScalarMul(s, v) {
+  const norm = kleinNorm(v);
+  if (norm < 1e-6) return { x: 0, y: 0 };
+  const r = Math.atanh(Math.min(0.9999, norm));
+  const newNorm = Math.tanh(s * r);
+  const scale = newNorm / norm;
+  return { x: v.x * scale, y: v.y * scale };
+}
+
+// Complex-like Gyro-Multiplication (Hyperbolic Polar Multiplication)
+function gyroComplexMul(u, v) {
+  const normU = kleinNorm(u);
+  const normV = kleinNorm(v);
+  if (normU < 1e-6 || normV < 1e-6) return { x: 0, y: 0 };
+
+  const rU = Math.atanh(Math.min(0.9999, normU));
+  const rV = Math.atanh(Math.min(0.9999, normV));
+
+  const thetaU = Math.atan2(u.y, u.x);
+  const thetaV = Math.atan2(v.y, v.x);
+
+  const rProd = rU * rV;
+  const thetaProd = thetaU + thetaV;
+
+  const newNorm = Math.tanh(Math.min(3.5, rProd));
+  return {
+    x: newNorm * Math.cos(thetaProd),
+    y: newNorm * Math.sin(thetaProd)
+  };
+}
+
+// Convert Klein point (ky, kz) to 3D Hyperboloid (x, y, z)
+function kleinToHyperboloid(v) {
+  const nSq = v.x * v.x + v.y * v.y;
+  const clampedSq = Math.min(0.985, nSq);
+  const x = 1 / Math.sqrt(1 - clampedSq);
+  return new THREE.Vector3(x, x * v.x, x * v.y);
+}
+
+// ==========================================
+// 3. Three.js Hyperboloid Manifold Construction
+// ==========================================
+
+const maxR = 2.4;
+const radialSegments = 64;
+const heightSegments = 40;
+
+const hypGeom = new THREE.BufferGeometry();
+const vertices = [];
+const uvs = [];
+const indices = [];
+
+for (let i = 0; i <= heightSegments; i++) {
+  const r = (i / heightSegments) * maxR;
+  const x = Math.cosh(r);
+  const radius = Math.sinh(r);
+  for (let j = 0; j <= radialSegments; j++) {
+    const phi = (j / radialSegments) * Math.PI * 2;
+    vertices.push(x, radius * Math.cos(phi), radius * Math.sin(phi));
+    uvs.push(j / radialSegments, i / heightSegments);
+  }
+}
+
+for (let i = 0; i < heightSegments; i++) {
+  for (let j = 0; j < radialSegments; j++) {
+    const a = i * (radialSegments + 1) + j;
+    const b = (i + 1) * (radialSegments + 1) + j;
+    const c = (i + 1) * (radialSegments + 1) + (j + 1);
+    const d = i * (radialSegments + 1) + (j + 1);
+    indices.push(a, b, d);
+    indices.push(b, c, d);
+  }
+}
+
+hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+hypGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+hypGeom.setIndex(indices);
+hypGeom.computeVertexNormals();
+
+const hypMat = new THREE.MeshPhongMaterial({
+  color: 0x132247,
+  emissive: 0x060e22,
+  specular: 0x38bdf8,
+  shininess: 45,
+  transparent: true,
+  opacity: 0.86,
+  side: THREE.DoubleSide
+});
+const hypMesh = new THREE.Mesh(hypGeom, hypMat);
+scene.add(hypMesh);
+
+const wireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.12 });
+scene.add(new THREE.Mesh(hypGeom, wireMat));
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight.position.set(-6, 8, 6);
+scene.add(dirLight);
+
+// Geodesic Curves & Markers on 3D Hyperboloid
+function createMarker(color) {
+  const g = new THREE.SphereGeometry(0.065, 20, 20);
+  const m = new THREE.MeshBasicMaterial({ color });
+  return new THREE.Mesh(g, m);
+}
+
+const markerOrigin = createMarker(0xffffff);
+const markerU = createMarker(0x00f0ff);
+const markerV = createMarker(0x4ade80);
+const markerUV = createMarker(0xf43f5e);
+const markerVU = createMarker(0xfacc15);
+const markerScalar = createMarker(0xc084fc);
+
+scene.add(markerOrigin);
+scene.add(markerU);
+scene.add(markerV);
+scene.add(markerUV);
+scene.add(markerVU);
+scene.add(markerScalar);
+
+// Animated Transport Frame Arrow on Hyperboloid
+const transportArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 0.55, 0xffffff, 0.16, 0.08);
+scene.add(transportArrow);
+
+// Geodesic 3D Tubes on hyperboloid (Thick lit cables with 100% consistent color coding)
+function createTubeMesh(color, radius = 0.024) {
+  const geom = new THREE.BufferGeometry();
+  const mat = new THREE.MeshPhongMaterial({
+    color: color,
+    emissive: color,
+    emissiveIntensity: 0.45,
+    specular: 0xffffff,
+    shininess: 70,
+    transparent: true,
+    opacity: 0.95
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  scene.add(mesh);
+  return mesh;
+}
+
+const tubeU = createTubeMesh(0x00f0ff, 0.024);      // Cyan: P0 -> Pu
+const tubeV = createTubeMesh(0x4ade80, 0.024);      // Green: P0 -> Pv
+const tubeUV = createTubeMesh(0xf43f5e, 0.024);     // Fuchsia: Pu -> Puv
+const tubeVU = createTubeMesh(0xfacc15, 0.022);     // Gold: Pv -> Pvu
+const tubeClose = createTubeMesh(0x64748b, 0.016);  // Slate: Closing geodesic Puv -> P0
+const tubeDefect = createTubeMesh(0xf0abfc, 0.026); // Violet: Thomas precession arc Pvu -> Puv
+const tubeScalar = createTubeMesh(0xc084fc, 0.026); // Purple: Pv -> PsV
+
+function updateTube(mesh, pts, radius = 0.024) {
+  if (!pts || pts.length < 2) {
+    mesh.visible = false;
+    return;
+  }
+  mesh.visible = true;
+  if (mesh.geometry) mesh.geometry.dispose();
+  const curve = new THREE.CatmullRomCurve3(pts);
+  mesh.geometry = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 2), radius, 8, false);
+}
+
+// Sample geodesic arc between two hyperboloid points
+function sampleHyperbolicArc(P1, P2, steps = 30) {
+  const dHyp = Math.acosh(Math.max(1.0, P1.x * P2.x - P1.y * P2.y - P1.z * P2.z));
+  const pts = [];
+  if (dHyp < 1e-4) return [P1.clone(), P2.clone()];
+
+  const sinhD = Math.sinh(dHyp);
+  const coshD = Math.cosh(dHyp);
+  const V = new THREE.Vector3()
+    .copy(P2)
+    .addScaledVector(P1, -coshD)
+    .multiplyScalar(1 / sinhD);
+
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * dHyp;
+    const pt = new THREE.Vector3()
+      .copy(P1).multiplyScalar(Math.cosh(t))
+      .addScaledVector(V, Math.sinh(t));
+    pts.push(pt);
+  }
+  return pts;
+}
+
+// Exact Analytic Parallel Transport along a geodesic segment from A to B
+function transportAlongGeodesic(A, B, W_start, steps = 30) {
+  const d = Math.acosh(Math.max(1.0, A.x * B.x - A.y * B.y - A.z * B.z));
+  const frames = [];
+  if (d < 1e-4) {
+    for (let i = 0; i <= steps; i++) frames.push({ pos: A.clone(), W: W_start.clone() });
+    return frames;
+  }
+
+  const sinhD = Math.sinh(d);
+  const coshD = Math.cosh(d);
+  const U = new THREE.Vector3().copy(B).addScaledVector(A, -coshD).multiplyScalar(1 / sinhD);
+
+  // alpha = <W_start, U>_L = -W.x * U.x + W.y * U.y + W.z * U.z
+  const alpha = -W_start.x * U.x + W_start.y * U.y + W_start.z * U.z;
+  const W_perp = new THREE.Vector3().copy(W_start).addScaledVector(U, -alpha);
+
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * d;
+    const coshT = Math.cosh(t);
+    const sinhT = Math.sinh(t);
+
+    const pos = new THREE.Vector3().copy(A).multiplyScalar(coshT).addScaledVector(U, sinhT);
+    const vel = new THREE.Vector3().copy(A).multiplyScalar(sinhT).addScaledVector(U, coshT);
+    const W = new THREE.Vector3().copy(vel).multiplyScalar(alpha).add(W_perp);
+
+    frames.push({ pos, W });
+  }
+  return frames;
+}
+
+// Compute closed-loop parallel transport frames: P0 -> Pu -> Puv -> P0
+function getParallelTransportFrames(P0, Pu, Puv, Pv, steps = 35) {
+  const dV = Math.acosh(Math.max(1.0, P0.x * Pv.x - P0.y * Pv.y - P0.z * Pv.z));
+  const V0 = (dV > 1e-4)
+    ? new THREE.Vector3().copy(Pv).addScaledVector(P0, -Math.cosh(dV)).multiplyScalar(1 / Math.sinh(dV))
+    : new THREE.Vector3(0, 1, 0);
+
+  // Leg 1: P0 -> Pu
+  const leg1 = transportAlongGeodesic(P0, Pu, V0, steps);
+  const W_at_u = leg1[leg1.length - 1].W;
+
+  // Leg 2: Pu -> Puv
+  const leg2 = transportAlongGeodesic(Pu, Puv, W_at_u, steps);
+  const W_at_uv = leg2[leg2.length - 1].W;
+
+  // Leg 3: Puv -> P0 (closing geodesic)
+  const leg3 = transportAlongGeodesic(Puv, P0, W_at_uv, steps);
+
+  return leg1.concat(leg2).concat(leg3);
+}
+
+// ==========================================
+// 4. 2D Klein-Beltrami Canvas Rendering
+// ==========================================
+
+let dpr = 1;
+let kCenterX = 0;
+let kCenterY = 0;
+let kRadius = 0;
+
+function resizeCanvases() {
+  dpr = window.devicePixelRatio || 1;
+
+  // 3D Left Canvas
+  const w3D = container3D.clientWidth;
+  const h3D = container3D.clientHeight;
+  camera.aspect = w3D / h3D;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w3D, h3D);
+
+  // 2D Right Canvas
+  const rectK = kleinCanvas.getBoundingClientRect();
+  kleinCanvas.width = rectK.width * dpr;
+  kleinCanvas.height = rectK.height * dpr;
+
+  kRadius = Math.min(rectK.width, rectK.height) * 0.42;
+  kCenterX = rectK.width * 0.5;
+  kCenterY = rectK.height * 0.5;
+}
+
+function toKleinCanvas(v) {
+  return {
+    x: kCenterX + v.x * kRadius,
+    y: kCenterY - v.y * kRadius
+  };
+}
+
+function fromKleinCanvas(cx, cy) {
+  return {
+    x: (cx - kCenterX) / kRadius,
+    y: -(cy - kCenterY) / kRadius
+  };
+}
+
+// Draw 2D Klein Disk
+function drawKleinView() {
+  kleinCtx.save();
+  kleinCtx.scale(dpr, dpr);
+
+  const cw = kleinCanvas.width / dpr;
+  const ch = kleinCanvas.height / dpr;
+  kleinCtx.clearRect(0, 0, cw, ch);
+
+  // Boundary circle of Klein disk
+  kleinCtx.save();
+  kleinCtx.beginPath();
+  kleinCtx.arc(kCenterX, kCenterY, kRadius, 0, 2 * Math.PI);
+  kleinCtx.fillStyle = '#0a1024';
+  kleinCtx.fill();
+  kleinCtx.strokeStyle = 'rgba(217, 70, 239, 0.6)';
+  kleinCtx.lineWidth = 2.5 * dpr;
+  kleinCtx.shadowColor = 'rgba(217, 70, 239, 0.5)';
+  kleinCtx.shadowBlur = 16 * dpr;
+  kleinCtx.stroke();
+  kleinCtx.restore();
+
+  // Draw Origin O
+  const cO = toKleinCanvas({ x: 0, y: 0 });
+  kleinCtx.beginPath();
+  kleinCtx.arc(cO.x, cO.y, 4 * dpr, 0, 2 * Math.PI);
+  kleinCtx.fillStyle = '#ffffff';
+  kleinCtx.fill();
+
+  if (currentTab === 0) {
+    // Mode 1: Addition (u ⊕ v vs v ⊕ u)
+    const uv = gyroAdd(vecU, vecV);
+    const vu = gyroAdd(vecV, vecU);
+
+    const cU = toKleinCanvas(vecU);
+    const cV = toKleinCanvas(vecV);
+    const cUV = toKleinCanvas(uv);
+    const cVU = toKleinCanvas(vu);
+
+    // In Klein model, ALL GEODESICS ARE STRAIGHT LINES!
+    // Consistent color coding:
+    // Leg 1A: O -> u (Cyan)
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cU.x, cU.y);
+    kleinCtx.strokeStyle = '#00f0ff';
+    kleinCtx.lineWidth = 2.6 * dpr;
+    kleinCtx.stroke();
+
+    // Leg 1B: u -> (u ⊕ v) (Fuchsia)
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cU.x, cU.y);
+    kleinCtx.lineTo(cUV.x, cUV.y);
+    kleinCtx.strokeStyle = '#f43f5e';
+    kleinCtx.lineWidth = 2.6 * dpr;
+    kleinCtx.stroke();
+
+    // Leg 2A: O -> v (Green)
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cV.x, cV.y);
+    kleinCtx.strokeStyle = '#4ade80';
+    kleinCtx.lineWidth = 2.4 * dpr;
+    kleinCtx.stroke();
+
+    // Leg 2B: v -> (v ⊕ u) (Gold)
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cV.x, cV.y);
+    kleinCtx.lineTo(cVU.x, cVU.y);
+    kleinCtx.strokeStyle = '#facc15';
+    kleinCtx.lineWidth = 2.2 * dpr;
+    kleinCtx.stroke();
+
+    // Closing geodesics from (u ⊕ v) and (v ⊕ u) back to O (Slate dashed)
+    kleinCtx.beginPath();
+    kleinCtx.setLineDash([4, 4]);
+    kleinCtx.moveTo(cUV.x, cUV.y);
+    kleinCtx.lineTo(cO.x, cO.y);
+    kleinCtx.lineTo(cVU.x, cVU.y);
+    kleinCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    kleinCtx.lineWidth = 1.6 * dpr;
+    kleinCtx.stroke();
+    kleinCtx.setLineDash([]);
+
+    // Thomas Precession Defect Angle: strictly minor arc between (u ⊕ v) and (v ⊕ u)
+    const rUV = kleinNorm(uv);
+    const phiUV = Math.atan2(cUV.y - cO.y, cUV.x - cO.x);
+    const phiVU = Math.atan2(cVU.y - cO.y, cVU.x - cO.x);
+    let dPhi = phiVU - phiUV;
+    while (dPhi > Math.PI) dPhi -= 2 * Math.PI;
+    while (dPhi < -Math.PI) dPhi += 2 * Math.PI;
+
+    const absDPhi = Math.abs(dPhi);
+    if (absDPhi > 0.005) {
+      // 1. Compact, elegant angle arc at the origin O (radius ~32px)
+      const rArc = Math.min(34 * dpr, rUV * kRadius * 0.45);
+      if (rArc > 8 * dpr) {
+        // Subtle illuminated sector
+        kleinCtx.beginPath();
+        kleinCtx.moveTo(cO.x, cO.y);
+        kleinCtx.arc(cO.x, cO.y, rArc, phiUV, phiUV + dPhi, dPhi < 0);
+        kleinCtx.closePath();
+        kleinCtx.fillStyle = 'rgba(240, 171, 252, 0.18)';
+        kleinCtx.fill();
+
+        // Focused angle arc
+        kleinCtx.beginPath();
+        kleinCtx.arc(cO.x, cO.y, rArc, phiUV, phiUV + dPhi, dPhi < 0);
+        kleinCtx.strokeStyle = '#f0abfc';
+        kleinCtx.lineWidth = 2.2 * dpr;
+        kleinCtx.stroke();
+
+        // Angle symbol 'ε' at mid-angle
+        const midPhi = phiUV + dPhi * 0.5;
+        const labelR = rArc + 11 * dpr;
+        kleinCtx.font = `600 ${9.5 * dpr}px 'JetBrains Mono', monospace`;
+        kleinCtx.textAlign = 'center';
+        kleinCtx.textBaseline = 'middle';
+        kleinCtx.fillStyle = '#f0abfc';
+        kleinCtx.fillText('ε', cO.x + Math.cos(midPhi) * labelR, cO.y + Math.sin(midPhi) * labelR);
+      }
+
+      // 2. Minor arc connecting (u ⊕ v) and (v ⊕ u) at outer radius (strictly minor arc <= 180°, never global circle!)
+      if (rUV * kRadius > 16 * dpr) {
+        kleinCtx.beginPath();
+        kleinCtx.arc(cO.x, cO.y, rUV * kRadius, phiUV, phiUV + dPhi, dPhi < 0);
+        kleinCtx.strokeStyle = 'rgba(240, 171, 252, 0.75)';
+        kleinCtx.lineWidth = 2.4 * dpr;
+        kleinCtx.stroke();
+      }
+    }
+
+    // Calculate distance between (u ⊕ v) and (v ⊕ u) to prevent label collision
+    const distCollision = Math.hypot(cUV.x - cVU.x, cUV.y - cVU.y);
+    const offUV_Y = (distCollision < 36 * dpr) ? -18 : -10;
+    const offVU_Y = (distCollision < 36 * dpr) ? 22 : 16;
+
+    // Draw Vector Dots with pill labels (Exact match to 3D colors!)
+    drawKleinDot(cU, '#00f0ff', 'u', { offsetX: 12, offsetY: -10, borderColor: '#00f0ff' });
+    drawKleinDot(cV, '#4ade80', 'v', { offsetX: 12, offsetY: 16, borderColor: '#4ade80' });
+    drawKleinDot(cUV, '#f43f5e', 'u ⊕ v', { offsetX: 14, offsetY: offUV_Y, borderColor: '#f43f5e' });
+    drawKleinDot(cVU, '#facc15', 'v ⊕ u', { offsetX: 14, offsetY: offVU_Y, borderColor: '#facc15' });
+
+    // Draw animated transport dot
+    if (isTransporting) {
+      drawTransportDot2D(cO, cU, cUV);
+    }
+  } else if (currentTab === 1) {
+    // Mode 2: Scalar Scaling s ⊗ v (Rapidity Multiplication: stays strictly inside the disk)
+    const sV = gyroScalarMul(scalarS, vecV);
+    const cV = toKleinCanvas(vecV);
+    const cSV = toKleinCanvas(sV);
+
+    // Geodesic ray asymptote extending to boundary horizon
+    const dirX = vecV.x / kleinNorm(vecV);
+    const dirY = vecV.y / kleinNorm(vecV);
+    const cBound = toKleinCanvas({ x: dirX, y: dirY });
+
+    kleinCtx.beginPath();
+    kleinCtx.setLineDash([4, 4]);
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cBound.x, cBound.y);
+    kleinCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    kleinCtx.stroke();
+    kleinCtx.setLineDash([]);
+
+    // Base vector segment (O -> v) in Green
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cV.x, cV.y);
+    kleinCtx.strokeStyle = '#4ade80';
+    kleinCtx.lineWidth = 3.0 * dpr;
+    kleinCtx.stroke();
+
+    // Scaled extension segment (v -> s ⊗ v) in Purple
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cV.x, cV.y);
+    kleinCtx.lineTo(cSV.x, cSV.y);
+    kleinCtx.strokeStyle = '#c084fc';
+    kleinCtx.lineWidth = 3.5 * dpr;
+    kleinCtx.stroke();
+
+    // Dots with matching colors: v (Green), s ⊗ v (Purple)
+    drawKleinDot(cV, '#4ade80', 'v (Base)', { offsetX: -42, offsetY: -8, borderColor: '#4ade80' });
+    drawKleinDot(cSV, '#c084fc', `${scalarS.toFixed(2)} ⊗ v`, { offsetX: 14, offsetY: -12, borderColor: '#c084fc' });
+  } else if (currentTab === 2) {
+    // Mode 3: Complex-like Multiplication u ⊙ v
+    const prod = gyroComplexMul(vecU, vecV);
+    const cU = toKleinCanvas(vecU);
+    const cV = toKleinCanvas(vecV);
+    const cProd = toKleinCanvas(prod);
+
+    // Radii arcs
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cU.x, cU.y);
+    kleinCtx.strokeStyle = '#00f0ff';
+    kleinCtx.lineWidth = 2 * dpr;
+    kleinCtx.stroke();
+
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cV.x, cV.y);
+    kleinCtx.strokeStyle = '#4ade80';
+    kleinCtx.lineWidth = 2 * dpr;
+    kleinCtx.stroke();
+
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cProd.x, cProd.y);
+    kleinCtx.strokeStyle = '#f43f5e';
+    kleinCtx.lineWidth = 3 * dpr;
+    kleinCtx.stroke();
+
+    drawKleinDot(cU, '#00f0ff', 'u (θ₁, r₁)', { offsetX: 12, offsetY: -10, borderColor: '#00f0ff' });
+    drawKleinDot(cV, '#4ade80', 'v (θ₂, r₂)', { offsetX: 12, offsetY: 18, borderColor: '#4ade80' });
+    drawKleinDot(cProd, '#f43f5e', 'u ⊙ v (θ₁+θ₂, r₁·r₂)', { offsetX: 14, offsetY: -14, borderColor: '#f43f5e' });
+  } else if (currentTab === 3) {
+    // Mode 4: Relativistic Velocity in Klein model (minimal, clean)
+    const cV = toKleinCanvas(vecV);
+    const vMag = Math.min(0.999, kleinNorm(vecV));
+    const speedKms = (vMag * 299792).toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+    // Concentric Speed Guide Circles (0.25c, 0.50c, 0.75c)
+    [0.25, 0.50, 0.75].forEach(g => {
+      kleinCtx.beginPath();
+      kleinCtx.setLineDash([2, 4]);
+      kleinCtx.arc(kCenterX, kCenterY, g * kRadius, 0, Math.PI * 2);
+      kleinCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      kleinCtx.stroke();
+      kleinCtx.setLineDash([]);
+      kleinCtx.font = `600 ${9 * dpr}px 'JetBrains Mono', monospace`;
+      kleinCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      kleinCtx.fillText(`${(g * 100).toFixed(0)}% c`, kCenterX + 6 * dpr, kCenterY - g * kRadius + 11 * dpr);
+    });
+
+    // Speed vector from O to v
+    kleinCtx.beginPath();
+    kleinCtx.moveTo(cO.x, cO.y);
+    kleinCtx.lineTo(cV.x, cV.y);
+    kleinCtx.strokeStyle = '#38bdf8';
+    kleinCtx.lineWidth = 3.5 * dpr;
+    kleinCtx.stroke();
+
+    // Boundary circle label
+    kleinCtx.font = `700 ${10.5 * dpr}px 'JetBrains Mono', monospace`;
+    kleinCtx.fillStyle = '#f43f5e';
+    kleinCtx.fillText('Speed of Light: c = 1.0 (Boundary Horizon)', kCenterX - 130 * dpr, kCenterY - kRadius - 10 * dpr);
+
+    // Observer at rest dot
+    drawKleinDot(cO, '#ffffff', 'Observer at Rest (v = 0)', { offsetX: 10, offsetY: 18 });
+
+    // Moving particle dot
+    drawKleinDot(cV, '#38bdf8', `v = ${(vMag).toFixed(2)}c (${speedKms} km/s)`, {
+      offsetX: 14,
+      offsetY: -12,
+      borderColor: '#38bdf8',
+      radius: 7.5
+    });
+  }
+
+  kleinCtx.restore();
+}
+
+function drawKleinDot(c, color, label, opt = {}) {
+  kleinCtx.beginPath();
+  kleinCtx.arc(c.x, c.y, (opt.radius || 6.5) * dpr, 0, 2 * Math.PI);
+  kleinCtx.fillStyle = color;
+  kleinCtx.shadowColor = color;
+  kleinCtx.shadowBlur = 10 * dpr;
+  kleinCtx.fill();
+  kleinCtx.shadowBlur = 0;
+  kleinCtx.strokeStyle = '#ffffff';
+  kleinCtx.lineWidth = 1.8 * dpr;
+  kleinCtx.stroke();
+
+  if (label) {
+    kleinCtx.save();
+    kleinCtx.font = `700 ${10.5 * dpr}px 'JetBrains Mono', monospace`;
+    kleinCtx.textAlign = 'left';
+    kleinCtx.textBaseline = 'middle';
+    const textWidth = kleinCtx.measureText(label).width;
+    const padX = 6 * dpr;
+    const boxH = 19 * dpr;
+
+    const offX = (opt.offsetX !== undefined ? opt.offsetX : 12) * dpr;
+    const offY = (opt.offsetY !== undefined ? opt.offsetY : -8) * dpr;
+
+    const lx = c.x + offX;
+    const ly = c.y + offY;
+
+    // Draw sharp-cornered backdrop
+    kleinCtx.beginPath();
+    kleinCtx.rect(lx - padX, ly - boxH / 2, textWidth + padX * 2, boxH);
+    kleinCtx.fillStyle = 'rgba(10, 16, 35, 0.88)';
+    kleinCtx.fill();
+    kleinCtx.strokeStyle = opt.borderColor || 'rgba(255, 255, 255, 0.22)';
+    kleinCtx.lineWidth = 1.0 * dpr;
+    kleinCtx.stroke();
+
+    // Text label
+    kleinCtx.fillStyle = opt.textColor || '#f8fafc';
+    kleinCtx.fillText(label, lx, ly);
+    kleinCtx.restore();
+  }
+}
+
+function drawTransportDot2D(cO, cU, cUV) {
+  // Animate dot along O -> u -> (u ⊕ v) -> O
+  let pos = { x: 0, y: 0 };
+  let p = transportProgress * 3;
+
+  if (p < 1) {
+    pos.x = cO.x + (cU.x - cO.x) * p;
+    pos.y = cO.y + (cU.y - cO.y) * p;
+  } else if (p < 2) {
+    const t = p - 1;
+    pos.x = cU.x + (cUV.x - cU.x) * t;
+    pos.y = cU.y + (cUV.y - cU.y) * t;
+  } else {
+    const t = p - 2;
+    pos.x = cUV.x + (cO.x - cUV.x) * t;
+    pos.y = cUV.y + (cO.y - cUV.y) * t;
+  }
+
+  kleinCtx.beginPath();
+  kleinCtx.arc(pos.x, pos.y, 8.5 * dpr, 0, 2 * Math.PI);
+  kleinCtx.fillStyle = '#ffffff';
+  kleinCtx.shadowColor = '#00f0ff';
+  kleinCtx.shadowBlur = 14 * dpr;
+  kleinCtx.fill();
+}
+
+// ==========================================
+// 5. Synchronize 3D Hyperboloid View
+// ==========================================
+
+function update3DScene() {
+  const P0 = new THREE.Vector3(1, 0, 0);
+  markerOrigin.position.copy(P0);
+
+  const Pu = kleinToHyperboloid(vecU);
+  markerU.position.copy(Pu);
+
+  const Pv = kleinToHyperboloid(vecV);
+  markerV.position.copy(Pv);
+
+  if (currentTab === 0) {
+    markerOrigin.visible = true;
+    markerU.visible = true;
+    markerV.visible = true;
+    markerUV.visible = true;
+    markerVU.visible = true;
+    markerScalar.visible = false;
+
+    const uv = gyroAdd(vecU, vecV);
+    const Puv = kleinToHyperboloid(uv);
+    markerUV.position.copy(Puv);
+
+    const vu = gyroAdd(vecV, vecU);
+    const Pvu = kleinToHyperboloid(vu);
+    markerVU.position.copy(Pvu);
+
+    // Thick 3D Geodesic Tubes on Hyperboloid (100% color match to 2D!):
+    // 1. Leg 1A: P0 -> Pu (Cyan)
+    const arcU = sampleHyperbolicArc(P0, Pu, 25);
+    updateTube(tubeU, arcU, 0.024);
+
+    // 2. Leg 1B: Pu -> Puv (Fuchsia)
+    const arcUV = sampleHyperbolicArc(Pu, Puv, 25);
+    updateTube(tubeUV, arcUV, 0.024);
+
+    // 3. Leg 2A: P0 -> Pv (Green)
+    const arcV = sampleHyperbolicArc(P0, Pv, 25);
+    updateTube(tubeV, arcV, 0.024);
+
+    // 4. Leg 2B: Pv -> Pvu (Gold)
+    const arcVU = sampleHyperbolicArc(Pv, Pvu, 25);
+    updateTube(tubeVU, arcVU, 0.022);
+
+    // 5. Closing geodesic: Puv -> P0 (Slate)
+    const arcClose = sampleHyperbolicArc(Puv, P0, 25);
+    updateTube(tubeClose, arcClose, 0.016);
+
+    // 6. Precession Defect Arc between Pvu and Puv (Violet)
+    const arcDefect = sampleHyperbolicArc(Pvu, Puv, 16);
+    updateTube(tubeDefect, arcDefect, 0.026);
+
+    tubeScalar.visible = false;
+
+    // Update parallel-transported arrow on 3D hyperboloid
+    if (isTransporting) {
+      transportProgress = (transportProgress + 0.005) % 1.0;
+      const frames = getParallelTransportFrames(P0, Pu, Puv, Pv, 35);
+      const idx = Math.min(frames.length - 1, Math.floor(transportProgress * frames.length));
+      const curFrame = frames[idx];
+
+      transportArrow.position.copy(curFrame.pos);
+      // Tangent vector direction in 3D Euclidean space
+      const dir3D = new THREE.Vector3(curFrame.W.x, curFrame.W.y, curFrame.W.z).normalize();
+      transportArrow.setDirection(dir3D);
+      transportArrow.setLength(0.55, 0.16, 0.08);
+      transportArrow.visible = true;
+    } else {
+      transportArrow.visible = false;
+    }
+
+    // Update HUD
+    const rU = Math.atanh(kleinNorm(vecU));
+    const rV = Math.atanh(kleinNorm(vecV));
+    const angUV = Math.atan2(uv.y, uv.x);
+    const angVU = Math.atan2(vu.y, vu.x);
+    let defectDeg = (Math.abs(angUV - angVU) * 180) / Math.PI;
+    if (defectDeg > 180) defectDeg = 360 - defectDeg;
+
+    hudOpName.innerText = 'Gyro-Addition';
+    hudDefectPill.innerText = `Defect: ${defectDeg.toFixed(1)}°`;
+    hudLabel1.innerText = 'Vector u';
+    hudVal1.innerText = `r = ${rU.toFixed(2)}`;
+    hudLabel2.innerText = 'Vector v';
+    hudVal2.innerText = `r = ${rV.toFixed(2)}`;
+    hudDesc.innerHTML = `
+      In hyperbolic space, <b>u ⊕ v ≠ v ⊕ u</b>! They differ by a rotation called <b>Thomas precession</b>, which equals the parallel transport defect around the geodesic triangle.
+    `;
+    hudLegend.style.display = 'flex';
+  } else if (currentTab === 1) {
+    // Mode 2: Scalar Multiplication (Rapidity Scaling)
+    markerU.visible = false;
+    markerV.visible = true;
+    markerScalar.visible = true;
+    markerUV.visible = false;
+    markerVU.visible = false;
+    transportArrow.visible = false;
+
+    const sV = gyroScalarMul(scalarS, vecV);
+    const PsV = kleinToHyperboloid(sV);
+    markerScalar.position.copy(PsV);
+
+    // Base vector tube P0 -> Pv in Green
+    const arcBase = sampleHyperbolicArc(P0, Pv, 30);
+    updateTube(tubeV, arcBase, 0.026);
+
+    // Scaled extension tube Pv -> PsV in Purple
+    const arcExt = sampleHyperbolicArc(Pv, PsV, 35);
+    updateTube(tubeScalar, arcExt, 0.028);
+
+    tubeU.visible = false;
+    tubeUV.visible = false;
+    tubeVU.visible = false;
+    tubeClose.visible = false;
+    tubeDefect.visible = false;
+
+    const rV = Math.atanh(kleinNorm(vecV));
+    const rScaled = rV * scalarS;
+
+    hudOpName.innerText = 'Scalar Multiplication';
+    hudDefectPill.innerText = `Rapidity: ${Math.abs(rScaled).toFixed(2)}`;
+    hudLabel1.innerText = 'Base Vector v (Green)';
+    hudVal1.innerText = `ξ = ${rV.toFixed(2)}`;
+    hudLabel2.innerText = 'Scaled s ⊗ v (Purple)';
+    hudVal2.innerText = `s·ξ = ${rScaled.toFixed(2)}`;
+    hudDesc.innerHTML = `
+      Scalar multiplication <b>s ⊗ v</b> scales rapidity linearly (<b>ξ_new = s · ξ</b>). In the Klein model, projected velocity is <b>tanh(s · artanh(v))</b>. It asymptotically approaches the light-speed boundary, but <i>can never leave the disk</i>!
+    `;
+    hudLegend.style.display = 'none';
+  } else if (currentTab === 2) {
+    markerU.visible = true;
+    markerV.visible = true;
+    markerUV.visible = true;
+    markerVU.visible = false;
+    markerScalar.visible = false;
+    transportArrow.visible = false;
+
+    const prod = gyroComplexMul(vecU, vecV);
+    const Pprod = kleinToHyperboloid(prod);
+    markerUV.position.copy(Pprod);
+
+    const arcU = sampleHyperbolicArc(P0, Pu, 30);
+    const arcV = sampleHyperbolicArc(P0, Pv, 30);
+    const arcProd = sampleHyperbolicArc(P0, Pprod, 30);
+    updateTube(tubeU, arcU, 0.024);
+    updateTube(tubeV, arcV, 0.024);
+    updateTube(tubeUV, arcProd, 0.028);
+    tubeVU.visible = false;
+    tubeClose.visible = false;
+    tubeDefect.visible = false;
+    tubeScalar.visible = false;
+
+    const rU = Math.atanh(kleinNorm(vecU));
+    const rV = Math.atanh(kleinNorm(vecV));
+    const thU = (Math.atan2(vecU.y, vecU.x) * 180 / Math.PI + 360) % 360;
+    const thV = (Math.atan2(vecV.y, vecV.x) * 180 / Math.PI + 360) % 360;
+
+    hudOpName.innerText = 'Gyro-Multiplication';
+    hudDefectPill.innerText = `Prod r: ${(rU * rV).toFixed(2)}`;
+    hudLabel1.innerText = 'Vector u';
+    hudVal1.innerText = `r=${rU.toFixed(2)}, θ=${thU.toFixed(0)}°`;
+    hudLabel2.innerText = 'Vector v';
+    hudVal2.innerText = `r=${rV.toFixed(2)}, θ=${thV.toFixed(0)}°`;
+    hudDesc.innerHTML = `
+      <b>Hyperbolic Gyro-Multiplication:</b> Analogue to complex multiplication in polar form: hyperbolic magnitudes multiply (<b>r = r₁ · r₂</b>) while polar orientation angles add (<b>θ = θ₁ + θ₂</b>).
+    `;
+    hudLegend.style.display = 'none';
+  } else if (currentTab === 3) {
+    // Mode 4: Relativistic Velocity
+    markerU.visible = false;
+    markerV.visible = true;
+    markerUV.visible = false;
+    markerVU.visible = false;
+    markerScalar.visible = false;
+    transportArrow.visible = false;
+
+    const Pv = kleinToHyperboloid(vecV);
+    markerV.position.copy(Pv);
+
+    // Hyperbolic arc from origin to Pv in Sky Blue
+    const arcRel = sampleHyperbolicArc(P0, Pv, 35);
+    updateTube(tubeV, arcRel, 0.028);
+    tubeU.visible = false;
+    tubeUV.visible = false;
+    tubeVU.visible = false;
+    tubeClose.visible = false;
+    tubeDefect.visible = false;
+    tubeScalar.visible = false;
+
+    const vMag = Math.min(0.999, kleinNorm(vecV));
+    const gammaFactor = 1 / Math.sqrt(Math.max(1e-6, 1 - vMag * vMag));
+    const rapidity = Math.atanh(vMag);
+
+    hudOpName.innerText = 'Relativistic Velocity';
+    hudDefectPill.innerText = `v = ${(vMag * 100).toFixed(1)}% c`;
+    hudLabel1.innerText = 'Speed v/c (Klein Radius)';
+    hudVal1.innerText = `${vMag.toFixed(3)} c`;
+    hudLabel2.innerText = 'Lorentz Factor γ';
+    hudVal2.innerText = `γ = ${gammaFactor.toFixed(2)}`;
+    hudDesc.innerHTML = `
+      <b>In the Klein model, Euclidean vector distance directly equals real relativistic velocity v/c!</b> The boundary circle is the cosmic speed limit (c). No matter how many velocities you add or boosts you apply, the vector can never reach or exceed the boundary.
+    `;
+    hudLegend.style.display = 'none';
+  }
+}
+
+// ==========================================
+// 6. Interactive Dragging in Klein Canvas
+// ==========================================
+
+function getKleinMousePos(e) {
+  const rect = kleinCanvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+kleinCanvas.addEventListener('mousedown', (e) => {
+  const m = getKleinMousePos(e);
+  const cU = toKleinCanvas(vecU);
+  const cV = toKleinCanvas(vecV);
+
+  const distU = Math.hypot(m.x - cU.x, m.y - cU.y);
+  const distV = Math.hypot(m.x - cV.x, m.y - cV.y);
+
+  if (distU < 15) {
+    isDraggingU = true;
+  } else if (distV < 15) {
+    isDraggingV = true;
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDraggingU && !isDraggingV) return;
+
+  const m = getKleinMousePos(e);
+  const p = fromKleinCanvas(m.x, m.y);
+  const norm = Math.hypot(p.x, p.y);
+  const maxAllowed = currentTab === 3 ? 0.992 : 0.88;
+  const clampedNorm = Math.min(maxAllowed, norm);
+  const ang = Math.atan2(p.y, p.x);
+
+  const clampedVec = {
+    x: clampedNorm * Math.cos(ang),
+    y: clampedNorm * Math.sin(ang)
+  };
+
+  if (isDraggingU) {
+    vecU = clampedVec;
+  } else if (isDraggingV) {
+    vecV = clampedVec;
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  isDraggingU = false;
+  isDraggingV = false;
+});
+
+// Controls & Tab Switching
+function switchTab(index) {
+  currentTab = index;
+  tabAddition.classList.toggle('active', index === 0);
+  tabScalar.classList.toggle('active', index === 1);
+  tabMult.classList.toggle('active', index === 2);
+  tabRelativity.classList.toggle('active', index === 3);
+
+  ctrlAddition.style.display = index === 0 ? 'flex' : 'none';
+  ctrlScalar.style.display = index === 1 ? 'flex' : 'none';
+  ctrlMult.style.display = index === 2 ? 'flex' : 'none';
+  ctrlRelativity.style.display = index === 3 ? 'flex' : 'none';
+  if (gyroHud) gyroHud.style.display = index === 0 ? '' : 'none';
+
+  resizeCanvases();
+  update3DScene();
+}
+
+tabAddition.addEventListener('click', () => switchTab(0));
+tabScalar.addEventListener('click', () => switchTab(1));
+tabMult.addEventListener('click', () => switchTab(2));
+tabRelativity.addEventListener('click', () => switchTab(3));
+
+btnRel50.addEventListener('click', () => { vecV = { x: 0.50, y: 0.0 }; update3DScene(); });
+btnRel80.addEventListener('click', () => { vecV = { x: 0.80, y: 0.0 }; update3DScene(); });
+btnRel95.addEventListener('click', () => { vecV = { x: 0.95, y: 0.0 }; update3DScene(); });
+btnRel99.addEventListener('click', () => { vecV = { x: 0.99, y: 0.0 }; update3DScene(); });
+
+// Event Listeners
+btnToggleHud.addEventListener('click', () => {
+  isHudCollapsed = !isHudCollapsed;
+  gyroHud.classList.toggle('collapsed', isHudCollapsed);
+  btnToggleHud.innerText = isHudCollapsed ? '[ + ] Info' : '[ − ]';
+});
+
+btnAutoScalar.addEventListener('click', () => {
+  autoScalarActive = !autoScalarActive;
+  btnAutoScalar.classList.toggle('active', autoScalarActive);
+  btnAutoScalar.innerText = autoScalarActive ? 'Auto: ON' : 'Auto: OFF';
+});
+
+scalarSlider.addEventListener('input', (e) => {
+  autoScalarActive = false;
+  btnAutoScalar.classList.remove('active');
+  btnAutoScalar.innerText = 'Auto: OFF';
+  scalarS = parseFloat(e.target.value);
+  scalarVal.innerText = `${scalarS.toFixed(2)}×`;
+});
+
+btnTransport.addEventListener('click', () => {
+  isTransporting = !isTransporting;
+  btnTransport.classList.toggle('active', isTransporting);
+});
+
+btnReset.addEventListener('click', () => {
+  vecU = { x: 0.38, y: 0.22 };
+  vecV = { x: -0.15, y: 0.44 };
+  scalarS = 1.5;
+  scalarSlider.value = 1.5;
+  scalarVal.innerText = '1.50×';
+  autoScalarActive = true;
+  btnAutoScalar.classList.add('active');
+  btnAutoScalar.innerText = 'Auto: ON';
+  camera.position.set(0.8, 2.6, 4.0);
+  controls.target.set(1.4, 0, 0);
+  controls.update();
+});
+
+window.addEventListener('resize', resizeCanvases);
+
+// Animation Loop
+function animate() {
+  requestAnimationFrame(animate);
+
+  // Auto oscillate scalar factor s in Mode 1
+  if (currentTab === 1 && autoScalarActive && !isDraggingV) {
+    scalarTime += 0.016;
+    scalarS = 1.35 + 0.95 * Math.sin(scalarTime);
+    scalarSlider.value = scalarS.toFixed(2);
+    scalarVal.innerText = `${scalarS.toFixed(2)}×`;
+  }
+
+  controls.update();
+  update3DScene();
+  drawKleinView();
+
+  renderer.render(scene, camera);
+}
+
+// Start
+resizeCanvases();
+animate();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,520 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>xy = 1 vs xyz = 1: Intuition Breakdown — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+    /* Left: 2D xy = 1 Canvas */
+    #left-wrap {
+      position: relative;
+      width: 48%;
+      height: 100%;
+      border-right: 1px solid var(--border-subtle);
+    }
+    #left-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    /* Right: 3D xyz = 1 Three.js WebGL */
+    #right-wrap {
+      position: relative;
+      width: 52%;
+      height: 100%;
+    }
+    #right-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Titles Overlay */
+    .view-header {
+      position: absolute;
+      top: 20px;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .view-header-left {
+      left: 24px;
+    }
+    .view-header-right {
+      left: 24px;
+    }
+    .view-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .view-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 3px;
+    }
+    .tag-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Left 2D Badge */
+    #left-badge {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      z-index: 5;
+      pointer-events: none;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 8px 14px;
+    }
+    #left-badge-val {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--math-euclidean);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 8px 18px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 110px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .val-readout {
+      min-width: 40px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--math-euclidean);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-spacelike);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Left View: 2D xy = 1 -->
+    <div id="left-wrap">
+      <canvas id="left-canvas"></canvas>
+      <div class="view-header view-header-left">
+        <div class="view-title">
+          2D: xy = 1
+          <span class="tag-pill" style="background:color-mix(in srgb, var(--math-euclidean) 15%, transparent); border:1px solid color-mix(in srgb, var(--math-euclidean) 40%, transparent); color:var(--math-euclidean);">Quadric (Degree 2)</span>
+        </div>
+      </div>
+
+      <div id="left-badge">
+        <div id="left-badge-val">Area = x · y = 1.00</div>
+      </div>
+    </div>
+
+    <!-- Right View: 3D xyz = 1 -->
+    <div id="right-wrap">
+      <div id="right-canvas"></div>
+      <div class="view-header view-header-right">
+        <div class="view-title">
+          3D: xyz = 1
+          <span class="tag-pill" style="background:color-mix(in srgb, var(--math-spacelike) 15%, transparent); border:1px solid color-mix(in srgb, var(--math-spacelike) 40%, transparent); color:var(--math-spacelike);">Cubic (Degree 3)</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  let isPlaying = true;
+  let sliceZ = 1.0;
+  let sliceDir = 1;
+  let pointT = 1.2; // parameter for point on 2D curve
+
+  // --------------------------------------------------------------------------
+  // LEFT VIEW: 2D xy = 1 (Canvas 2D)
+  // --------------------------------------------------------------------------
+  const leftCanvas = document.getElementById('left-canvas');
+  const leftCtx = leftCanvas.getContext('2d');
+
+  function resizeLeftCanvas() {
+    const rect = document.getElementById('left-wrap').getBoundingClientRect();
+    leftCanvas.width = rect.width * (window.devicePixelRatio || 1);
+    leftCanvas.height = rect.height * (window.devicePixelRatio || 1);
+  }
+  window.addEventListener('resize', resizeLeftCanvas);
+  resizeLeftCanvas();
+
+  function draw2DView() {
+    const w = leftCanvas.width;
+    const h = leftCanvas.height;
+    leftCtx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2 + 10;
+    const scale = Math.min(w, h) * 0.13; // pixels per unit
+
+    // Grid
+    leftCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    leftCtx.lineWidth = 1;
+    for (let x = -6; x <= 6; x++) {
+      leftCtx.beginPath(); leftCtx.moveTo(cx + x * scale, 0); leftCtx.lineTo(cx + x * scale, h); leftCtx.stroke();
+    }
+    for (let y = -6; y <= 6; y++) {
+      leftCtx.beginPath(); leftCtx.moveTo(0, cy - y * scale); leftCtx.lineTo(w, cy - y * scale); leftCtx.stroke();
+    }
+
+    // Axes
+    leftCtx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    leftCtx.lineWidth = 1.5;
+    leftCtx.beginPath(); leftCtx.moveTo(0, cy); leftCtx.lineTo(w, cy); leftCtx.stroke();
+    leftCtx.beginPath(); leftCtx.moveTo(cx, 0); leftCtx.lineTo(cx, h); leftCtx.stroke();
+
+    // Asymptotes highlight (x = 0 and y = 0)
+    leftCtx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+    leftCtx.lineWidth = 1.5;
+    leftCtx.setLineDash([6, 6]);
+    leftCtx.beginPath(); leftCtx.moveTo(0, cy); leftCtx.lineTo(w, cy); leftCtx.stroke();
+    leftCtx.beginPath(); leftCtx.moveTo(cx, 0); leftCtx.lineTo(cx, h); leftCtx.stroke();
+    leftCtx.setLineDash([]);
+
+    // Draw xy = 1 Curve
+    // Branch 1: x > 0
+    leftCtx.strokeStyle = '#38bdf8';
+    leftCtx.lineWidth = 3.0;
+    leftCtx.shadowColor = '#38bdf8';
+    leftCtx.shadowBlur = 12;
+    leftCtx.beginPath();
+    let first = true;
+    for (let x = 0.2; x <= 5.5; x += 0.02) {
+      const y = 1.0 / x;
+      const px = cx + x * scale;
+      const py = cy - y * scale;
+      first ? (leftCtx.moveTo(px, py), first = false) : leftCtx.lineTo(px, py);
+    }
+    leftCtx.stroke();
+
+    // Branch 2: x < 0
+    leftCtx.beginPath();
+    first = true;
+    for (let x = -5.5; x <= -0.2; x += 0.02) {
+      const y = 1.0 / x;
+      const px = cx + x * scale;
+      const py = cy - y * scale;
+      first ? (leftCtx.moveTo(px, py), first = false) : leftCtx.lineTo(px, py);
+    }
+    leftCtx.stroke();
+    leftCtx.shadowBlur = 0;
+
+    // Moving Point P on xy = 1
+    const pxVal = pointT;
+    const pyVal = 1.0 / pxVal;
+    const pxScreen = cx + pxVal * scale;
+    const pyScreen = cy - pyVal * scale;
+
+    // Shaded Rectangle (Area = x * y = 1)
+    leftCtx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    leftCtx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+    leftCtx.lineWidth = 1.2;
+    leftCtx.fillRect(cx, cy - pyVal * scale, pxVal * scale, pyVal * scale);
+    leftCtx.strokeRect(cx, cy - pyVal * scale, pxVal * scale, pyVal * scale);
+
+    // Point P
+    leftCtx.fillStyle = '#fff';
+    leftCtx.shadowColor = '#38bdf8';
+    leftCtx.shadowBlur = 14;
+    leftCtx.beginPath(); leftCtx.arc(pxScreen, pyScreen, 5, 0, Math.PI * 2); leftCtx.fill();
+    leftCtx.shadowBlur = 0;
+
+    // Point Coordinates
+    leftCtx.fillStyle = '#38bdf8';
+    leftCtx.font = '11px "JetBrains Mono", monospace';
+    leftCtx.fillText(`P(${pxVal.toFixed(2)}, ${pyVal.toFixed(2)})`, pxScreen + 10, pyScreen - 10);
+  }
+
+  // --------------------------------------------------------------------------
+  // RIGHT VIEW: 3D xyz = 1 (Three.js WebGL)
+  // --------------------------------------------------------------------------
+  const rightContainer = document.getElementById('right-canvas');
+  const rw = rightContainer.clientWidth || 640;
+  const rh = rightContainer.clientHeight || 720;
+
+  const scene3D = new THREE.Scene();
+  const camera3D = new THREE.PerspectiveCamera(42, rw / rh, 0.1, 100);
+  camera3D.position.set(6.6, 5.4, 5.8);
+
+  const renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer3D.setSize(rw, rh);
+  renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  rightContainer.appendChild(renderer3D.domElement);
+
+  const controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+  controls3D.enableDamping = true;
+  controls3D.dampingFactor = 0.05;
+  controls3D.target.set(0, 0, 0);
+
+  function reset3DView() {
+    camera3D.position.set(6.6, 5.4, 5.8);
+    controls3D.target.set(0, 0, 0);
+    controls3D.update();
+  }
+
+  window.addEventListener('resize', () => {
+    const nrw = rightContainer.clientWidth;
+    const nrh = rightContainer.clientHeight;
+    camera3D.aspect = nrw / nrh;
+    camera3D.updateProjectionMatrix();
+    renderer3D.setSize(nrw, nrh);
+  });
+
+  // Lighting
+  scene3D.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.3);
+  dirLight1.position.set(7, 9, 8);
+  scene3D.add(dirLight1);
+  const dirLight2 = new THREE.DirectionalLight(0xf43f5e, 0.9);
+  dirLight2.position.set(-7, -8, -5);
+  scene3D.add(dirLight2);
+
+  // Coordinate Planes & Axes
+  const axisGroup = new THREE.Group();
+  scene3D.add(axisGroup);
+  const axisMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+  axisGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-4.8,0,0), new THREE.Vector3(4.8,0,0)]), axisMat));
+  axisGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-4.8,0), new THREE.Vector3(0,4.8,0)]), axisMat));
+  axisGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,-4.8), new THREE.Vector3(0,0,4.8)]), axisMat));
+
+  // Build the 4 Octant Sheets of xyz = 1
+  // Parameterized with 3-fold symmetric log coordinates:
+  // u = r*cos(a), v = r*sin(a)
+  // x = exp(u), y = exp(v), z = exp(-u-v)  =>  xyz = 1
+  const octantGroup = new THREE.Group();
+  scene3D.add(octantGroup);
+
+  const octantDefs = [
+    { sx: 1, sy: 1, sz: 1, color: 0x38bdf8 },
+    { sx: 1, sy: -1, sz: -1, color: 0xf43f5e },
+    { sx: -1, sy: 1, sz: -1, color: 0xf43f5e },
+    { sx: -1, sy: -1, sz: 1, color: 0x38bdf8 }
+  ];
+
+  const radSteps = 28;
+  const angSteps = 60;
+  const maxRadius = 1.32;
+
+  octantDefs.forEach((def) => {
+    const geom = new THREE.BufferGeometry();
+    const pos = [];
+    const indices = [];
+
+    for (let i = 0; i <= radSteps; i++) {
+      const r = (i / radSteps) * maxRadius;
+      for (let j = 0; j <= angSteps; j++) {
+        const a = (j / angSteps) * Math.PI * 2;
+        const u = r * Math.cos(a);
+        const v = r * Math.sin(a);
+        const x = def.sx * Math.exp(u);
+        const y = def.sy * Math.exp(v);
+        const z = def.sz * Math.exp(-u - v);
+        pos.push(x, y, z);
+      }
+    }
+
+    for (let i = 0; i < radSteps; i++) {
+      for (let j = 0; j < angSteps; j++) {
+        const a = i * (angSteps + 1) + j;
+        const b = (i + 1) * (angSteps + 1) + j;
+        const c = (i + 1) * (angSteps + 1) + (j + 1);
+        const d = i * (angSteps + 1) + (j + 1);
+        indices.push(a, b, d);
+        indices.push(b, c, d);
+      }
+    }
+
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setIndex(indices);
+    geom.computeVertexNormals();
+
+    const mat = new THREE.MeshPhongMaterial({
+      color: def.color,
+      emissive: def.color === 0x38bdf8 ? 0x071e3d : 0x3a0614,
+      specular: 0xffffff,
+      shininess: 45,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(geom, mat);
+    octantGroup.add(mesh);
+
+    // Wireframe contours showing the 3 curving sides
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: def.color,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.15
+    });
+    octantGroup.add(new THREE.Mesh(geom, wireMat));
+  });
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls3D.update();
+
+    // Gentle motion of point on 2D curve
+    pointT = 1.3 + Math.sin(Date.now() * 0.0015) * 0.7;
+    draw2DView();
+
+    renderer3D.render(scene3D, camera3D);
+  }
+  animate();
+</script>
+
+</body>
+</html>

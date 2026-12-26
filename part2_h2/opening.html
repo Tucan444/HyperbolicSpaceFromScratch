@@ -1,0 +1,412 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Hyperbolic Plane — H² • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js for 3D Hyperboloid ambient background -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #bg-webgl {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    /* Hero Slide Content */
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 0 40px;
+      max-width: 960px;
+      backdrop-filter: blur(2px);
+    }
+
+    /* Chapter Badge */
+    .chapter-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-hyperbolic) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 40%, transparent);
+      color: var(--math-hyperbolic);
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 22px;
+      box-shadow: none;
+    }
+    .chapter-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+
+    /* Main Title */
+    .hero-title {
+      font-size: clamp(48px, 6.2vw, 84px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--text-primary);
+      margin-bottom: 16px;
+      text-shadow: none;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 14px;
+    }
+    .hero-title span.grad {
+      background: linear-gradient(135deg, var(--text-primary) 20%, var(--math-hyperbolic) 55%, var(--math-euclidean) 80%, var(--math-complex) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-title sup {
+      font-size: 0.55em;
+      font-weight: 700;
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+      letter-spacing: 0;
+    }
+
+    /* Subtitle Project Name */
+    .hero-subtitle {
+      font-size: clamp(20px, 2.3vw, 30px);
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+      text-shadow: none;
+    }
+
+    /* Tagline / Explanatory Descriptor */
+    .hero-tagline {
+      font-size: clamp(13px, 1.2vw, 16px);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      max-width: 780px;
+      line-height: 1.6;
+      margin-bottom: 36px;
+      text-shadow: none;
+    }
+
+    /* Action / Start Presentation Button */
+    .start-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-hyperbolic) 25%, transparent) 0%, color-mix(in srgb, var(--math-euclidean) 25%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+      padding: 14px 34px;
+      border-radius: var(--radius-xs);
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      box-shadow: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .start-btn:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-hyperbolic) 40%, transparent) 0%, color-mix(in srgb, var(--math-euclidean) 40%, transparent) 100%);
+      border-color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .start-btn svg {
+      transition: transform 0.2s ease;
+    }
+    .start-btn:hover svg {
+      transform: translateX(4px);
+    }
+
+    /* Keybind Hint */
+    .key-hint {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    kbd {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 2px 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="bg-webgl"></div>
+
+    <div class="hero-content">
+      <div class="chapter-badge">
+        <span class="chapter-dot"></span>
+        Chapter 2 &nbsp;•&nbsp; The Hyperbolic Plane
+      </div>
+
+      <h1 class="hero-title">
+        <span class="grad">Hyperboloids</span> <sup>H²</sup>
+      </h1>
+
+      <div class="hero-subtitle">
+        Hyperbolic Space from Scratch
+      </div>
+
+      <p class="hero-tagline">
+        Hyperbolic Space ℍ² &nbsp;•&nbsp; The 3D Hyperboloid Sheet &nbsp;•&nbsp; Geodesics
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script for Chapter 2 -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 3D Ambient Hyperboloid in Hyperbolic Space R^(2,1)
+  const container = document.getElementById('bg-webgl');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+  camera.position.set(0, -3.2, 2.6);
+  camera.lookAt(0, 0, 1.3);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Group for rotating ambient scene
+  const rootGroup = new THREE.Group();
+  scene.add(rootGroup);
+
+  // 1. Hyperboloid Upper Sheet: z = sqrt(1 + x^2 + y^2)
+  // Parametric: x = sinh(r) cos(phi), y = sinh(r) sin(phi), z = cosh(r)
+  const rSteps = 36;
+  const phiSteps = 64;
+  const maxR = 1.6;
+
+  const positions = [];
+  const indices = [];
+
+  for (let i = 0; i <= rSteps; i++) {
+    const r = (i / rSteps) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    for (let j = 0; j <= phiSteps; j++) {
+      const phi = (j / phiSteps) * Math.PI * 2;
+      const x = sinhR * Math.cos(phi);
+      const y = sinhR * Math.sin(phi);
+      const z = coshR;
+      positions.push(x, y, z);
+    }
+  }
+
+  for (let i = 0; i < rSteps; i++) {
+    for (let j = 0; j < phiSteps; j++) {
+      const a = i * (phiSteps + 1) + j;
+      const b = (i + 1) * (phiSteps + 1) + j;
+      const c = (i + 1) * (phiSteps + 1) + (j + 1);
+      const d = i * (phiSteps + 1) + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const hypGeom = new THREE.BufferGeometry();
+  hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  hypGeom.setIndex(indices);
+  hypGeom.computeVertexNormals();
+
+  // Translucent glowing material
+  const hypMat = new THREE.MeshPhongMaterial({
+    color: 0x1e3a8a,
+    emissive: 0x0c2552,
+    specular: 0x38bdf8,
+    shininess: 60,
+    transparent: true,
+    opacity: 0.38,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const hypMesh = new THREE.Mesh(hypGeom, hypMat);
+  rootGroup.add(hypMesh);
+
+  // Wireframe grid lines (concentric latitude rings on the hyperboloid)
+  for (let i = 1; i <= 8; i++) {
+    const r = (i / 8) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    const pts = [];
+    for (let j = 0; j <= 80; j++) {
+      const phi = (j / 80) * Math.PI * 2;
+      pts.push(new THREE.Vector3(sinhR * Math.cos(phi), sinhR * Math.sin(phi), coshR));
+    }
+    const lineGeom = new THREE.BufferGeometry().setFromPoints(pts);
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.28 + (i === 1 ? 0.4 : 0.0)
+    });
+    const ringLine = new THREE.Line(lineGeom, lineMat);
+    rootGroup.add(ringLine);
+  }
+
+  // Geodesic Curves on the Hyperboloid (Intersection with planes through origin)
+  function createGeodesic(normal, color, opacity) {
+    const pts = [];
+    // Geodesic parameter: gamma(t) = v0 cosh(t) + v1 sinh(t)
+    // where <v0, v0> = -1, <v1, v1> = 1, <v0, v1> = 0
+    // Let apex (0, 0, 1) be v0
+    const v0 = new THREE.Vector3(0, 0, 1);
+    const v1 = new THREE.Vector3(Math.cos(normal), Math.sin(normal), 0);
+    for (let t = -1.5; t <= 1.5; t += 0.05) {
+      const p = new THREE.Vector3()
+        .addScaledVector(v0, Math.cosh(t))
+        .addScaledVector(v1, Math.sinh(t));
+      pts.push(p);
+    }
+    const geom = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity, linewidth: 2 });
+    return new THREE.Line(geom, mat);
+  }
+
+  rootGroup.add(createGeodesic(0, 0x4dffc3, 0.75));
+  rootGroup.add(createGeodesic(Math.PI / 3, 0xfbbf24, 0.65));
+  rootGroup.add(createGeodesic(2 * Math.PI / 3, 0xf43f5e, 0.65));
+
+  // Light Cone boundary (asymptote cone: z = sqrt(x^2 + y^2))
+  for (let zVal = 0.5; zVal <= 2.2; zVal += 0.4) {
+    const conePts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      conePts.push(new THREE.Vector3(zVal * Math.cos(phi), zVal * Math.sin(phi), zVal));
+    }
+    const cGeom = new THREE.BufferGeometry().setFromPoints(conePts);
+    const cMat = new THREE.LineDashedMaterial({
+      color: 0xfbbf24,
+      dashSize: 0.1,
+      gapSize: 0.08,
+      transparent: true,
+      opacity: 0.18
+    });
+    const cLine = new THREE.Line(cGeom, cMat);
+    cLine.computeLineDistances();
+    rootGroup.add(cLine);
+  }
+
+  // Apex Marker (0, 0, 1) - The origin of hyperbolic space
+  const apexGeom = new THREE.SphereGeometry(0.045, 24, 24);
+  const apexMat = new THREE.MeshBasicMaterial({ color: 0x4dffc3 });
+  const apexMesh = new THREE.Mesh(apexGeom, apexMat);
+  apexMesh.position.set(0, 0, 1);
+  rootGroup.add(apexMesh);
+
+  // Ambient Coordinate Axes
+  const axisMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
+  const axisZ = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,2.5)]);
+  rootGroup.add(new THREE.Line(axisZ, axisMat));
+
+  // Lights
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambLight);
+
+  const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.2);
+  dirLight1.position.set(3, -2, 5);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0x4dffc3, 0.8);
+  dirLight2.position.set(-3, -4, 2);
+  scene.add(dirLight2);
+
+  // Animation Loop: cinematic gentle rotation
+  let angle = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    angle += 0.003;
+    rootGroup.rotation.z = angle;
+    // Gentle bobbing tilt
+    rootGroup.rotation.x = Math.sin(angle * 0.7) * 0.08;
+    rootGroup.rotation.y = Math.cos(angle * 0.5) * 0.06;
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>

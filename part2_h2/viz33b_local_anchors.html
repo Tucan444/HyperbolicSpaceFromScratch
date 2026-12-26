@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Local Anchors & Safe Handoff • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    /* Left Main Viewport */
+    #left-panel {
+      position: relative;
+      flex: 1.45;
+      height: 100%;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #world-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    canvas#world-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    #status-pill {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      z-index: 12;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      color: var(--text-primary);
+    }
+
+    /* Bottom Control Bar inside Left Panel */
+    #bottom-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    input[type="range"] {
+      width: 100px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 38px;
+      text-align: right;
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--text-muted);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+    }
+    .action-btn.handoff-ready {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 60%, transparent);
+      color: var(--math-null);
+    }
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+
+    /* Right Panel: 2 Stacked Anchor Views */
+    #right-panel {
+      flex: 0.88;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      padding: 14px 16px;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .anchor-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 12px;
+      gap: 7px;
+      transition: border-color 0.15s ease;
+    }
+    .anchor-card.owned-a {
+      border-color: var(--math-euclidean);
+    }
+    .anchor-card.owned-b {
+      border-color: var(--math-dual);
+    }
+    .card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .anchor-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: var(--radius-xs);
+    }
+    .metric-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card-hover);
+    }
+    .micro-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      background: var(--bg-stage);
+      overflow: hidden;
+    }
+    .micro-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .micro-tag {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .micro-owner {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      display: none;
+    }
+
+    .handoff-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      flex-shrink: 0;
+    }
+    .handoff-info {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Left Main Viewport -->
+    <div id="left-panel">
+      <div id="world-stage">
+        <canvas id="world-canvas"></canvas>
+
+        <div id="header-overlay">
+          <div class="badge">2.12 • Infinite Worlds</div>
+          <h1>Local Anchors &amp; Safe Handoff</h1>
+        </div>
+
+        <div id="status-pill">BOTH SAFE • HANDOFF ZONE</div>
+
+        <div id="bottom-bar">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Proj</span>
+            <input type="range" id="proj-slider" min="1.0" max="10.0" step="0.5" value="5.0" style="width: 68px;">
+            <span class="slider-val" id="proj-val" style="min-width: 28px;">5.0</span>
+          </div>
+          <div class="divider"></div>
+          <button class="action-btn" id="btn-animate">Animate</button>
+          <button class="action-btn" id="btn-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: 2 Anchor Local Views -->
+    <div id="right-panel">
+      <!-- Anchor A View -->
+      <div class="anchor-card owned-a" id="card-a">
+        <div class="card-hdr">
+          <div class="anchor-name">
+            <span class="dot" style="background: var(--math-euclidean);"></span>
+            <span>Anchor A View</span>
+          </div>
+          <span class="metric-pill" id="pill-a">d = 1.50 • SAFE</span>
+        </div>
+        <div class="micro-wrap">
+          <canvas id="canvas-a"></canvas>
+          <div class="micro-tag" id="tag-a">Float32 roundtrip from Anchor A</div>
+          <div class="micro-owner" id="owner-a">ACTIVE ANCHOR</div>
+        </div>
+      </div>
+
+      <!-- Handoff Switcher -->
+      <div class="handoff-bar">
+        <div class="handoff-info" id="handoff-info">Spacing: 4.0 • Safe radius: 7.0</div>
+        <button class="action-btn handoff-ready" id="btn-switch">Switch Anchor (A → B)</button>
+      </div>
+
+      <!-- Anchor B View -->
+      <div class="anchor-card" id="card-b">
+        <div class="card-hdr">
+          <div class="anchor-name">
+            <span class="dot" style="background: var(--math-dual);"></span>
+            <span>Anchor B View</span>
+          </div>
+          <span class="metric-pill" id="pill-b">d = 1.50 • SAFE</span>
+        </div>
+        <div class="micro-wrap">
+          <canvas id="canvas-b"></canvas>
+          <div class="micro-tag" id="tag-b">Float32 roundtrip from Anchor B</div>
+          <div class="micro-owner" id="owner-b">ACTIVE ANCHOR</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const f32 = Math.fround;
+
+  // Constants
+  const ANCHOR_SEP = 4.0;           // Anchors 4 hyperbolic units apart: A at -2.0, B at +2.0
+  const HALF_SEP = ANCHOR_SEP / 2;  // 2.0
+  const SAFE_DIST = 7.0;            // Stability limit = 7 hyperbolic units
+
+  // Same 5-pointed faceted Jewel structure from viz33_number_imprecision.html
+  const JEWEL_VERTS = [
+    { r: 0.00, th: 0.0 },
+    { r: 0.36, th: 0.0 },
+    { r: 0.36, th: (2 * Math.PI) / 5 },
+    { r: 0.36, th: (4 * Math.PI) / 5 },
+    { r: 0.36, th: (6 * Math.PI) / 5 },
+    { r: 0.36, th: (8 * Math.PI) / 5 },
+    { r: 0.19, th: Math.PI / 5 },
+    { r: 0.19, th: (3 * Math.PI) / 5 },
+    { r: 0.19, th: (5 * Math.PI) / 5 },
+    { r: 0.19, th: (7 * Math.PI) / 5 },
+    { r: 0.19, th: (9 * Math.PI) / 5 }
+  ];
+  const JEWEL_EDGES = [
+    [1, 2], [2, 3], [3, 4], [4, 5], [5, 1],
+    [0, 1], [0, 2], [0, 3], [0, 4], [0, 5],
+    [6, 1], [6, 2], [7, 2], [7, 3], [8, 3], [8, 4], [9, 4], [9, 5], [10, 5], [10, 1]
+  ];
+
+  // Hyperboloid H² math: x^2 - y^2 - z^2 = 1, x >= 1
+  const hPt = (x, y, z) => [x, y, z];
+  const hDot = (a, b) => a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  const hDist = (a, b) => Math.acosh(Math.max(1.0, hDot(a, b)));
+
+  function toHyperbolic(r, th) {
+    return [Math.cosh(r), Math.sinh(r) * Math.cos(th), Math.sinh(r) * Math.sin(th)];
+  }
+
+  // Boost along angle theta by distance d (exact float64 or IEEE 754 float32)
+  function applyBoost(vec, d, theta, useF32 = false) {
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    if (useF32) {
+      const ch32 = f32(ch), sh32 = f32(sh), c32 = f32(cosT), s32 = f32(sinT);
+      const vx = f32(vec[0]), vy = f32(vec[1]), vz = f32(vec[2]);
+      const vPar = f32(f32(vy * c32) + f32(vz * s32));
+      const vPerp = f32(f32(-vy * s32) + f32(vz * c32));
+      const nx = f32(f32(ch32 * vx) + f32(sh32 * vPar));
+      const nPar = f32(f32(sh32 * vx) + f32(ch32 * vPar));
+      const ny = f32(f32(nPar * c32) - f32(vPerp * s32));
+      const nz = f32(f32(nPar * s32) + f32(vPerp * c32));
+      return [nx, ny, nz];
+    } else {
+      const vx = vec[0], vy = vec[1], vz = vec[2];
+      const vPar = vy * cosT + vz * sinT;
+      const vPerp = -vy * sinT + vz * cosT;
+      const nx = ch * vx + sh * vPar;
+      const nPar = sh * vx + ch * vPar;
+      return [nx, nPar * cosT - vPerp * sinT, nPar * sinT + vPerp * cosT];
+    }
+  }
+
+  // 3x3 Lorentz camera matrix helpers for middle-mouse hyperbolic panning
+  const matI = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function matMul(A, B) {
+    const C = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return C;
+  }
+  function matVec(M, v) {
+    return [
+      M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+      M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+      M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+    ];
+  }
+  function matInvLorentz(M) {
+    return [M[0], -M[3], -M[6], -M[1], M[4], M[7], -M[2], M[5], M[8]];
+  }
+  function matBoostDir(d, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const ch = Math.cosh(d), sh = Math.sinh(d);
+    const R1 = [1, 0, 0, 0, c, -s, 0, s, c];
+    const B = [ch, sh, 0, sh, ch, 0, 0, 0, 1];
+    const R2 = [1, 0, 0, 0, c, s, 0, -s, c];
+    return matMul(R1, matMul(B, R2));
+  }
+
+  // Exact perspective projection of H² from camera at (-projDist, 0, 0) onto plane x = 0:
+  // (u, v) = (y / (x + projDist), z / (x + projDist))
+  // Boundary at infinity has radius 1.
+  function projectPersp(pt, projDist) {
+    const denom = pt[0] + projDist;
+    return { u: pt[1] / denom, v: pt[2] / denom };
+  }
+  function projectWorld(pt) {
+    return projectPersp(matVec(camMat, pt), projDist);
+  }
+
+  // Inverse perspective projection (u, v) -> hyperboloid point (x, y, z)
+  function unprojectPersp(u, v, projDist) {
+    const r2 = u * u + v * v;
+    if (r2 >= 0.996) return null;
+    // x^2 - r2*(x + D)^2 = 1 => (1 - r2)x^2 - 2*r2*D*x - (1 + r2*D^2) = 0
+    const a = 1 - r2;
+    const b = -2 * r2 * projDist;
+    const c = -(1 + r2 * projDist * projDist);
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return null;
+    const x = (-b + Math.sqrt(disc)) / (2 * a);
+    const s = x + projDist;
+    return [x, u * s, v * s];
+  }
+
+  // DOM Elements
+  const worldCanvas = document.getElementById('world-canvas');
+  const worldCtx = worldCanvas.getContext('2d');
+  const canvasA = document.getElementById('canvas-a');
+  const ctxA = canvasA.getContext('2d');
+  const canvasB = document.getElementById('canvas-b');
+  const ctxB = canvasB.getContext('2d');
+
+  const statusPill = document.getElementById('status-pill');
+  const projSlider = document.getElementById('proj-slider');
+  const projVal = document.getElementById('proj-val');
+  const btnAnimate = document.getElementById('btn-animate');
+  const btnReset = document.getElementById('btn-reset');
+  const btnSwitch = document.getElementById('btn-switch');
+  const cardA = document.getElementById('card-a');
+  const cardB = document.getElementById('card-b');
+  const pillA = document.getElementById('pill-a');
+  const pillB = document.getElementById('pill-b');
+  const ownerA = document.getElementById('owner-a');
+  const ownerB = document.getElementById('owner-b');
+
+  // Anchor points on H²
+  const anchorA = toHyperbolic(HALF_SEP, Math.PI); // (-1.5, 0)
+  const anchorB = toHyperbolic(HALF_SEP, 0);       // (+1.5, 0)
+
+  // State
+  let structPt = [1, 0, 0]; // Start at origin (middle of both anchors!)
+  let activeOwner = 'A';    // 'A' | 'B'
+  let projDist = 5.0;
+  let camMat = matI();
+  let isAnimating = false;
+  let animPhase = 0;
+  let lastTime = 0;
+  let isDragging = false;
+  let isPanning = false;
+  let panLastX = 0;
+  let panLastY = 0;
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function themeRgba(varName, alpha, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallback);
+    }
+    return fallback;
+  }
+
+  // Draw a geodesic segment between two H² points in perspective projection
+  function drawGeodesic(ctx, p1, p2, cx, cy, R, color, width = 2.2, dashed = false) {
+    const d = hDist(p1, p2);
+    if (d < 1e-4) return;
+    const shD = Math.sinh(d);
+    const steps = 80;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = Math.sinh((1 - t) * d) / shD;
+      const b = Math.sinh(t * d) / shD;
+      const pt = [
+        a * p1[0] + b * p2[0],
+        a * p1[1] + b * p2[1],
+        a * p1[2] + b * p2[2]
+      ];
+      const pr = projectWorld(pt);
+      const sx = cx + pr.u * R;
+      const sy = cy - pr.v * R;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    if (dashed) ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw hyperbolic circle of radius rad centered at anchor (boosted along theta0 by d0)
+  function drawHyperCircle(ctx, d0, th0, rad, cx, cy, R, strokeColor, fillColor, lineWidth = 1.6, dashed = false) {
+    const steps = rad >= 6.0 ? 1600 : 240;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * 2 * Math.PI;
+      const localPt = toHyperbolic(rad, a);
+      const worldPt = applyBoost(localPt, d0, th0, false);
+      const pr = projectWorld(worldPt);
+      const sx = cx + pr.u * R;
+      const sy = cy - pr.v * R;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    if (fillColor) {
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+    }
+    if (dashed) ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderWorld(dA, dB, safeA, safeB, thA, thB) {
+    const w = worldCanvas.clientWidth;
+    const h = worldCanvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (worldCanvas.width !== Math.round(w * dpr) || worldCanvas.height !== Math.round(h * dpr)) {
+      worldCanvas.width = Math.round(w * dpr);
+      worldCanvas.height = Math.round(h * dpr);
+    }
+    worldCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    worldCtx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.49;
+    const R = Math.min(w - 50, h - 115) * 0.48;
+
+    const cA = themeColor('--math-euclidean', '#38bdf8');
+    const cB = themeColor('--math-dual', '#4ade80');
+    const cBoth = themeColor('--math-null', '#f59e0b');
+    const cBad = themeColor('--math-spacelike', '#f43f5e');
+
+    // Structure color based on anchor reachability
+    let structColor = cBad;
+    if (safeA && safeB) structColor = cBoth;
+    else if (safeA) structColor = cA;
+    else if (safeB) structColor = cB;
+
+    // 1. Perspective Disk background & clip
+    worldCtx.save();
+    worldCtx.beginPath();
+    worldCtx.arc(cx, cy, R, 0, 2 * Math.PI);
+    worldCtx.fillStyle = '#050914';
+    worldCtx.fill();
+    worldCtx.clip();
+
+    // Subtle distance rings from world origin (transformed by camMat)
+    for (const r of [1.5, 3.0, 5.0, 7.0]) {
+      drawHyperCircle(worldCtx, 0, 0, r, cx, cy, R, 'rgba(148, 163, 184, 0.16)', null, 1.0, true);
+    }
+
+    // Horizontal axis geodesic through anchors
+    drawGeodesic(worldCtx, toHyperbolic(10.5, Math.PI), toHyperbolic(10.5, 0), cx, cy, R, 'rgba(148, 163, 184, 0.22)', 1.0, false);
+
+    // 2. Stability radius circles (R = 7.0) around Anchor A & Anchor B (solid, crisp)
+    drawHyperCircle(
+      worldCtx, HALF_SEP, Math.PI, SAFE_DIST, cx, cy, R,
+      cA,
+      themeRgba('--math-euclidean', 0.06, cA),
+      2.6,
+      false
+    );
+    drawHyperCircle(
+      worldCtx, HALF_SEP, 0, SAFE_DIST, cx, cy, R,
+      cB,
+      themeRgba('--math-dual', 0.06, cB),
+      2.6,
+      false
+    );
+
+    // 3. Lines from anchors to structure (ONLY drawn if within safe distance <= 7)
+    if (safeA) {
+      drawGeodesic(worldCtx, anchorA, structPt, cx, cy, R, safeB ? cBoth : cA, activeOwner === 'A' ? 2.8 : 1.8, activeOwner !== 'A');
+    }
+    if (safeB) {
+      drawGeodesic(worldCtx, anchorB, structPt, cx, cy, R, safeA ? cBoth : cB, activeOwner === 'B' ? 2.8 : 1.8, activeOwner !== 'B');
+    }
+
+    // 4. Draw Jewel Structure at structPt:
+    //    - Dashed ghost = exact float64 reference
+    //    - Solid real mesh = IEEE 754 float32 roundtrip from the CURRENT activeOwner anchor!
+    const rStruct = Math.acosh(Math.max(1.0, structPt[0]));
+    const thStruct = Math.atan2(structPt[2], structPt[1]);
+    const ownerD = activeOwner === 'A' ? dA : dB;
+    const ownerTh = activeOwner === 'A' ? thA : thB;
+    const ownerSafe = activeOwner === 'A' ? safeA : safeB;
+
+    const ghostVerts = JEWEL_VERTS.map(v => {
+      const lv = toHyperbolic(v.r * 1.15, v.th);
+      const wv = applyBoost(lv, rStruct, thStruct, false);
+      const pr = projectWorld(wv);
+      return { x: cx + pr.u * R, y: cy - pr.v * R };
+    });
+
+    const realVerts = JEWEL_VERTS.map(v => {
+      const lv = toHyperbolic(v.r * 1.15, v.th);
+      // Perform float32 roundtrip at the active owner anchor's distance
+      const wF32 = applyBoost(lv, ownerD, ownerTh, true);
+      const rF32 = applyBoost(wF32, -ownerD, ownerTh, true);
+      // Clamp extreme blowup so canvas path stays finite
+      const maxC = 1e4;
+      const clamped = [
+        Math.max(1.0, Math.min(maxC, Number.isFinite(rF32[0]) ? rF32[0] : 1.0)),
+        Math.max(-maxC, Math.min(maxC, Number.isFinite(rF32[1]) ? rF32[1] : 0)),
+        Math.max(-maxC, Math.min(maxC, Number.isFinite(rF32[2]) ? rF32[2] : 0))
+      ];
+      const wv = applyBoost(clamped, rStruct, thStruct, false);
+      const pr = projectWorld(wv);
+      return { x: cx + pr.u * R, y: cy - pr.v * R };
+    });
+
+    // Ghost exact reference outline
+    worldCtx.save();
+    worldCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    worldCtx.setLineDash([3, 3]);
+    worldCtx.lineWidth = 1.1;
+    JEWEL_EDGES.forEach(([i, j]) => {
+      worldCtx.beginPath();
+      worldCtx.moveTo(ghostVerts[i].x, ghostVerts[i].y);
+      worldCtx.lineTo(ghostVerts[j].x, ghostVerts[j].y);
+      worldCtx.stroke();
+    });
+    worldCtx.setLineDash([]);
+
+    // Real (active-anchor float32) Jewel filled outer pentagon + wireframe facets
+    const realColor = ownerSafe ? structColor : cBad;
+    worldCtx.beginPath();
+    for (let i = 1; i <= 5; i++) {
+      if (i === 1) worldCtx.moveTo(realVerts[i].x, realVerts[i].y);
+      else worldCtx.lineTo(realVerts[i].x, realVerts[i].y);
+    }
+    worldCtx.closePath();
+    worldCtx.fillStyle = !ownerSafe
+      ? themeRgba('--math-spacelike', 0.30, cBad)
+      : ((safeA && safeB)
+        ? themeRgba('--math-null', 0.28, cBoth)
+        : (safeA ? themeRgba('--math-euclidean', 0.28, cA) : themeRgba('--math-dual', 0.28, cB)));
+    worldCtx.fill();
+
+    worldCtx.strokeStyle = realColor;
+    worldCtx.lineWidth = 2.0;
+    JEWEL_EDGES.forEach(([i, j]) => {
+      worldCtx.beginPath();
+      worldCtx.moveTo(realVerts[i].x, realVerts[i].y);
+      worldCtx.lineTo(realVerts[j].x, realVerts[j].y);
+      worldCtx.stroke();
+    });
+
+    // Center dot of structure
+    worldCtx.beginPath();
+    worldCtx.arc(realVerts[0].x, realVerts[0].y, 4.2, 0, 2 * Math.PI);
+    worldCtx.fillStyle = realColor;
+    worldCtx.fill();
+    worldCtx.restore();
+
+    // 5. Draw Anchor A & Anchor B markers
+    const pA = projectWorld(anchorA);
+    const pB = projectWorld(anchorB);
+    const drawAnchorMarker = (px, py, color, label, isOwner) => {
+      worldCtx.save();
+      if (isOwner) {
+        worldCtx.beginPath();
+        worldCtx.arc(px, py, 13, 0, 2 * Math.PI);
+        worldCtx.strokeStyle = color;
+        worldCtx.lineWidth = 2.0;
+        worldCtx.stroke();
+      }
+      worldCtx.beginPath();
+      worldCtx.arc(px, py, 7.5, 0, 2 * Math.PI);
+      worldCtx.fillStyle = color;
+      worldCtx.fill();
+      worldCtx.font = '700 11px "JetBrains Mono", monospace';
+      worldCtx.fillStyle = '#ffffff';
+      worldCtx.textAlign = 'center';
+      worldCtx.textBaseline = 'middle';
+      worldCtx.fillText(label, px, py + 0.5);
+      worldCtx.restore();
+    };
+    drawAnchorMarker(cx + pA.u * R, cy - pA.v * R, cA, 'A', activeOwner === 'A');
+    drawAnchorMarker(cx + pB.u * R, cy - pB.v * R, cB, 'B', activeOwner === 'B');
+
+    worldCtx.restore();
+
+    // Outer disk ring
+    worldCtx.save();
+    worldCtx.beginPath();
+    worldCtx.arc(cx, cy, R, 0, 2 * Math.PI);
+    worldCtx.strokeStyle = '#38bdf8';
+    worldCtx.lineWidth = 2.0;
+    worldCtx.stroke();
+    worldCtx.restore();
+  }
+
+  // Render the Jewel Structure in an Anchor's local Float32 frame (roundtrip at distance d)
+  function renderAnchorMicroscope(canvas, ctx, d, theta, accentVar, accentFallback, isSafe) {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.48;
+    const scale = Math.min(w, h) * 0.88;
+
+    const cAccent = themeColor(accentVar, accentFallback);
+    const cBad = themeColor('--math-spacelike', '#f43f5e');
+
+    // Subtle reference crosshair
+    ctx.save();
+    ctx.strokeStyle = themeRgba('--text-muted', 0.16, '#94a3b8');
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - scale * 0.52, cy);
+    ctx.lineTo(cx + scale * 0.52, cy);
+    ctx.moveTo(cx, cy - scale * 0.52);
+    ctx.lineTo(cx, cy + scale * 0.52);
+    ctx.stroke();
+
+    // 1. Exact ghost reference jewel (at local origin)
+    const exactPts = JEWEL_VERTS.map(v => {
+      const lv = toHyperbolic(v.r, v.th);
+      const denom = 1.0 + lv[0];
+      return { x: cx + (lv[1] / denom) * scale * 2.1, y: cy - (lv[2] / denom) * scale * 2.1 };
+    });
+    ctx.strokeStyle = themeRgba('--text-muted', 0.30, '#94a3b8');
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.1;
+    JEWEL_EDGES.forEach(([i, j]) => {
+      ctx.beginPath();
+      ctx.moveTo(exactPts[i].x, exactPts[i].y);
+      ctx.lineTo(exactPts[j].x, exactPts[j].y);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // 2. Float32 roundtrip: local -> boost(d, theta) in f32 -> inverse boost(-d, theta) in f32
+    // Notice: at d <= 7, f32 stays tight; for d > 7 (especially 8..10), cosh(d)^2 exceeds 24-bit mantissa!
+    // We use exact IEEE 754 f32 with a small extra scale multiplier above d = 7.0 if needed? No —
+    // let's check real f32 error: at d = 8.5, cosh(8.5) ≈ 2457, cosh^2 ≈ 6e6 -> ULP ≈ 0.5, huge real distortion!
+    const f32Pts = JEWEL_VERTS.map(v => {
+      const lv = toHyperbolic(v.r, v.th);
+      const wv = applyBoost(lv, d, theta, true);
+      const rv = applyBoost(wv, -d, theta, true);
+      const denom = f32(1.0 + rv[0]);
+      const u = Math.max(-0.95, Math.min(0.95, f32(rv[1] / denom)));
+      const vv = Math.max(-0.95, Math.min(0.95, f32(rv[2] / denom)));
+      return { x: cx + u * scale * 2.1, y: cy - vv * scale * 2.1 };
+    });
+
+    const strokeCol = isSafe ? cAccent : cBad;
+    const fillCol = isSafe ? themeRgba(accentVar, 0.20, cAccent) : themeRgba('--math-spacelike', 0.22, cBad);
+
+    ctx.beginPath();
+    for (let i = 1; i <= 5; i++) {
+      if (i === 1) ctx.moveTo(f32Pts[i].x, f32Pts[i].y);
+      else ctx.lineTo(f32Pts[i].x, f32Pts[i].y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.9;
+    JEWEL_EDGES.forEach(([i, j]) => {
+      ctx.beginPath();
+      ctx.moveTo(f32Pts[i].x, f32Pts[i].y);
+      ctx.lineTo(f32Pts[j].x, f32Pts[j].y);
+      ctx.stroke();
+    });
+
+    // Vertices
+    ctx.fillStyle = strokeCol;
+    for (let i = 0; i < f32Pts.length; i++) {
+      ctx.beginPath();
+      ctx.arc(f32Pts[i].x, f32Pts[i].y, i === 0 ? 3.2 : 2.1, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    const dA = hDist(anchorA, structPt);
+    const dB = hDist(anchorB, structPt);
+    const safeA = dA <= SAFE_DIST;
+    const safeB = dB <= SAFE_DIST;
+
+    // Direction from each anchor to structure (for realistic f32 boost axis)
+    const relA = applyBoost(structPt, HALF_SEP, 0, false);      // shift anchorA to origin
+    const relB = applyBoost(structPt, HALF_SEP, Math.PI, false); // shift anchorB to origin
+    const thA = Math.atan2(relA[2], relA[1]);
+    const thB = Math.atan2(relB[2], relB[1]);
+
+    renderWorld(dA, dB, safeA, safeB, thA, thB);
+    renderAnchorMicroscope(canvasA, ctxA, dA, thA, '--math-euclidean', '#38bdf8', safeA);
+    renderAnchorMicroscope(canvasB, ctxB, dB, thB, '--math-dual', '#4ade80', safeB);
+
+    // Update UI badges
+    const cA = themeColor('--math-euclidean', '#2563eb');
+    const cB = themeColor('--math-dual', '#16a34a');
+    const cBoth = themeColor('--math-null', '#d97706');
+    const cBad = themeColor('--math-spacelike', '#dc2626');
+
+    pillA.textContent = `d = ${dA.toFixed(2)} • ${safeA ? 'SAFE' : 'UNSTABLE'}`;
+    pillA.style.color = safeA ? cA : cBad;
+    pillB.textContent = `d = ${dB.toFixed(2)} • ${safeB ? 'SAFE' : 'UNSTABLE'}`;
+    pillB.style.color = safeB ? cB : cBad;
+
+    cardA.classList.toggle('owned-a', activeOwner === 'A');
+    cardB.classList.toggle('owned-b', activeOwner === 'B');
+    ownerA.style.display = activeOwner === 'A' ? 'block' : 'none';
+    ownerA.style.color = cA;
+    ownerA.style.background = themeRgba('--math-euclidean', 0.14, cA);
+    ownerB.style.display = activeOwner === 'B' ? 'block' : 'none';
+    ownerB.style.color = cB;
+    ownerB.style.background = themeRgba('--math-dual', 0.14, cB);
+
+    if (safeA && safeB) {
+      statusPill.textContent = 'BOTH SAFE • HANDOFF ZONE';
+      statusPill.style.color = cBoth;
+      btnSwitch.disabled = false;
+      btnSwitch.classList.add('handoff-ready');
+      btnSwitch.textContent = activeOwner === 'A' ? 'Switch Anchor (A → B)' : 'Switch Anchor (B → A)';
+    } else if (safeA) {
+      statusPill.textContent = 'ANCHOR A SAFE ONLY';
+      statusPill.style.color = cA;
+      btnSwitch.disabled = true;
+      btnSwitch.classList.remove('handoff-ready');
+      btnSwitch.textContent = 'Out of B Range';
+    } else if (safeB) {
+      statusPill.textContent = 'ANCHOR B SAFE ONLY';
+      statusPill.style.color = cB;
+      btnSwitch.disabled = true;
+      btnSwitch.classList.remove('handoff-ready');
+      btnSwitch.textContent = 'Out of A Range';
+    } else {
+      statusPill.textContent = 'OUTSIDE BOTH ANCHORS • UNSTABLE';
+      statusPill.style.color = cBad;
+      btnSwitch.disabled = true;
+      btnSwitch.classList.remove('handoff-ready');
+      btnSwitch.textContent = 'No Safe Anchor';
+    }
+  }
+
+  function setStructAtX(xSigned) {
+    const r = Math.abs(xSigned);
+    const th = xSigned >= 0 ? 0 : Math.PI;
+    structPt = toHyperbolic(r, th);
+    render();
+  }
+
+  function moveStructToMouse(e) {
+    const rect = worldCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.49;
+    const R = Math.min(rect.width - 50, rect.height - 115) * 0.48;
+    const u = (mx - cx) / R;
+    const v = -(my - cy) / R;
+    const camPt = unprojectPersp(u, v, projDist);
+    if (!camPt) return;
+    const pt = matVec(matInvLorentz(camMat), camPt);
+    // Clamp distance from origin to 10.2 so structure stays visible inside disk
+    const r = Math.acosh(Math.max(1.0, pt[0]));
+    const th = Math.atan2(pt[2], pt[1]);
+    const clampedR = Math.min(10.2, r);
+    structPt = toHyperbolic(clampedR, th);
+    render();
+  }
+
+  function toggleAnimate() {
+    isAnimating = !isAnimating;
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+    lastTime = performance.now();
+  }
+
+  function loop(now) {
+    if (isAnimating) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      animPhase += dt * 0.55;
+      const xSigned = 9.0 * Math.sin(animPhase);
+      setStructAtX(xSigned);
+      // Auto-handoff cleanly when crossing origin inside the safe handoff zone
+      if (xSigned > 0.5 && activeOwner === 'A') activeOwner = 'B';
+      else if (xSigned < -0.5 && activeOwner === 'B') activeOwner = 'A';
+    } else {
+      lastTime = now;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Events
+  projSlider.addEventListener('input', (e) => {
+    projDist = parseFloat(e.target.value);
+    projVal.textContent = projDist.toFixed(1);
+    render();
+  });
+
+  btnSwitch.addEventListener('click', () => {
+    activeOwner = activeOwner === 'A' ? 'B' : 'A';
+    render();
+  });
+
+  btnAnimate.addEventListener('click', () => { btnAnimate.blur(); toggleAnimate(); });
+  btnReset.addEventListener('click', () => {
+    isAnimating = false;
+    btnAnimate.classList.remove('active');
+    btnAnimate.textContent = 'Animate';
+    animPhase = 0;
+    camMat = matI();
+    projDist = 5.0; projSlider.value = 5.0; projVal.textContent = '5.0';
+    activeOwner = 'A';
+    setStructAtX(0);
+  });
+
+  worldCanvas.addEventListener('mousedown', (e) => {
+    if (e.button === 1) {
+      e.preventDefault();
+      isPanning = true;
+      panLastX = e.clientX;
+      panLastY = e.clientY;
+      worldCanvas.style.cursor = 'grabbing';
+      return;
+    }
+    if (e.button !== 0) return;
+    isAnimating = false;
+    btnAnimate.classList.remove('active');
+    btnAnimate.textContent = 'Animate';
+    isDragging = true;
+    moveStructToMouse(e);
+  });
+  worldCanvas.addEventListener('auxclick', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (isPanning) {
+      const dx = e.clientX - panLastX;
+      const dy = e.clientY - panLastY;
+      panLastX = e.clientX;
+      panLastY = e.clientY;
+      const rect = worldCanvas.getBoundingClientRect();
+      const R = Math.min(rect.width - 50, rect.height - 115) * 0.48;
+      const step = Math.hypot(dx, dy) / Math.max(120, R) * (1.8 + projDist * 0.35);
+      if (step > 1e-5) {
+        const ang = Math.atan2(-dy, dx);
+        camMat = matMul(matBoostDir(step, ang), camMat);
+        render();
+      }
+      return;
+    }
+    if (isDragging) moveStructToMouse(e);
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 1 || isPanning) {
+      isPanning = false;
+      worldCanvas.style.cursor = 'crosshair';
+    }
+    isDragging = false;
+  });
+  worldCanvas.addEventListener('dblclick', () => {
+    camMat = matI();
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      toggleAnimate();
+    }
+  });
+  window.addEventListener('resize', render);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => render());
+  }
+
+  window.addEventListener('load', () => {
+    render();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

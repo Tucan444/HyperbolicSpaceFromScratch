@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Surface of Revolution: Revolving Hyperbola into H² — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 35%, transparent);
+      color: var(--math-null);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 10px 20px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-null) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 50%, transparent);
+      color: var(--math-null);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-null) 25%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-label {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 130px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .val-readout {
+      min-width: 44px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-null);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-null);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <div id="header-overlay">
+      <h1 class="title">Surface of Revolution</h1>
+    </div>
+
+    <div id="controls">
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Revolve
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="slider-wrap">
+        <span class="slider-label">Angle φ:</span>
+        <input type="range" id="slider-phi" min="0" max="360" step="1" value="0">
+        <span class="val-readout" id="readout-phi">0°</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-group">
+        <button class="btn" onclick="setPhi(0)">0° Profile</button>
+        <button class="btn" onclick="setPhi(180)">180° Half</button>
+        <button class="btn" onclick="setPhi(360)">360° Full</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-axis-x" onclick="setAxis('x')">Around X (H²)</button>
+        <button class="btn" id="btn-axis-y" onclick="setAxis('y')">Around Y (1-Sheet)</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 3D Scene Initialization
+  const container = document.getElementById('webgl-canvas');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+  camera.position.set(3.8, 2.8, 3.4);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(0, 0, 0);
+
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Lights
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.65);
+  scene.add(ambLight);
+
+  const dirLight1 = new THREE.DirectionalLight(0xfbbf24, 1.2);
+  dirLight1.position.set(5, 7, 5);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.8);
+  dirLight2.position.set(-5, -5, -4);
+  scene.add(dirLight2);
+
+  // Rotation Axis visual line
+  const axisGroup = new THREE.Group();
+  scene.add(axisGroup);
+
+  const axisMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 2.5, transparent: true, opacity: 0.8 });
+  const axisGeomX = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3.8, 0, 0), new THREE.Vector3(3.8, 0, 0)]);
+  const axisLineX = new THREE.Line(axisGeomX, axisMat);
+  axisGroup.add(axisLineX);
+
+  const axisMatY = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2.5, transparent: true, opacity: 0.8 });
+  const axisGeomY = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -3.8, 0), new THREE.Vector3(0, 3.8, 0)]);
+  const axisLineY = new THREE.Line(axisGeomY, axisMatY);
+  axisLineY.visible = false;
+  axisGroup.add(axisLineY);
+
+  // Profile Hyperbola (2D curve lying in xy plane z = 0)
+  const profileGroup = new THREE.Group();
+  scene.add(profileGroup);
+
+  const maxU = 1.45;
+  const profileSteps = 60;
+  function createProfileCurve(sign, axis = 'x') {
+    const pts = [];
+    for (let i = -profileSteps; i <= profileSteps; i++) {
+      const u = (i / profileSteps) * maxU;
+      if (axis === 'x') {
+        const x = sign * Math.cosh(u);
+        const y = Math.sinh(u);
+        pts.push(new THREE.Vector3(x, y, 0));
+      } else {
+        const y = sign * Math.cosh(u);
+        const x = Math.sinh(u);
+        pts.push(new THREE.Vector3(x, y, 0));
+      }
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 3, transparent: true, opacity: 0.95 });
+    return new THREE.Line(g, m);
+  }
+
+  let profileLine1 = createProfileCurve(1, 'x');
+  let profileLine2 = createProfileCurve(-1, 'x');
+  profileGroup.add(profileLine1);
+  profileGroup.add(profileLine2);
+
+  // Asymptote lines in 2D xy plane
+  const asympLines = [];
+  function create2DAsymp(slope) {
+    const pts = [new THREE.Vector3(-2.8, -2.8 * slope, 0), new THREE.Vector3(2.8, 2.8 * slope, 0)];
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.1, gapSize: 0.08, transparent: true, opacity: 0.5 });
+    const l = new THREE.Line(g, m);
+    l.computeLineDistances();
+    return l;
+  }
+  const asymp1 = create2DAsymp(1);
+  const asymp2 = create2DAsymp(-1);
+  profileGroup.add(asymp1);
+  profileGroup.add(asymp2);
+
+  // Revolving Light Cone
+  const coneGroup = new THREE.Group();
+  scene.add(coneGroup);
+
+  const coneMeshGeom = new THREE.BufferGeometry();
+  const conePos = new Float32Array((profileSteps + 1) * 65 * 3 * 2);
+  coneMeshGeom.setAttribute('position', new THREE.BufferAttribute(conePos, 3));
+  const coneMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.18 });
+
+  // Dynamic Swept Lathe Surface Mesh
+  const uSteps = 40;
+  const phiSteps = 64;
+  const latheGeom = new THREE.BufferGeometry();
+  const maxVerts = (uSteps + 1) * (phiSteps + 1) * 2;
+  const posArray = new Float32Array(maxVerts * 3);
+  const indexArray = [];
+
+  function buildIndices() {
+    indexArray.length = 0;
+    const sheetVerts = (uSteps + 1) * (phiSteps + 1);
+    for (let s = 0; s < 2; s++) {
+      const offset = s * sheetVerts;
+      for (let i = 0; i < uSteps; i++) {
+        for (let j = 0; j < phiSteps; j++) {
+          const a = offset + i * (phiSteps + 1) + j;
+          const b = offset + (i + 1) * (phiSteps + 1) + j;
+          const c = offset + (i + 1) * (phiSteps + 1) + (j + 1);
+          const d = offset + i * (phiSteps + 1) + (j + 1);
+          indexArray.push(a, b, d);
+          indexArray.push(b, c, d);
+        }
+      }
+    }
+  }
+  buildIndices();
+  latheGeom.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+  latheGeom.setIndex(indexArray);
+
+  const latheMat = new THREE.MeshPhongMaterial({
+    color: 0xfbbf24,
+    emissive: 0x2e1903,
+    specular: 0xfde68a,
+    shininess: 40,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const latheMesh = new THREE.Mesh(latheGeom, latheMat);
+  scene.add(latheMesh);
+
+  // Lathe Ring Circular Traces
+  const traceRings = [];
+  for (let i = 0; i < 16; i++) {
+    const pts = [];
+    for (let j = 0; j <= 64; j++) pts.push(new THREE.Vector3());
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.5 });
+    const l = new THREE.Line(g, m);
+    traceRings.push(l);
+    scene.add(l);
+  }
+
+  // State
+  let currentPhiDeg = 0;
+  let currentAxis = 'x'; // 'x' or 'y'
+  let isPlaying = true;
+
+  function updateRevolution(deg, axis = currentAxis) {
+    currentPhiDeg = deg;
+    currentAxis = axis;
+    const phiRad = (deg / 180) * Math.PI;
+    const sheetVerts = (uSteps + 1) * (phiSteps + 1);
+    let pIdx = 0;
+
+    if (axis === 'x') {
+      // Revolve around X-Axis: Two-Sheeted Hyperboloid
+      // x = +/- cosh(u), r = sinh(u)
+      // y = r cos(phi), z = r sin(phi)
+      for (let s = 0; s < 2; s++) {
+        const sign = (s === 0 ? 1 : -1);
+        for (let i = 0; i <= uSteps; i++) {
+          const u = (i / uSteps) * maxU;
+          const x = sign * Math.cosh(u);
+          const r = Math.sinh(u);
+
+          for (let j = 0; j <= phiSteps; j++) {
+            const curPhi = (j / phiSteps) * phiRad;
+            posArray[pIdx++] = x;
+            posArray[pIdx++] = r * Math.cos(curPhi);
+            posArray[pIdx++] = r * Math.sin(curPhi);
+          }
+        }
+      }
+
+      // Update circular trace rings
+      const halfRings = traceRings.length / 2;
+      for (let idx = 0; idx < traceRings.length; idx++) {
+        const isRight = (idx < halfRings);
+        const rIdx = (idx % halfRings) + 1;
+        const u = (rIdx / (halfRings + 1)) * maxU;
+        const x = (isRight ? 1 : -1) * Math.cosh(u);
+        const r = Math.sinh(u);
+        const pos = traceRings[idx].geometry.attributes.position.array;
+        for (let j = 0; j <= 64; j++) {
+          const p = (j / 64) * phiRad;
+          pos[j * 3] = x;
+          pos[j * 3 + 1] = r * Math.cos(p);
+          pos[j * 3 + 2] = r * Math.sin(p);
+        }
+        traceRings[idx].geometry.attributes.position.needsUpdate = true;
+        traceRings[idx].visible = (deg > 1);
+      }
+
+      latheMat.color.setHex(0xfbbf24);
+      latheMat.emissive.setHex(0x2e1903);
+      for (let l of traceRings) l.material.color.setHex(0xfbbf24);
+
+    } else {
+      // Revolve around Y-Axis: One-Sheeted Hyperboloid
+      // y = u, r = sqrt(1 + u^2)
+      // x = r cos(phi), z = r sin(phi)
+      for (let s = 0; s < 2; s++) {
+        const sign = (s === 0 ? 1 : -1);
+        for (let i = 0; i <= uSteps; i++) {
+          const u = sign * (i / uSteps) * maxU;
+          const y = Math.sinh(u);
+          const r = Math.cosh(u);
+
+          for (let j = 0; j <= phiSteps; j++) {
+            const curPhi = (j / phiSteps) * phiRad;
+            posArray[pIdx++] = r * Math.cos(curPhi);
+            posArray[pIdx++] = y;
+            posArray[pIdx++] = r * Math.sin(curPhi);
+          }
+        }
+      }
+
+      for (let idx = 0; idx < traceRings.length; idx++) {
+        const u = ((idx - traceRings.length / 2) / (traceRings.length / 2)) * maxU;
+        const y = Math.sinh(u);
+        const r = Math.cosh(u);
+        const pos = traceRings[idx].geometry.attributes.position.array;
+        for (let j = 0; j <= 64; j++) {
+          const p = (j / 64) * phiRad;
+          pos[j * 3] = r * Math.cos(p);
+          pos[j * 3 + 1] = y;
+          pos[j * 3 + 2] = r * Math.sin(p);
+        }
+        traceRings[idx].geometry.attributes.position.needsUpdate = true;
+        traceRings[idx].visible = (deg > 1);
+      }
+
+      latheMat.color.setHex(0x38bdf8);
+      latheMat.emissive.setHex(0x062142);
+      for (let l of traceRings) l.material.color.setHex(0x38bdf8);
+    }
+
+    latheGeom.attributes.position.needsUpdate = true;
+    latheGeom.computeVertexNormals();
+
+    updateMathCard(deg, axis);
+  }
+
+  function updateMathCard(deg, axis) {
+    const slider = document.getElementById('slider-phi');
+    const readout = document.getElementById('readout-phi');
+
+    slider.value = deg;
+    readout.textContent = `${Math.round(deg)}°`;
+  }
+
+  function setPhi(deg) {
+    isPlaying = false;
+    document.getElementById('btn-play').classList.remove('btn-active');
+    document.getElementById('btn-play').innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Revolve`;
+    updateRevolution(deg);
+  }
+
+  function setAxis(axis) {
+    currentAxis = axis;
+    document.getElementById('btn-axis-x').classList.toggle('btn-active', axis === 'x');
+    document.getElementById('btn-axis-y').classList.toggle('btn-active', axis === 'y');
+    axisLineX.visible = (axis === 'x');
+    axisLineY.visible = (axis === 'y');
+
+    // Rebuild profile curves
+    profileGroup.remove(profileLine1);
+    profileGroup.remove(profileLine2);
+    profileLine1 = createProfileCurve(1, axis);
+    profileLine2 = createProfileCurve(-1, axis);
+    profileGroup.add(profileLine1);
+    profileGroup.add(profileLine2);
+
+    updateRevolution(currentPhiDeg, axis);
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ? 
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Revolve`;
+  }
+
+  document.getElementById('slider-phi').addEventListener('input', (e) => {
+    setPhi(parseFloat(e.target.value));
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') {
+      setPhi(0);
+    } else if (e.key === '2') {
+      setPhi(180);
+    } else if (e.key === '3') {
+      setPhi(360);
+    } else if (e.key.toLowerCase() === 'x') {
+      setAxis('x');
+    } else if (e.key.toLowerCase() === 'y') {
+      setAxis('y');
+    }
+  });
+
+  // Initial State
+  updateRevolution(0, 'x');
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    if (isPlaying) {
+      currentPhiDeg += 1.4;
+      if (currentPhiDeg > 360) {
+        currentPhiDeg = 0;
+      }
+      updateRevolution(currentPhiDeg);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>

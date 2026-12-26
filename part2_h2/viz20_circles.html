@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Circles: Circumference & Area Growth — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: default;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 820px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      text-shadow: none;
+      white-space: nowrap;
+    }
+
+    /* Content overlays for tabs 2, 3 */
+    .tab-overlay-view {
+      position: absolute;
+      top: 114px;
+      left: 28px;
+      right: 28px;
+      bottom: 78px;
+      z-index: 5;
+      display: none;
+      overflow-y: auto;
+      padding: 14px 18px 20px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .tab-overlay-view::-webkit-scrollbar {
+      width: 6px;
+    }
+    .tab-overlay-view::-webkit-scrollbar-thumb {
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+    }
+
+    /* Live HUD Cards for Tab 1 — compact 3-column row above chart */
+    #hud-cards-container {
+      position: absolute;
+      top: 86px;
+      right: 28px;
+      width: 47%;
+      max-width: 580px;
+      z-index: 6;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      box-shadow: none;
+      transition: all 0.2s ease;
+    }
+    .hud-card-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .hud-card-eq {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+    .hud-card-val {
+      font-size: 13.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    /* Boundary paradox tab styles */
+    .paradox-container {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      align-items: start;
+      margin-top: 4px;
+    }
+    .paradox-text-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .paradox-highlight {
+      background: color-mix(in srgb, var(--math-null) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 40%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 12px 16px;
+      color: var(--math-null);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .shell-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      margin-top: 6px;
+    }
+    .shell-table th {
+      background: var(--surface-card);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .shell-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .shell-table tr:hover td {
+      background: color-mix(in srgb, var(--math-euclidean) 8%, transparent);
+    }
+
+    /* Comparison tab styles */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .geom-card {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 14px;
+      border: 1px solid var(--border-default);
+    }
+    .geom-card.spherical {
+      border-top: 3px solid var(--math-null);
+    }
+    .geom-card.euclidean {
+      border-top: 3px solid var(--math-complex);
+    }
+    .geom-card.hyperbolic {
+      border-top: 3px solid var(--math-euclidean);
+      background: var(--surface-glass);
+      box-shadow: none;
+    }
+    .geom-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .geom-k-badge {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card-hover);
+    }
+
+    .proof-math-block {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 8px 12px;
+      margin: 8px 0;
+      text-align: center;
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 11px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+    .btn-preset {
+      padding: 2px 7px;
+      font-size: 10px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .btn-preset:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .slider-label {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 32px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100px;
+      height: 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Header overlay -->
+    <div id="header-overlay">
+      <div class="badge">
+        <span>Chapter 2: ℍ²</span>
+        <span style="opacity: 0.4;">•</span>
+        <span>Hyperbolic Circles</span>
+      </div>
+      <div class="title" id="header-title">Hyperbolic Circles: Circumference & Area Growth</div>
+    </div>
+
+    <!-- Live HUD cards for Tab 1 (Growth Lab) -->
+    <div id="hud-cards-container">
+      <div class="hud-card" style="border-left: 3px solid var(--math-spacelike);">
+        <div class="hud-card-label">
+          <span style="color: var(--math-spacelike);">●</span> Circumference
+        </div>
+        <div class="hud-card-eq">τ sinh(r)</div>
+        <div class="hud-card-val" id="hud-c-val" style="color: var(--math-spacelike);">—</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid var(--math-euclidean);">
+        <div class="hud-card-label">
+          <span style="color: var(--math-euclidean);">●</span> Disk Area
+        </div>
+        <div class="hud-card-eq">τ (cosh r − 1)</div>
+        <div class="hud-card-val" id="hud-a-val" style="color: var(--math-euclidean);">—</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid var(--math-null);">
+        <div class="hud-card-label">
+          <span style="color: var(--math-null);">●</span> Outer Shell <span id="katex-shell-sym"></span>
+        </div>
+        <div class="hud-card-val" id="hud-shell-val" style="color: var(--math-null);">—</div>
+      </div>
+    </div>
+
+    <!-- Main Canvas (Poincaré visualizer + real-time plot) -->
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Tab 2 Overlay: Boundary Paradox -->
+    <div id="tab-view-paradox" class="tab-overlay-view">
+      <div style="font-size: 16px; font-weight: 700; color: var(--math-null); margin-bottom: 10px;">
+        The Boundary Paradox: Disks Are Almost All Perimeter
+      </div>
+
+      <div class="paradox-container">
+        <div class="paradox-text-box">
+          <div class="paradox-highlight">
+            <strong>Outer Unit Shell Law (Δr = 1):</strong>
+            <div id="math-paradox-limit" style="margin: 8px 0; text-align: center;"></div>
+            • <b>63.2%</b> of total area sits in the outer 1 unit.<br>
+            • <b>86.5%</b> sits in the outer 2 units.
+          </div>
+        </div>
+
+        <div style="background: var(--surface-glass); border: 1px solid var(--border-default); border-radius: var(--radius-xs); padding: 12px;">
+          <div style="font-weight: 700; color: var(--math-hyperbolic); font-size: 13px; margin-bottom: 6px;">Shell Area Breakdown (Δr = 1.0)</div>
+          <table class="shell-table">
+            <thead>
+              <tr>
+                <th>Shell [r−1, r]</th>
+                <th>Shell Area</th>
+                <th>Total Area</th>
+                <th>Outer %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>r = [0, 1]</td>
+                <td>3.41</td>
+                <td>3.41</td>
+                <td style="color:var(--math-null);font-weight:700;">100.0%</td>
+              </tr>
+              <tr>
+                <td>r = [1, 2]</td>
+                <td>13.96</td>
+                <td>17.37</td>
+                <td style="color:var(--math-null);font-weight:700;">80.4%</td>
+              </tr>
+              <tr>
+                <td>r = [2, 3]</td>
+                <td>40.11</td>
+                <td>57.48</td>
+                <td style="color:var(--math-null);font-weight:700;">69.8%</td>
+              </tr>
+              <tr>
+                <td>r = [3, 4]</td>
+                <td>110.3</td>
+                <td>167.8</td>
+                <td style="color:var(--math-null);font-weight:700;">65.7%</td>
+              </tr>
+              <tr>
+                <td>r = [4, 5]</td>
+                <td>301.1</td>
+                <td>468.9</td>
+                <td style="color:var(--math-null);font-weight:700;">64.2%</td>
+              </tr>
+              <tr>
+                <td>r → ∞</td>
+                <td>~ π e^r (1 − e⁻¹)</td>
+                <td>~ π e^r</td>
+                <td style="color:var(--math-null);font-weight:800;">63.21%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="compare-grid" style="margin-top: 14px;">
+        <div class="geom-card spherical">
+          <div class="geom-title" style="color: var(--math-null);">
+            <span>Spherical (S²)</span>
+            <span class="geom-k-badge">K = +1</span>
+          </div>
+          <div class="proof-math-block" id="math-geom-s"></div>
+        </div>
+
+        <div class="geom-card euclidean">
+          <div class="geom-title" style="color: var(--math-complex);">
+            <span>Euclidean (E²)</span>
+            <span class="geom-k-badge">K = 0</span>
+          </div>
+          <div class="proof-math-block" id="math-geom-e"></div>
+        </div>
+
+        <div class="geom-card hyperbolic">
+          <div class="geom-title" style="color: var(--math-euclidean);">
+            <span>Hyperbolic (H²)</span>
+            <span class="geom-k-badge">K = −1</span>
+          </div>
+          <div class="proof-math-block" id="math-geom-h"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating bottom control panel -->
+    <div id="controls-panel">
+      <!-- Tabs Row -->
+      <div class="tabs-row">
+        <button class="btn-tab btn-active" id="tab-lab" onclick="switchTab('lab')">1. GROWTH LAB</button>
+        <button class="btn-tab" id="tab-paradox" onclick="switchTab('paradox')">2. PARADOX & 3 GEOMETRIES</button>
+      </div>
+
+      <!-- Tools Row -->
+      <div class="tools-row">
+        <div class="slider-wrap">
+          <span class="slider-label" style="white-space: nowrap;">r:</span>
+          <input type="range" id="slider-r" min="0.1" max="5.0" step="0.05" value="1.8" oninput="onRadiusInput(this.value)">
+          <span class="slider-val" id="val-r">1.80</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div style="display: flex; gap: 4px;">
+          <button class="btn btn-preset" onclick="setRadius(0.50)">r=0.5</button>
+          <button class="btn btn-preset" onclick="setRadius(1.50)">r=1.5</button>
+          <button class="btn btn-preset" onclick="setRadius(3.00)">r=3.0</button>
+          <button class="btn btn-preset" onclick="setRadius(4.50)">r=4.5</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate
+        </button>
+
+        <button class="btn" id="btn-scale" onclick="toggleLogScale()">
+          Scale: Linear
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // State variables
+  let currentTab = 'lab';
+  let curRadius = 1.80;
+  let isPlaying = true;
+  let isLogScale = false;
+  let showUnitRings = true;
+  let animDirection = 1;
+
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+  }
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    render();
+  });
+
+  // Switch tabs
+  function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('tab-lab').classList.toggle('btn-active', tab === 'lab');
+    document.getElementById('tab-paradox').classList.toggle('btn-active', tab === 'paradox');
+
+    document.getElementById('tab-view-paradox').style.display = (tab === 'paradox') ? 'block' : 'none';
+
+    // HUD cards only visible in lab mode
+    document.getElementById('hud-cards-container').style.display = (tab === 'lab') ? 'grid' : 'none';
+
+    // Update header title based on tab
+    const titleEl = document.getElementById('header-title');
+    if (tab === 'lab') {
+      titleEl.textContent = 'Hyperbolic Circles: Circumference & Area Growth';
+    } else {
+      titleEl.textContent = 'Hyperbolic Circles: Boundary Paradox & 3 Geometries';
+    }
+
+    render();
+  }
+
+  function onRadiusInput(val) {
+    curRadius = parseFloat(val);
+    document.getElementById('val-r').textContent = curRadius.toFixed(2);
+    updateMetrics();
+    render();
+  }
+
+  function setRadius(r) {
+    curRadius = r;
+    document.getElementById('slider-r').value = r.toFixed(2);
+    document.getElementById('val-r').textContent = r.toFixed(2);
+    updateMetrics();
+    render();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ?
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate' :
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused';
+  }
+
+  function toggleLogScale() {
+    isLogScale = !isLogScale;
+    const btn = document.getElementById('btn-scale');
+    btn.classList.toggle('btn-active', isLogScale);
+    btn.textContent = isLogScale ? 'Scale: Log' : 'Scale: Linear';
+    render();
+  }
+
+  // Mathematics
+  function hypCirc(r) {
+    return 2 * Math.PI * Math.sinh(r);
+  }
+  function hypArea(r) {
+    return 2 * Math.PI * (Math.cosh(r) - 1);
+  }
+  function eucCirc(r) {
+    return 2 * Math.PI * r;
+  }
+  function eucArea(r) {
+    return Math.PI * r * r;
+  }
+  function sphCirc(r) {
+    return 2 * Math.PI * Math.sin(Math.min(r, Math.PI));
+  }
+  function sphArea(r) {
+    return 2 * Math.PI * (1 - Math.cos(Math.min(r, Math.PI)));
+  }
+
+  // Update live HUD
+  function updateMetrics() {
+    const r = curRadius;
+    const cHyp = hypCirc(r);
+    const aHyp = hypArea(r);
+
+    let shellPct = 0;
+    if (r > 1) {
+      const aPrev = hypArea(r - 1);
+      shellPct = ((aHyp - aPrev) / aHyp) * 100;
+    } else {
+      shellPct = 100.0;
+    }
+
+    document.getElementById('hud-c-val').textContent = cHyp.toFixed(2);
+    document.getElementById('hud-a-val').textContent = aHyp.toFixed(2);
+    document.getElementById('hud-shell-val').innerHTML = `${shellPct.toFixed(1)}% <span style="font-size:11px;color:var(--text-muted);font-weight:400;">(→ 63.2%)</span>`;
+  }
+
+  // Render Loop
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (currentTab !== 'lab') return;
+
+    // Split Canvas Layout:
+    // Left side: Poincaré Disk (x: 0 to 0.48*w)
+    // Right side: Growth Curve Chart (x: 0.50*w to 0.96*w)
+
+    renderPoincareDisk(w, h);
+    renderGrowthChart(w, h);
+  }
+
+  function renderPoincareDisk(w, h) {
+    const diskCenterX = w * 0.24;
+    const diskCenterY = h * 0.49;
+    const diskRadius = Math.min(w * 0.20, h * 0.34);
+
+    // Subtle background glow for disk
+    const bgGrad = ctx.createRadialGradient(diskCenterX, diskCenterY, 0, diskCenterX, diskCenterY, diskRadius * 1.05);
+    bgGrad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+    bgGrad.addColorStop(0.8, 'rgba(15, 23, 42, 0.6)');
+    bgGrad.addColorStop(1, 'rgba(2, 6, 23, 0.95)');
+
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Boundary circle
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.5 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    ctx.arc(diskCenterX, diskCenterY, diskRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    // Label boundary horizon
+    ctx.font = `600 ${11 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.textAlign = 'center';
+    ctx.fillText('Poincaré Boundary Horizon (r = ∞)', diskCenterX, diskCenterY - diskRadius - 8 * (window.devicePixelRatio || 1));
+
+    // Radial coordinate grid spokes
+    const numSpokes = 12;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1 * (window.devicePixelRatio || 1);
+    for (let i = 0; i < numSpokes; i++) {
+      const angle = (i * 2 * Math.PI) / numSpokes;
+      ctx.beginPath();
+      ctx.moveTo(diskCenterX, diskCenterY);
+      ctx.lineTo(diskCenterX + Math.cos(angle) * diskRadius, diskCenterY + Math.sin(angle) * diskRadius);
+      ctx.stroke();
+    }
+
+    // Geodesic radius conversion to Poincaré coordinate radius: ρ = tanh(r / 2)
+    const currentRho = Math.tanh(curRadius / 2);
+    const circlePixelRadius = currentRho * diskRadius;
+
+    // Draw concentric unit shells if enabled
+    if (showUnitRings) {
+      const maxRing = Math.floor(curRadius);
+      for (let k = 1; k <= maxRing; k++) {
+        const rhoK = Math.tanh(k / 2);
+        const rPix = rhoK * diskRadius;
+        
+        ctx.strokeStyle = (k === maxRing && curRadius - k < 0.5) ? 'rgba(245, 158, 11, 0.5)' : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1 * (window.devicePixelRatio || 1);
+        ctx.setLineDash([3 * (window.devicePixelRatio || 1), 3 * (window.devicePixelRatio || 1)]);
+        ctx.beginPath();
+        ctx.arc(diskCenterX, diskCenterY, rPix, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Label ring
+        ctx.font = `500 ${9.5 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.textAlign = 'left';
+        ctx.fillText(`r=${k}`, diskCenterX + 4 * (window.devicePixelRatio || 1), diskCenterY - rPix + 3 * (window.devicePixelRatio || 1));
+      }
+
+      // Highlight outer unit shell [r - 1, r] in amber
+      if (curRadius > 1.0) {
+        const rhoInner = Math.tanh((curRadius - 1.0) / 2);
+        const rInnerPix = rhoInner * diskRadius;
+
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+        ctx.beginPath();
+        ctx.arc(diskCenterX, diskCenterY, circlePixelRadius, 0, 2 * Math.PI, false);
+        ctx.arc(diskCenterX, diskCenterY, rInnerPix, 0, 2 * Math.PI, true);
+        ctx.fill();
+      }
+    }
+
+    // Shaded disk fill for active hyperbolic circle
+    const diskFillGrad = ctx.createRadialGradient(diskCenterX, diskCenterY, 0, diskCenterX, diskCenterY, circlePixelRadius);
+    diskFillGrad.addColorStop(0, 'rgba(77, 255, 195, 0.28)');
+    diskFillGrad.addColorStop(0.7, 'rgba(77, 255, 195, 0.16)');
+    diskFillGrad.addColorStop(1, 'rgba(244, 63, 94, 0.35)');
+
+    ctx.fillStyle = diskFillGrad;
+    ctx.beginPath();
+    ctx.arc(diskCenterX, diskCenterY, circlePixelRadius, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Active circle perimeter boundary (Rose glowing stroke)
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 12 * (window.devicePixelRatio || 1);
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2.5 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    ctx.arc(diskCenterX, diskCenterY, circlePixelRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Radius vector line
+    const angleR = -Math.PI / 4;
+    const endX = diskCenterX + Math.cos(angleR) * circlePixelRadius;
+    const endY = diskCenterY + Math.sin(angleR) * circlePixelRadius;
+
+    ctx.strokeStyle = '#4dffc3';
+    ctx.lineWidth = 1.8 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    ctx.moveTo(diskCenterX, diskCenterY);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+
+    // Radius marker dots
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(diskCenterX, diskCenterY, 3.5 * (window.devicePixelRatio || 1), 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = '#4dffc3';
+    ctx.beginPath();
+    ctx.arc(endX, endY, 4 * (window.devicePixelRatio || 1), 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Text label for radius vector
+    const midX = (diskCenterX + endX) / 2 + 8 * (window.devicePixelRatio || 1);
+    const midY = (diskCenterY + endY) / 2 - 8 * (window.devicePixelRatio || 1);
+    ctx.font = `700 ${11 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = '#4dffc3';
+    ctx.textAlign = 'left';
+    ctx.fillText(`r = ${curRadius.toFixed(2)}`, midX, midY);
+
+    // Subtitle note under disk
+    ctx.font = `500 ${10.5 * (window.devicePixelRatio || 1)}px 'Inter', sans-serif`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'center';
+  }
+
+  function renderGrowthChart(w, h) {
+    // Chart bounding box
+    const chartLeft = w * 0.52;
+    const chartRight = w * 0.94;
+    const chartTop = h * 0.31;
+    const chartBottom = h * 0.84;
+    const chartW = chartRight - chartLeft;
+    const chartH = chartBottom - chartTop;
+
+    // Background chart card
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    ctx.roundRect(chartLeft - 10, chartTop - 24, chartW + 20, chartH + 54, 10 * (window.devicePixelRatio || 1));
+    ctx.fill();
+    ctx.stroke();
+
+    // Chart Title & Legend
+    ctx.font = `700 ${12 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'left';
+    ctx.fillText('GROWTH CURVES', chartLeft, chartTop - 8 * (window.devicePixelRatio || 1));
+
+    // Legend items
+    ctx.font = `600 ${10.5 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+    let legX = chartLeft + 145 * (window.devicePixelRatio || 1);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillText('— Circumference', legX, chartTop - 8 * (window.devicePixelRatio || 1));
+    legX += 130 * (window.devicePixelRatio || 1);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('— Area', legX, chartTop - 8 * (window.devicePixelRatio || 1));
+
+    // Max X & Y
+    const maxR = 5.0;
+    const maxYLinear = hypArea(maxR) * 1.05; // ~490
+    const maxYLog = Math.log10(maxYLinear + 1);
+
+    function mapX(r) {
+      return chartLeft + (r / maxR) * chartW;
+    }
+    function mapY(val) {
+      if (isLogScale) {
+        const logVal = Math.log10(Math.max(val, 0) + 1);
+        return chartBottom - (logVal / maxYLog) * chartH;
+      } else {
+        return chartBottom - (val / maxYLinear) * chartH;
+      }
+    }
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.lineWidth = 1 * (window.devicePixelRatio || 1);
+    for (let r = 1; r <= 5; r++) {
+      const gx = mapX(r);
+      ctx.beginPath();
+      ctx.moveTo(gx, chartTop);
+      ctx.lineTo(gx, chartBottom);
+      ctx.stroke();
+
+      ctx.font = `500 ${10 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'center';
+      ctx.fillText(`r=${r}`, gx, chartBottom + 15 * (window.devicePixelRatio || 1));
+    }
+
+    // Y grid ticks
+    const yTicks = isLogScale ? [1, 5, 20, 100, 450] : [50, 150, 250, 350, 450];
+    for (const yt of yTicks) {
+      const gy = mapY(yt);
+      ctx.beginPath();
+      ctx.moveTo(chartLeft, gy);
+      ctx.lineTo(chartRight, gy);
+      ctx.stroke();
+
+      ctx.font = `500 ${9.5 * (window.devicePixelRatio || 1)}px 'JetBrains Mono', monospace`;
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${yt}`, chartLeft - 6 * (window.devicePixelRatio || 1), gy + 3 * (window.devicePixelRatio || 1));
+    }
+
+    // Draw Hyperbolic Circumference Curve: C(r) = 2π sinh(r)
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2.2 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    for (let r = 0; r <= maxR; r += 0.05) {
+      const x = mapX(r);
+      const y = mapY(hypCirc(r));
+      if (r === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Draw Hyperbolic Area Curve: A(r) = 2π (cosh(r) - 1)
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    for (let r = 0; r <= maxR; r += 0.05) {
+      const x = mapX(r);
+      const y = mapY(hypArea(r));
+      if (r === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Current Radius Needle
+    const curX = mapX(curRadius);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 1.5 * (window.devicePixelRatio || 1);
+    ctx.setLineDash([3 * (window.devicePixelRatio || 1), 3 * (window.devicePixelRatio || 1)]);
+    ctx.beginPath();
+    ctx.moveTo(curX, chartTop);
+    ctx.lineTo(curX, chartBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Tracking Dots on curves
+    const curHypC = hypCirc(curRadius);
+    const curHypA = hypArea(curRadius);
+    const curYC = mapY(curHypC);
+    const curYA = mapY(curHypA);
+
+    // C Dot
+    ctx.fillStyle = '#f43f5e';
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 8 * (window.devicePixelRatio || 1);
+    ctx.beginPath();
+    ctx.arc(curX, curYC, 4.5 * (window.devicePixelRatio || 1), 0, 2 * Math.PI);
+    ctx.fill();
+
+    // A Dot
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(curX, curYA, 4.5 * (window.devicePixelRatio || 1), 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Animation Loop for Auto Sweep
+  let lastTime = 0;
+  function animate(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+
+    if (isPlaying && currentTab === 'lab') {
+      const speed = 0.55; // units per second
+      curRadius += animDirection * speed * dt;
+      if (curRadius >= 4.6) {
+        curRadius = 4.6;
+        animDirection = -1;
+      } else if (curRadius <= 0.4) {
+        curRadius = 0.4;
+        animDirection = 1;
+      }
+      document.getElementById('slider-r').value = curRadius.toFixed(2);
+      document.getElementById('val-r').textContent = curRadius.toFixed(2);
+      updateMetrics();
+      render();
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  // Render KaTeX Math blocks on load
+  function renderAllMath() {
+    katex.render("\\Delta r = 1", document.getElementById('katex-shell-sym'), { throwOnError: false });
+
+    // Boundary paradox
+    katex.render("\\lim_{R \\to \\infty} \\frac{\\text{Area}(R) - \\text{Area}(R-1)}{\\text{Area}(R)} = 1 - e^{-1} \\approx 63.212\\%", document.getElementById('math-paradox-limit'), { displayMode: true, throwOnError: false });
+
+    // Compare tab cards (using aligned environment for clean multiline math)
+    katex.render("\\begin{aligned} \\text{Circ}(r) &= 2\\pi \\sin(r) \\\\[2px] \\text{Area}(r) &= 2\\pi (1 - \\cos r) \\\\[2px] \\frac{\\text{Area}}{\\text{Circ}} &= \\tan\\left(\\frac{r}{2}\\right) \\end{aligned}", document.getElementById('math-geom-s'), { displayMode: true, throwOnError: false });
+    katex.render("\\begin{aligned} \\text{Circ}(r) &= 2\\pi r \\\\[2px] \\text{Area}(r) &= \\pi r^2 \\\\[2px] \\frac{\\text{Area}}{\\text{Circ}} &= \\frac{r}{2} \\to \\infty \\end{aligned}", document.getElementById('math-geom-e'), { displayMode: true, throwOnError: false });
+    katex.render("\\begin{aligned} \\text{Circ}(r) &= 2\\pi \\sinh(r) \\\\[2px] \\text{Area}(r) &= 2\\pi (\\cosh r - 1) \\\\[2px] \\frac{\\text{Area}}{\\text{Circ}} &= \\tanh\\left(\\frac{r}{2}\\right) \\to 1 \\end{aligned}", document.getElementById('math-geom-h'), { displayMode: true, throwOnError: false });
+  }
+
+  // Initial setup
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    renderAllMath();
+    updateMetrics();
+    render();
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

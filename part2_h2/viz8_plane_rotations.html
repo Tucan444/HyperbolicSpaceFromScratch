@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic & Spatial Plane Rotations — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Top-Right Readout Card (Legend only) */
+    #readout-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 10px 14px;
+      width: 230px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .math-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-bottom: 4px;
+    }
+
+    /* Color Bar Legend — matches getVelocityColor() HSL(240 -> 0, 90%, 58%) */
+    .legend-bar {
+      width: 100%;
+      height: 7px;
+      border-radius: var(--radius-xs);
+      background: linear-gradient(to right,
+        hsl(240, 90%, 58%) 0%,
+        hsl(180, 90%, 58%) 25%,
+        hsl(120, 90%, 58%) 50%,
+        hsl(60, 90%, 58%) 75%,
+        hsl(0, 90%, 58%) 100%);
+      margin-top: 6px;
+      margin-bottom: 3px;
+    }
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 10px 20px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .btn-tab {
+      padding: 6px 11px;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 85px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+
+    /* Steer popup for combined mode */
+    #combined-controls {
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Hyperbolic Plane Rotations</div>
+      <h1 class="title">Plane Rotations & Vector Fields</h1>
+    </div>
+
+    <!-- Velocity Legend Card -->
+    <div id="readout-card">
+      <div class="math-title" style="margin-bottom: 5px;">Velocity Colormap</div>
+      <div class="legend-bar"></div>
+      <div class="legend-labels">
+        <span>0 (Low)</span>
+        <span>1.0</span>
+        <span>2.5+ (High)</span>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="controls">
+      <!-- Mode Tabs -->
+      <div class="ctrl-group">
+        <button class="btn btn-tab btn-active" id="tab-yz" onclick="setMode('yz')">[1] YZ Spatial</button>
+        <button class="btn btn-tab" id="tab-xy" onclick="setMode('xy')">[2] XY Boost</button>
+        <button class="btn btn-tab" id="tab-xz" onclick="setMode('xz')">[3] XZ Boost</button>
+        <button class="btn btn-tab" id="tab-combined" onclick="setMode('combined')">[4] Combined</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Play / Pause -->
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Flowing
+        </button>
+      </div>
+
+      <!-- Combined Sliders -->
+      <div id="combined-controls">
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-euclidean);">YZ:</span>
+          <input type="range" id="slider-yz" min="-2.0" max="2.0" step="0.1" value="0.7" oninput="updateCombined()">
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-null);">XY:</span>
+          <input type="range" id="slider-xy" min="-2.0" max="2.0" step="0.1" value="0.8" oninput="updateCombined()">
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-spacelike);">XZ:</span>
+          <input type="range" id="slider-xz" min="-2.0" max="2.0" step="0.1" value="0.0" oninput="updateCombined()">
+        </div>
+        <div class="divider"></div>
+      </div>
+
+      <div class="slider-wrap">
+        <span class="slider-label">Speed:</span>
+        <input type="range" id="slider-speed" min="0.2" max="2.5" step="0.1" value="1.0">
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX Helper
+  function renderLatex(id, tex, isDisplay = false) {
+    const el = document.getElementById(id);
+    if (!el || typeof katex === 'undefined') return;
+    katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+  }
+
+  // 3D Scene Initialization
+  const container = document.getElementById('webgl-canvas');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+  camera.position.set(0.6, 1.2, 4.6);
+  camera.lookAt(1.1, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.1, 0, 0);
+
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dir1 = new THREE.DirectionalLight(0x38bdf8, 1.1);
+  dir1.position.set(6, 7, 5);
+  scene.add(dir1);
+  const dir2 = new THREE.DirectionalLight(0x4dffc3, 0.8);
+  dir2.position.set(-6, 3, 6);
+  scene.add(dir2);
+
+  // 1. Hyperboloid Unit Sheet Mesh: x² - y² - z² = 1 (x = cosh r, y = sinh r cos θ, z = sinh r sin θ)
+  const rSteps = 30;
+  const phiSteps = 56;
+  const maxR = 1.42;
+
+  const unitGeom = new THREE.BufferGeometry();
+  const unitPos = [];
+  const unitIndices = [];
+
+  for (let i = 0; i <= rSteps; i++) {
+    const r = (i / rSteps) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    for (let j = 0; j <= phiSteps; j++) {
+      const phi = (j / phiSteps) * Math.PI * 2;
+      unitPos.push(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi));
+    }
+  }
+
+  for (let i = 0; i < rSteps; i++) {
+    for (let j = 0; j < phiSteps; j++) {
+      const a = i * (phiSteps + 1) + j;
+      const b = (i + 1) * (phiSteps + 1) + j;
+      const c = (i + 1) * (phiSteps + 1) + (j + 1);
+      const d = i * (phiSteps + 1) + (j + 1);
+      unitIndices.push(a, b, d);
+      unitIndices.push(b, c, d);
+    }
+  }
+
+  unitGeom.setAttribute('position', new THREE.Float32BufferAttribute(unitPos, 3));
+  unitGeom.setIndex(unitIndices);
+  unitGeom.computeVertexNormals();
+
+  const unitMat = new THREE.MeshPhongMaterial({
+    color: 0x11234a,
+    emissive: 0x051329,
+    specular: 0x38bdf8,
+    shininess: 35,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const unitMesh = new THREE.Mesh(unitGeom, unitMat);
+  scene.add(unitMesh);
+
+  // Contour rings
+  const ringsGroup = new THREE.Group();
+  scene.add(ringsGroup);
+  for (let i = 1; i <= 6; i++) {
+    const r = (i / 6) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    const pts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      pts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const rg = new THREE.BufferGeometry().setFromPoints(pts);
+    const rm = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22 });
+    ringsGroup.add(new THREE.Line(rg, rm));
+  }
+
+  // 2. Velocity Colormap (SplitComplex style: 0 = blue(240°), medium = green/yellow, high = red(0°))
+  function getVelocityColor(vmag, maxV = 2.4) {
+    const norm = Math.min(1.0, Math.max(0.0, vmag / maxV));
+    const hue = Math.max(0, 240 - norm * 240);
+    const col = new THREE.Color();
+    col.setHSL(hue / 360, 0.90, 0.58);
+    return col;
+  }
+
+  // 3. Rotation Modes & Vector Field Calculation
+  let currentMode = 'yz'; // 'yz', 'xy', 'xz', 'combined'
+  let weightYZ = 0.7;
+  let weightXY = 0.8;
+  let weightXZ = 0.0;
+
+  function getTangentVelocity(x, y, z) {
+    let vx = 0, vy = 0, vz = 0;
+    if (currentMode === 'yz') {
+      // Spatial rotation in YZ plane around X-axis: (0, -z, y)
+      vx = 0;
+      vy = -z;
+      vz = y;
+    } else if (currentMode === 'xy') {
+      // Hyperbolic boost in XY plane: (y, x, 0)
+      vx = y;
+      vy = x;
+      vz = 0;
+    } else if (currentMode === 'xz') {
+      // Hyperbolic boost in XZ plane: (z, 0, x)
+      vx = z;
+      vy = 0;
+      vz = x;
+    } else {
+      // Combined steerable flow
+      vx = weightXY * y + weightXZ * z;
+      vy = -weightYZ * z + weightXY * x;
+      vz = weightYZ * y + weightXZ * x;
+    }
+    return new THREE.Vector3(vx, vy, vz);
+  }
+
+  // 4. Vector Field Arrows on Surface
+  const arrowGroup = new THREE.Group();
+  scene.add(arrowGroup);
+
+  const samplePoints = [];
+  // Sample grid on hyperboloid sheet
+  const numRings = 7;
+  const numPerRing = 16;
+  for (let ri = 1; ri <= numRings; ri++) {
+    const r = (ri / numRings) * (maxR * 0.95);
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    for (let pi = 0; pi < numPerRing; pi++) {
+      const phi = (pi / numPerRing) * Math.PI * 2 + (ri % 2 ? 0.2 : 0);
+      const x = coshR;
+      const y = sinhR * Math.cos(phi);
+      const z = sinhR * Math.sin(phi);
+      samplePoints.push(new THREE.Vector3(x, y, z));
+    }
+  }
+  // Vertex point
+  samplePoints.push(new THREE.Vector3(1, 0, 0));
+
+  // Build 3D Arrow meshes
+  const arrowMeshes = [];
+  const arrowHeadGeom = new THREE.ConeGeometry(0.024, 0.07, 12);
+  arrowHeadGeom.translate(0, 0.035, 0);
+  arrowHeadGeom.rotateX(Math.PI / 2);
+
+  samplePoints.forEach(pt => {
+    const arrowObj = new THREE.Group();
+    arrowObj.position.copy(pt);
+
+    // Line stem
+    const lineGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, 0.15)
+    ]);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2, transparent: true, opacity: 0.85 });
+    const stemLine = new THREE.Line(lineGeom, lineMat);
+    arrowObj.add(stemLine);
+
+    // Arrowhead cone
+    const headMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const headMesh = new THREE.Mesh(arrowHeadGeom, headMat);
+    arrowObj.add(headMesh);
+
+    arrowGroup.add(arrowObj);
+    arrowMeshes.push({ obj: arrowObj, pt, stemLine, headMesh });
+  });
+
+  function updateArrowField() {
+    arrowMeshes.forEach(item => {
+      const v = getTangentVelocity(item.pt.x, item.pt.y, item.pt.z);
+      const vmag = v.length();
+
+      if (vmag < 0.001) {
+        item.obj.visible = false;
+        return;
+      }
+      item.obj.visible = true;
+
+      const col = getVelocityColor(vmag);
+      item.stemLine.material.color.copy(col);
+      item.headMesh.material.color.copy(col);
+
+      // Orient arrow towards velocity vector
+      const targetPos = new THREE.Vector3().addVectors(item.pt, v);
+      item.obj.lookAt(targetPos);
+
+      // Scale arrow length smoothly with capped velocity
+      const arrowLen = Math.max(0.08, Math.min(0.26, 0.12 * Math.sqrt(vmag)));
+      item.stemLine.geometry.setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, arrowLen)
+      ]);
+      item.headMesh.position.set(0, 0, arrowLen);
+    });
+  }
+
+  // 5. Flowing Particle System (Streamlines)
+  const numParticles = 320;
+  const particleGroup = new THREE.Group();
+  scene.add(particleGroup);
+
+  const particles = [];
+  const particleGeom = new THREE.SphereGeometry(0.022, 12, 12);
+
+  for (let i = 0; i < numParticles; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const mesh = new THREE.Mesh(particleGeom, mat);
+    particleGroup.add(mesh);
+
+    // Trail line
+    const trailGeom = new THREE.BufferGeometry();
+    const trailPos = new Float32Array(15 * 3);
+    trailGeom.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+    const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 });
+    const trailLine = new THREE.Line(trailGeom, trailMat);
+    scene.add(trailLine);
+
+    particles.push({
+      mesh,
+      trailLine,
+      trailPos: [],
+      r: Math.random() * maxR * 0.9,
+      theta: Math.random() * Math.PI * 2,
+      life: Math.random(),
+      pos: new THREE.Vector3()
+    });
+  }
+
+  function resetParticle(p) {
+    p.r = Math.random() * maxR * 0.85;
+    p.theta = Math.random() * Math.PI * 2;
+    p.pos.set(
+      Math.cosh(p.r),
+      Math.sinh(p.r) * Math.cos(p.theta),
+      Math.sinh(p.r) * Math.sin(p.theta)
+    );
+    p.mesh.position.copy(p.pos);
+    p.trailPos = [p.pos.clone()];
+    p.life = 0;
+  }
+
+  // Initial placement
+  particles.forEach(p => resetParticle(p));
+
+  function updateParticles(dt, speedMul) {
+    particles.forEach(p => {
+      const v = getTangentVelocity(p.pos.x, p.pos.y, p.pos.z);
+      const vmag = v.length();
+
+      // Normalize step velocity so particles don't fly away instantly
+      const capNorm = Math.min(vmag, 2.5) / (vmag || 1);
+      const step = v.clone().multiplyScalar(capNorm * dt * speedMul * 0.9);
+
+      p.pos.add(step);
+
+      // Strict Hyperboloid constraint: x = sqrt(1 + y² + z²)
+      const yzSq = p.pos.y * p.pos.y + p.pos.z * p.pos.z;
+      p.pos.x = Math.sqrt(1 + yzSq);
+      p.mesh.position.copy(p.pos);
+
+      // Color particle based on live velocity magnitude
+      const col = getVelocityColor(vmag);
+      p.mesh.material.color.copy(col);
+      p.trailLine.material.color.copy(col);
+
+      // Update trail
+      p.trailPos.unshift(p.pos.clone());
+      if (p.trailPos.length > 10) p.trailPos.pop();
+      const posArr = p.trailLine.geometry.attributes.position.array;
+      for (let j = 0; j < p.trailPos.length; j++) {
+        posArr[j * 3] = p.trailPos[j].x;
+        posArr[j * 3 + 1] = p.trailPos[j].y;
+        posArr[j * 3 + 2] = p.trailPos[j].z;
+      }
+      p.trailLine.geometry.setDrawRange(0, p.trailPos.length);
+      p.trailLine.geometry.attributes.position.needsUpdate = true;
+
+      p.life += dt * 0.15;
+      const rCurrent = Math.asinh(Math.sqrt(yzSq));
+      if (rCurrent > maxR * 0.98 || p.life > 1.0) {
+        resetParticle(p);
+      }
+    });
+  }
+
+  // 6. Characteristic Orbits / Streamlines
+  const orbitGroup = new THREE.Group();
+  scene.add(orbitGroup);
+
+  function rebuildOrbits() {
+    // Clear existing
+    while (orbitGroup.children.length > 0) {
+      orbitGroup.remove(orbitGroup.children[0]);
+    }
+
+    if (currentMode === 'yz') {
+      // Concentric circles: x = const, y² + z² = r²
+      for (let ri = 1; ri <= 8; ri++) {
+        const r = (ri / 8) * (maxR * 0.92);
+        const coshR = Math.cosh(r);
+        const sinhR = Math.sinh(r);
+        const pts = [];
+        for (let j = 0; j <= 64; j++) {
+          const phi = (j / 64) * Math.PI * 2;
+          pts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+        }
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        const vmag = sinhR;
+        const col = getVelocityColor(vmag);
+        const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.55 });
+        orbitGroup.add(new THREE.Line(geom, mat));
+      }
+    } else if (currentMode === 'xy') {
+      // Hyperbolas in XY plane at constant z: x² - y² = 1 + z²
+      for (let zi = -4; zi <= 4; zi++) {
+        const z = (zi / 4) * 0.9;
+        const aSq = 1 + z * z;
+        const a = Math.sqrt(aSq);
+        const pts = [];
+        for (let j = 0; j <= 50; j++) {
+          const u = ((j / 50) - 0.5) * 2.2;
+          const x = a * Math.cosh(u);
+          const y = a * Math.sinh(u);
+          if (Math.asinh(Math.sqrt(y * y + z * z)) < maxR * 0.95) {
+            pts.push(new THREE.Vector3(x, y, z));
+          }
+        }
+        if (pts.length > 1) {
+          const geom = new THREE.BufferGeometry().setFromPoints(pts);
+          const col = getVelocityColor(a);
+          const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.55 });
+          orbitGroup.add(new THREE.Line(geom, mat));
+        }
+      }
+    } else if (currentMode === 'xz') {
+      // Hyperbolas in XZ plane at constant y: x² - z² = 1 + y²
+      for (let yi = -4; yi <= 4; yi++) {
+        const y = (yi / 4) * 0.9;
+        const aSq = 1 + y * y;
+        const a = Math.sqrt(aSq);
+        const pts = [];
+        for (let j = 0; j <= 50; j++) {
+          const u = ((j / 50) - 0.5) * 2.2;
+          const x = a * Math.cosh(u);
+          const z = a * Math.sinh(u);
+          if (Math.asinh(Math.sqrt(y * y + z * z)) < maxR * 0.95) {
+            pts.push(new THREE.Vector3(x, y, z));
+          }
+        }
+        if (pts.length > 1) {
+          const geom = new THREE.BufferGeometry().setFromPoints(pts);
+          const col = getVelocityColor(a);
+          const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.55 });
+          orbitGroup.add(new THREE.Line(geom, mat));
+        }
+      }
+    }
+  }
+
+  // 7. Header Overlay Info Updates
+  function updateMathCard() {
+    const badgeEl = document.getElementById('type-badge');
+    if (!badgeEl) return;
+
+    if (currentMode === 'yz') {
+      badgeEl.textContent = 'Elliptic Isometry • Spatial Rotation';
+      badgeEl.style.borderColor = 'color-mix(in srgb, var(--math-euclidean) 40%, transparent)';
+      badgeEl.style.color = 'var(--math-euclidean)';
+    } else if (currentMode === 'xy') {
+      badgeEl.textContent = 'Hyperbolic Isometry • Lorentz Boost';
+      badgeEl.style.borderColor = 'color-mix(in srgb, var(--math-null) 40%, transparent)';
+      badgeEl.style.color = 'var(--math-null)';
+    } else if (currentMode === 'xz') {
+      badgeEl.textContent = 'Hyperbolic Isometry • Lorentz Boost';
+      badgeEl.style.borderColor = 'color-mix(in srgb, var(--math-spacelike) 40%, transparent)';
+      badgeEl.style.color = 'var(--math-spacelike)';
+    } else if (currentMode === 'combined') {
+      badgeEl.textContent = 'Combined Plane Rotation Flow';
+      badgeEl.style.borderColor = 'color-mix(in srgb, var(--math-hyperbolic) 40%, transparent)';
+      badgeEl.style.color = 'var(--math-hyperbolic)';
+    }
+  }
+
+  // 8. Mode Control Handlers
+  function setMode(mode) {
+    currentMode = mode;
+    ['yz', 'xy', 'xz', 'combined'].forEach(m => {
+      document.getElementById('tab-' + m).classList.toggle('btn-active', m === mode);
+    });
+
+    const combinedCtrl = document.getElementById('combined-controls');
+    combinedCtrl.style.display = (mode === 'combined') ? 'flex' : 'none';
+
+    updateMathCard();
+    updateArrowField();
+    rebuildOrbits();
+    particles.forEach(p => resetParticle(p));
+  }
+
+  function updateCombined() {
+    weightYZ = parseFloat(document.getElementById('slider-yz').value);
+    weightXY = parseFloat(document.getElementById('slider-xy').value);
+    weightXZ = parseFloat(document.getElementById('slider-xz').value);
+    updateMathCard();
+    updateArrowField();
+  }
+
+  let isPlaying = true;
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ?
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Flowing` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused`;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') setMode('yz');
+    else if (e.key === '2') setMode('xy');
+    else if (e.key === '3') setMode('xz');
+    else if (e.key === '4') setMode('combined');
+  });
+
+  // Initial Initialization
+  setMode('yz');
+
+  // Animation Loop
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (isPlaying) {
+      const speed = parseFloat(document.getElementById('slider-speed').value) || 1.0;
+      updateParticles(dt, speed);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate(performance.now());
+</script>
+
+</body>
+</html>

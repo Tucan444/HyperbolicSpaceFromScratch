@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Coordinate Systems — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Top-Right Readout Card */
+    #readout-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      width: 340px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .card-badge {
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      font-weight: 600;
+    }
+
+    .math-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .math-box-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      margin-bottom: 4px;
+    }
+    .math-tex-hero {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: center;
+      margin: 2px 0;
+      min-height: 28px;
+      align-items: center;
+    }
+
+
+    /* 3D HUD Pinned Labels Overlay */
+    #labels-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud-label {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      box-shadow: none;
+    }
+    .hud-p {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+      transform: translate(-50%, -130%);
+    }
+    .hud-p0 {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-spacelike);
+      color: var(--math-spacelike);
+      box-shadow: none;
+      transform: translate(-50%, -130%);
+    }
+    .hud-apex {
+      background: var(--surface-glass);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 60%, transparent);
+      color: var(--math-euclidean);
+      box-shadow: none;
+      transform: translate(-50%, 25%);
+    }
+    .hud-origin {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      box-shadow: none;
+      transform: translate(-50%, 25%);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      white-space: nowrap;
+      max-width: 98%;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .btn-tab {
+      padding: 5px 8px;
+      white-space: nowrap;
+    }
+    #tab-polar.btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 20%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    #tab-boosts.btn-active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+    #tab-cartesian.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    #tab-all.btn-active {
+      background: color-mix(in srgb, var(--math-complex) 20%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+      box-shadow: none;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 32px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 78px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    /* Coordinate-specific Slider Thumbs */
+    #slider-alpha::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    #slider-theta::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    #slider-gamma::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-spacelike);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    #slider-beta::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    #slider-y::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    #slider-z::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: var(--radius-xs);
+      background: var(--math-spacelike);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+
+    /* Dynamic slider containers */
+    .mode-sliders {
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <!-- 3D HUD Pinned Labels Overlay -->
+    <div id="labels-overlay">
+      <div id="label-point-p" class="hud-label hud-p">P</div>
+      <div id="label-point-p0" class="hud-label hud-p0">P₀</div>
+      <div id="label-apex" class="hud-label hud-apex">Apex (1, 0, 0)</div>
+      <div id="label-origin" class="hud-label hud-origin">Origin (0, 0, 0)</div>
+    </div>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">H² Coordinate Systems • Hypercrystal</div>
+      <h1 class="title">Hyperbolic Coordinate Systems</h1>
+    </div>
+
+    <!-- Top Right Readout Card -->
+    <div id="readout-card">
+      <div class="card-title-row">
+        <span class="card-title" id="card-mode-title">Hyperpolar Coordinates</span>
+        <span class="card-badge" id="card-mode-badge" style="background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent); color: var(--math-hyperbolic);">(θ, α)</span>
+      </div>
+
+      <!-- Conversion Equation Box 1 -->
+      <div class="math-box" id="box-param">
+        <div class="math-box-title" id="box-title-param">PARAMETRIC FORM</div>
+        <div class="math-tex-hero" id="tex-param"></div>
+      </div>
+
+      <!-- Conversion Equation Box 2 -->
+      <div class="math-box" id="box-inverse" style="margin-bottom: 0px;">
+        <div class="math-box-title" id="box-title-inverse">INVERSE FORM</div>
+        <div class="math-tex-hero" id="tex-inverse"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="controls">
+      <!-- Mode Tabs -->
+      <div class="ctrl-group">
+        <button class="btn btn-tab btn-active" id="tab-polar" onclick="setMode('polar')">[1] Hyperpolar (<span style="color:var(--math-euclidean);">θ</span>, <span style="color:var(--math-hyperbolic);">α</span>)</button>
+        <button class="btn btn-tab" id="tab-boosts" onclick="setMode('boosts')">[2] Hyperbolical (<span style="color:var(--math-spacelike);">γ</span>, <span style="color:var(--math-null);">β</span>)</button>
+        <button class="btn btn-tab" id="tab-cartesian" onclick="setMode('cartesian')">[3] Cartesian (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>)</button>
+        <button class="btn btn-tab" id="tab-all" onclick="setMode('all')">[4] Comparison</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Play / Pause -->
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate
+        </button>
+      </div>
+
+      <!-- Mode 1: Polar Sliders -->
+      <div class="mode-sliders" id="sliders-polar" style="display: flex;">
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-hyperbolic);">α:</span>
+          <input type="range" id="slider-alpha" min="0.05" max="2.4" step="0.02" value="1.1" oninput="onPolarInput()">
+          <span class="slider-val" id="val-alpha" style="color:var(--math-hyperbolic);">1.10</span>
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-euclidean);">θ:</span>
+          <input type="range" id="slider-theta" min="-3.14" max="3.14" step="0.05" value="0.75" oninput="onPolarInput()">
+          <span class="slider-val" id="val-theta" style="color:var(--math-euclidean);">0.75</span>
+        </div>
+      </div>
+
+      <!-- Mode 2: Hyperbolical Boost Sliders -->
+      <div class="mode-sliders" id="sliders-boosts">
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-spacelike);">γ:</span>
+          <input type="range" id="slider-gamma" min="-1.8" max="1.8" step="0.05" value="0.8" oninput="onBoostsInput()">
+          <span class="slider-val" id="val-gamma" style="color:var(--math-spacelike);">0.80</span>
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-null);">β:</span>
+          <input type="range" id="slider-beta" min="-1.8" max="1.8" step="0.05" value="0.6" oninput="onBoostsInput()">
+          <span class="slider-val" id="val-beta" style="color:var(--math-null);">0.60</span>
+        </div>
+      </div>
+
+      <!-- Mode 3: Cartesian Sliders -->
+      <div class="mode-sliders" id="sliders-cartesian">
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-null);">y:</span>
+          <input type="range" id="slider-y" min="-2.4" max="2.4" step="0.05" value="1.0" oninput="onCartesianInput()">
+          <span class="slider-val" id="val-y" style="color:var(--math-null);">1.00</span>
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-label" style="color:var(--math-spacelike);">z:</span>
+          <input type="range" id="slider-z" min="-2.4" max="2.4" step="0.05" value="0.8" oninput="onCartesianInput()">
+          <span class="slider-val" id="val-z" style="color:var(--math-spacelike);">0.80</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX Helper
+  function renderLatex(id, tex, isDisplay = false) {
+    const el = document.getElementById(id);
+    if (!el || typeof katex === 'undefined') return;
+    katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+  }
+
+  // 1. Scene, Camera, Renderer Setup
+  const container = document.getElementById('webgl-canvas');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(-2.8, 2.8, 4.4);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.2, 0, 0);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  // 2. Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+  scene.add(ambientLight);
+
+  const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.2);
+  dirLight1.position.set(5, 8, 6);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0xf43f5e, 0.6);
+  dirLight2.position.set(-4, -6, -3);
+  scene.add(dirLight2);
+
+  // 3. Ambient Coordinate Axes in Hyperbolic Space ℝ²'¹
+  const axisGroup = new THREE.Group();
+  scene.add(axisGroup);
+
+  function createAxisLine(from, to, color) {
+    const geom = new THREE.BufferGeometry().setFromPoints([from, to]);
+    const mat = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.65 });
+    return new THREE.Line(geom, mat);
+  }
+  // X: Transverse axis (along +X)
+  axisGroup.add(createAxisLine(new THREE.Vector3(0, 0, 0), new THREE.Vector3(3.8, 0, 0), 0x38bdf8));
+  // Y: Lateral axis
+  axisGroup.add(createAxisLine(new THREE.Vector3(0, -3.2, 0), new THREE.Vector3(0, 3.2, 0), 0xfbbf24));
+  // Z: Vertical axis
+  axisGroup.add(createAxisLine(new THREE.Vector3(0, 0, -3.2), new THREE.Vector3(0, 0, 3.2), 0xf43f5e));
+
+  // 4. Asymptotic Light Cone x² - y² - z² = 0
+  const coneGroup = new THREE.Group();
+  scene.add(coneGroup);
+  const maxR = 2.4;
+  const coneGeom = new THREE.BufferGeometry();
+  const coneLines = [];
+  for (let i = 0; i < 16; i++) {
+    const phi = (i / 16) * Math.PI * 2;
+    const r = Math.sinh(maxR);
+    coneLines.push(new THREE.Vector3(0, 0, 0));
+    coneLines.push(new THREE.Vector3(r, r * Math.cos(phi), r * Math.sin(phi)));
+  }
+  coneGeom.setFromPoints(coneLines);
+  const coneMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.25 });
+  coneGroup.add(new THREE.LineSegments(coneGeom, coneMat));
+
+  // 5. Hyperboloid Sheet Mesh (x² - y² - z² = 1, x >= 1)
+  const uSegments = 50;
+  const vSegments = 64;
+  const hypGeom = new THREE.BufferGeometry();
+  const positions = [];
+  const indices = [];
+
+  for (let i = 0; i <= uSegments; i++) {
+    const u = (i / uSegments) * maxR;
+    const coshU = Math.cosh(u);
+    const sinhU = Math.sinh(u);
+
+    for (let j = 0; j <= vSegments; j++) {
+      const v = (j / vSegments) * Math.PI * 2;
+      const x = coshU;
+      const y = sinhU * Math.cos(v);
+      const z = sinhU * Math.sin(v);
+      positions.push(x, y, z);
+    }
+  }
+
+  for (let i = 0; i < uSegments; i++) {
+    for (let j = 0; j < vSegments; j++) {
+      const a = i * (vSegments + 1) + j;
+      const b = (i + 1) * (vSegments + 1) + j;
+      const c = (i + 1) * (vSegments + 1) + (j + 1);
+      const d = i * (vSegments + 1) + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  hypGeom.setIndex(indices);
+  hypGeom.computeVertexNormals();
+
+  const hypMat = new THREE.MeshPhongMaterial({
+    color: 0x0f2347,
+    emissive: 0x040e1e,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.60,
+    shininess: 16,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+    wireframe: false
+  });
+  const hyperboloidMesh = new THREE.Mesh(hypGeom, hypMat);
+  scene.add(hyperboloidMesh);
+
+  // Surface wireframe rings (latitude circles)
+  const wireGroup = new THREE.Group();
+  scene.add(wireGroup);
+  for (let k = 1; k <= 6; k++) {
+    const rVal = (k / 6) * maxR;
+    const coshR = Math.cosh(rVal);
+    const sinhR = Math.sinh(rVal);
+    const circlePts = [];
+    for (let j = 0; j <= 64; j++) {
+      const phi = (j / 64) * Math.PI * 2;
+      circlePts.push(new THREE.Vector3(coshR + 0.004, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const cGeom = new THREE.BufferGeometry().setFromPoints(circlePts);
+    const cMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36 });
+    wireGroup.add(new THREE.Line(cGeom, cMat));
+  }
+
+  // 6. Coordinate Components Container Groups
+  const polarGroup = new THREE.Group();
+  const boostsGroup = new THREE.Group();
+  const cartesianGroup = new THREE.Group();
+  const gridGroup = new THREE.Group();
+  scene.add(polarGroup);
+  scene.add(boostsGroup);
+  scene.add(cartesianGroup);
+  scene.add(gridGroup);
+
+  // Apex Marker at (1, 0, 0)
+  const apexGeom = new THREE.SphereGeometry(0.045, 16, 16);
+  const apexMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const apexMesh = new THREE.Mesh(apexGeom, apexMat);
+  apexMesh.position.set(1, 0, 0);
+  scene.add(apexMesh);
+
+  // Halo around apex
+  const apexRingGeom = new THREE.RingGeometry(0.065, 0.08, 32);
+  const apexRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
+  const apexRing = new THREE.Mesh(apexRingGeom, apexRingMat);
+  apexRing.rotation.y = Math.PI / 2;
+  apexRing.position.set(1.001, 0, 0);
+  scene.add(apexRing);
+
+  // Moving Point P Marker
+  const pGeom = new THREE.SphereGeometry(0.075, 24, 24);
+  const pMat = new THREE.MeshBasicMaterial({ color: 0x4dffc3 });
+  const pMesh = new THREE.Mesh(pGeom, pMat);
+  scene.add(pMesh);
+
+  // Outer glowing halo for point P
+  const pHaloGeom = new THREE.SphereGeometry(0.12, 16, 16);
+  const pHaloMat = new THREE.MeshBasicMaterial({ color: 0x4dffc3, transparent: true, opacity: 0.35, wireframe: true });
+  const pHaloMesh = new THREE.Mesh(pHaloGeom, pHaloMat);
+  pMesh.add(pHaloMesh);
+
+  // Intermediate Point P0 Marker (for 2 boosts: after Boost γ along Y)
+  const p0Geom = new THREE.SphereGeometry(0.055, 20, 20);
+  const p0Mat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+  const p0Mesh = new THREE.Mesh(p0Geom, p0Mat);
+  boostsGroup.add(p0Mesh);
+
+  // Motion Trail for Point P
+  const MAX_TRAIL = 60;
+  const trailPositions = new Float32Array(MAX_TRAIL * 3);
+  const trailGeom = new THREE.BufferGeometry();
+  trailGeom.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+  const trailMat = new THREE.LineBasicMaterial({ color: 0x4dffc3, transparent: true, opacity: 0.5 });
+  const trailLine = new THREE.Line(trailGeom, trailMat);
+  scene.add(trailLine);
+  const trailHistory = [];
+
+  function createTubeCurve(color) {
+    const m = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial({ color: color })
+    );
+    m.renderOrder = 3;
+    return m;
+  }
+
+  function updateTubeCurve(mesh, pts, radius = 0.017) {
+    if (!pts || pts.length < 2) {
+      mesh.visible = false;
+      return;
+    }
+    // Check total span so degenerate zero-length arcs don't produce NaN normals
+    if (pts[0].distanceToSquared(pts[pts.length - 1]) < 1e-6 && pts.length < 4) {
+      mesh.visible = false;
+      return;
+    }
+    mesh.visible = true;
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const segs = Math.min(48, Math.max(10, pts.length));
+    const nextGeom = new THREE.TubeGeometry(curve, segs, radius, 8, false);
+    if (mesh.geometry) mesh.geometry.dispose();
+    mesh.geometry = nextGeom;
+  }
+
+  // Coordinate visual objects
+  // 1. Hyperpolar Objects (Rendered directly on the hyperboloid manifold):
+  // - Radial geodesic segment from apex (1, 0, 0) to P (Hyperbolic radial distance / hangle α)
+  const polarRadialLine = createTubeCurve(0x4dffc3);
+  polarGroup.add(polarRadialLine);
+
+  // - Constant-alpha circle on the hyperboloid: x = cosh(alpha), radius = sinh(alpha)
+  const polarCircleLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }));
+  polarGroup.add(polarCircleLine);
+
+  // - Direction angle theta arc on the hyperboloid along the circle from phi=0 to phi=theta
+  const polarThetaArc = createTubeCurve(0x38bdf8);
+  polarGroup.add(polarThetaArc);
+  // - Reference direction ray (+Y) on the hyperboloid from apex to circle reference point
+  const polarRefRay = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.08, gapSize: 0.05, transparent: true, opacity: 0.92 }));
+  polarGroup.add(polarRefRay);
+
+  // 2. Hyperbolical Boosts Objects (Order: Boost γ along Y, then Boost β along Equidistant line):
+  // - Boost 1 curve (along Y in XY plane, z = 0) from (1, 0, 0) to P0(cosh γ, sinh γ, 0)
+  const boost1Line = createTubeCurve(0xf43f5e);
+  boostsGroup.add(boost1Line);
+
+  // - Boost 2 curve from P0 to P along the Equidistant hypercycle (y = sinh γ = const)
+  const boost2Line = createTubeCurve(0xfbbf24);
+  boostsGroup.add(boost2Line);
+
+  // - Full Equidistant Line through P (Hypercycle at constant y = sinh γ)
+  const constGammaLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.78 }));
+  boostsGroup.add(constGammaLine);
+
+  // 3. Cartesian Objects (Centered at Origin (0, 0, 0)):
+  // - Origin marker at (0, 0, 0)
+  const cartOriginGeom = new THREE.SphereGeometry(0.05, 16, 16);
+  const cartOriginMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const cartOriginMesh = new THREE.Mesh(cartOriginGeom, cartOriginMat);
+  cartOriginMesh.position.set(0, 0, 0);
+  cartesianGroup.add(cartOriginMesh);
+
+  // - Origin halo ring
+  const cartOriginRingGeom = new THREE.RingGeometry(0.065, 0.08, 32);
+  const cartOriginRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
+  const cartOriginRing = new THREE.Mesh(cartOriginRingGeom, cartOriginRingMat);
+  cartOriginRing.rotation.y = Math.PI / 2;
+  cartOriginMesh.add(cartOriginRing);
+
+  // - Ambient position vector from (0, 0, 0) to P(x, y, z)
+  const cartPosVector = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.08, gapSize: 0.05, transparent: true, opacity: 0.7 }));
+  cartesianGroup.add(cartPosVector);
+
+  // - Axis coordinate intervals from (0, 0, 0)
+  const cartAxisX = createTubeCurve(0x38bdf8);
+  const cartAxisY = createTubeCurve(0xfbbf24);
+  const cartAxisZ = createTubeCurve(0xf43f5e);
+  cartesianGroup.add(cartAxisX);
+  cartesianGroup.add(cartAxisY);
+  cartesianGroup.add(cartAxisZ);
+
+  // - Complete 3D Cartesian bounding box edges from (0, 0, 0) to P(x, y, z)
+  const cartBoxEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.85 }));
+  cartesianGroup.add(cartBoxEdges);
+
+  // 7. Grid Generation (Hyperbolical grid)
+  function buildHyperbolicGrid() {
+    while (gridGroup.children.length > 0) gridGroup.remove(gridGroup.children[0]);
+
+    // Constant beta geodesics (radiating from Z boost)
+    for (let bi = -3; bi <= 3; bi++) {
+      const b = (bi / 3) * 1.5;
+      const coshB = Math.cosh(b);
+      const sinhB = Math.sinh(b);
+      const pts = [];
+      for (let gi = -30; gi <= 30; gi++) {
+        const g = (gi / 30) * 1.8;
+        const coshG = Math.cosh(g);
+        const sinhG = Math.sinh(g);
+        const x = coshG * coshB;
+        const y = sinhG;
+        const z = coshG * sinhB;
+        if (Math.asinh(Math.sqrt(y * y + z * z)) < maxR * 0.95) {
+          pts.push(new THREE.Vector3(x + 0.004, y, z));
+        }
+      }
+      if (pts.length > 1) {
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.36 });
+        gridGroup.add(new THREE.Line(geom, mat));
+      }
+    }
+
+    // Constant gamma hyperbola cross sections
+    for (let gi = -3; gi <= 3; gi++) {
+      if (gi === 0) continue;
+      const g = (gi / 3) * 1.5;
+      const coshG = Math.cosh(g);
+      const sinhG = Math.sinh(g);
+      const pts = [];
+      for (let bi = -30; bi <= 30; bi++) {
+        const b = (bi / 30) * 1.8;
+        const coshB = Math.cosh(b);
+        const sinhB = Math.sinh(b);
+        const x = coshG * coshB;
+        const y = sinhG;
+        const z = coshG * sinhB;
+        if (Math.asinh(Math.sqrt(y * y + z * z)) < maxR * 0.95) {
+          pts.push(new THREE.Vector3(x + 0.004, y, z));
+        }
+      }
+      if (pts.length > 1) {
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.36 });
+        gridGroup.add(new THREE.Line(geom, mat));
+      }
+    }
+  }
+  buildHyperbolicGrid();
+
+  // 8. Core Coordinate Model State
+  let currentMode = 'polar'; // 'polar', 'boosts', 'cartesian', 'all'
+  let isPlaying = true;
+  let animTime = 0.8;
+
+  // Master coordinates of Point P
+  let curAlpha = 1.15;
+  let curTheta = 0.72;
+  let curBeta = 0.65;
+  let curGamma = 0.82;
+  let curX = 1.74;
+  let curY = 0.92;
+  let curZ = 1.05;
+
+  // Conversion Functions matching H2Vector
+  function updateFromPolar(alpha, theta) {
+    curAlpha = Math.max(0.01, alpha);
+    let th = ((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (th > Math.PI) th -= Math.PI * 2;
+    curTheta = th;
+
+    curX = Math.cosh(curAlpha);
+    curY = Math.sinh(curAlpha) * Math.cos(curTheta);
+    curZ = Math.sinh(curAlpha) * Math.sin(curTheta);
+
+    // Derive hyperbolical (gamma, beta)
+    curGamma = Math.asinh(curY);
+    // beta = atanh2(z, x)
+    const tanhB = Math.max(-0.9999, Math.min(0.9999, curZ / curX));
+    curBeta = 0.5 * Math.log((1 + tanhB) / (1 - tanhB));
+
+    syncSliders();
+    updateVisuals();
+  }
+
+  function updateFromBoosts(beta, gamma) {
+    curBeta = beta;
+    curGamma = gamma;
+
+    curX = Math.cosh(curGamma) * Math.cosh(curBeta);
+    curY = Math.sinh(curGamma);
+    curZ = Math.cosh(curGamma) * Math.sinh(curBeta);
+
+    // Derive hyperpolar (alpha, theta)
+    curAlpha = Math.acosh(Math.max(1.0, curX));
+    curTheta = Math.atan2(curZ, curY);
+
+    syncSliders();
+    updateVisuals();
+  }
+
+  function updateFromCartesian(y, z) {
+    curY = y;
+    curZ = z;
+    curX = Math.sqrt(1 + curY * curY + curZ * curZ);
+
+    // Derive hyperpolar
+    curAlpha = Math.acosh(Math.max(1.0, curX));
+    curTheta = Math.atan2(curZ, curY);
+
+    // Derive hyperbolical
+    curGamma = Math.asinh(curY);
+    const tanhB = Math.max(-0.9999, Math.min(0.9999, curZ / curX));
+    curBeta = 0.5 * Math.log((1 + tanhB) / (1 - tanhB));
+
+    syncSliders();
+    updateVisuals();
+  }
+
+  function syncSliders() {
+    document.getElementById('slider-alpha').value = curAlpha.toFixed(2);
+    document.getElementById('slider-theta').value = curTheta.toFixed(2);
+    document.getElementById('slider-beta').value = curBeta.toFixed(2);
+    document.getElementById('slider-gamma').value = curGamma.toFixed(2);
+    document.getElementById('slider-y').value = curY.toFixed(2);
+    document.getElementById('slider-z').value = curZ.toFixed(2);
+
+    const elValAlpha = document.getElementById('val-alpha');
+    const elValTheta = document.getElementById('val-theta');
+    const elValGamma = document.getElementById('val-gamma');
+    const elValBeta = document.getElementById('val-beta');
+    const elValY = document.getElementById('val-y');
+    const elValZ = document.getElementById('val-z');
+    if (elValAlpha) elValAlpha.textContent = curAlpha.toFixed(2);
+    if (elValTheta) elValTheta.textContent = curTheta.toFixed(2);
+    if (elValGamma) elValGamma.textContent = curGamma.toFixed(2);
+    if (elValBeta) elValBeta.textContent = curBeta.toFixed(2);
+    if (elValY) elValY.textContent = curY.toFixed(2);
+    if (elValZ) elValZ.textContent = curZ.toFixed(2);
+  }
+
+  // 9. Visual Components Update
+  function updateVisuals() {
+    const P = new THREE.Vector3(curX, curY, curZ);
+    pMesh.position.copy(P);
+
+    // Trail update
+    if (isPlaying) {
+      trailHistory.unshift(P.clone());
+      if (trailHistory.length > MAX_TRAIL) trailHistory.pop();
+      const posArr = trailGeom.attributes.position.array;
+      for (let i = 0; i < trailHistory.length; i++) {
+        posArr[i * 3] = trailHistory[i].x;
+        posArr[i * 3 + 1] = trailHistory[i].y;
+        posArr[i * 3 + 2] = trailHistory[i].z;
+      }
+      trailGeom.setDrawRange(0, trailHistory.length);
+      trailGeom.attributes.position.needsUpdate = true;
+    }
+
+    // 1. Hyperpolar Geometry (Order: Boost α along +Y axis, then Rotate θ around X-axis to P)
+    // On-axis boost geodesic from apex (1, 0, 0) to (cosh α, sinh α, 0)
+    const radPts = [];
+    const radSteps = 40;
+    for (let i = 0; i <= radSteps; i++) {
+      const s = (i / radSteps) * curAlpha;
+      const x = Math.cosh(s) + 0.008;
+      const y = Math.sinh(s);
+      radPts.push(new THREE.Vector3(x, y, 0));
+    }
+    updateTubeCurve(polarRadialLine, radPts, 0.017);
+
+    // Circle of radius alpha on the hyperboloid: x = cosh(alpha), radius = sinh(alpha)
+    const circPts = [];
+    const sinhA = Math.sinh(curAlpha);
+    const coshA = Math.cosh(curAlpha);
+    for (let i = 0; i <= 64; i++) {
+      const phi = (i / 64) * Math.PI * 2;
+      circPts.push(new THREE.Vector3(coshA + 0.006, sinhA * Math.cos(phi), sinhA * Math.sin(phi)));
+    }
+    polarCircleLine.geometry.setFromPoints(circPts);
+
+    // Theta arc rendered ON the hyperboloid along the latitude circle from phi = 0 to phi = curTheta
+    const arcPts = [];
+    const arcSteps = 36;
+    if (Math.abs(curTheta) > 0.02 && sinhA > 0.02) {
+      for (let i = 0; i <= arcSteps; i++) {
+        const phi = (curTheta * i) / arcSteps;
+        const x = coshA + 0.010;
+        const y = sinhA * Math.cos(phi);
+        const z = sinhA * Math.sin(phi);
+        arcPts.push(new THREE.Vector3(x, y, z));
+      }
+    }
+    updateTubeCurve(polarThetaArc, arcPts, 0.018);
+
+    // Subtle radial reference geodesic from apex (1, 0, 0) to P
+    const refPts = [];
+    const refSteps = 24;
+    for (let i = 0; i <= refSteps; i++) {
+      const s = (i / refSteps) * curAlpha;
+      refPts.push(new THREE.Vector3(Math.cosh(s) + 0.006, Math.sinh(s) * Math.cos(curTheta), Math.sinh(s) * Math.sin(curTheta)));
+    }
+    polarRefRay.geometry.setFromPoints(refPts);
+    polarRefRay.computeLineDistances();
+
+    // 2. Hyperbolical Boosts Geometry (Order: Boost γ along Y, then Boost β along Equidistant line)
+    // Intermediate point P0 = (cosh γ, sinh γ, 0)
+    const coshG = Math.cosh(curGamma);
+    const sinhG = Math.sinh(curGamma);
+    const P0 = new THREE.Vector3(coshG, sinhG, 0);
+    p0Mesh.position.copy(P0);
+
+    // Boost 1: from apex (1, 0, 0) to P0 along Y-geodesic
+    const b1Pts = [];
+    if (Math.abs(curGamma) > 0.02) {
+      for (let i = 0; i <= 32; i++) {
+        const s = (i / 32) * curGamma;
+        b1Pts.push(new THREE.Vector3(Math.cosh(s) + 0.008, Math.sinh(s), 0));
+      }
+    }
+    updateTubeCurve(boost1Line, b1Pts, 0.017);
+
+    // Boost 2: from P0 to P along the Equidistant hypercycle (y = sinh γ = const)
+    const b2Pts = [];
+    if (Math.abs(curBeta) > 0.02) {
+      for (let i = 0; i <= 32; i++) {
+        const s = (i / 32) * curBeta;
+        b2Pts.push(new THREE.Vector3(coshG * Math.cosh(s) + 0.008, sinhG, coshG * Math.sinh(s)));
+      }
+    }
+    updateTubeCurve(boost2Line, b2Pts, 0.017);
+
+    // Constant-gamma equidistant curve passing through P (y = sinh γ)
+    const cGammaPts = [];
+    for (let i = -28; i <= 28; i++) {
+      const s = (i / 28) * 1.8;
+      const x = coshG * Math.cosh(s);
+      const y = sinhG;
+      const z = coshG * Math.sinh(s);
+      if (Math.asinh(Math.sqrt(y * y + z * z)) < maxR * 0.95) {
+        cGammaPts.push(new THREE.Vector3(x + 0.006, y, z));
+      }
+    }
+    if (cGammaPts.length > 1) constGammaLine.geometry.setFromPoints(cGammaPts);
+
+    // 3. Cartesian Projections (Centered at Origin (0, 0, 0))
+    // Position ray from origin (0, 0, 0) to P
+    cartPosVector.geometry.setFromPoints([new THREE.Vector3(0, 0, 0), P]);
+    cartPosVector.computeLineDistances();
+
+    // Axis intervals from (0, 0, 0)
+    updateTubeCurve(cartAxisX, [new THREE.Vector3(0, 0, 0), new THREE.Vector3(curX, 0, 0)], 0.016);
+    updateTubeCurve(cartAxisY, [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, curY, 0)], 0.016);
+    updateTubeCurve(cartAxisZ, [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, curZ)], 0.016);
+
+    // 12 edges of the 3D Cartesian box [0, x] x [0, y] x [0, z]
+    const V000 = new THREE.Vector3(0, 0, 0);
+    const V100 = new THREE.Vector3(curX, 0, 0);
+    const V010 = new THREE.Vector3(0, curY, 0);
+    const V001 = new THREE.Vector3(0, 0, curZ);
+    const V110 = new THREE.Vector3(curX, curY, 0);
+    const V101 = new THREE.Vector3(curX, 0, curZ);
+    const V011 = new THREE.Vector3(0, curY, curZ);
+    const V111 = P;
+
+    const boxPts = [
+      // Edges along X
+      V010, V110,
+      V001, V101,
+      V011, V111,
+      // Edges along Y
+      V100, V110,
+      V001, V011,
+      V101, V111,
+      // Edges along Z
+      V100, V101,
+      V010, V011,
+      V110, V111
+    ];
+    cartBoxEdges.geometry.setFromPoints(boxPts);
+    cartBoxEdges.computeLineDistances();
+
+    // Update Info Card LaTeX and Readout Values
+    updateMathCard();
+  }
+
+  // 10. Update Info Card & LaTeX Equations with Rich Color-Coding
+  function updateMathCard() {
+    const badgeEl = document.getElementById('type-badge');
+    const cardTitle = document.getElementById('card-mode-title');
+    const cardBadge = document.getElementById('card-mode-badge');
+    const boxParam = document.getElementById('box-param');
+    const boxInverse = document.getElementById('box-inverse');
+    const boxTitleParam = document.getElementById('box-title-param');
+    const boxTitleInverse = document.getElementById('box-title-inverse');
+
+    // Manage Box 2 visibility (hidden in Comparison & Cartesian modes)
+    if (boxInverse) {
+      if (currentMode === 'all' || currentMode === 'cartesian') {
+        boxInverse.style.display = 'none';
+        if (boxParam) boxParam.style.marginBottom = '0px';
+      } else {
+        boxInverse.style.display = 'block';
+        if (boxParam) boxParam.style.marginBottom = '8px';
+      }
+    }
+
+    if (currentMode === 'polar') {
+      badgeEl.innerHTML = 'Hyperpolar Coordinates &bull; (<span style="color:var(--math-euclidean);">θ</span>, <span style="color:var(--math-hyperbolic);">α</span>)';
+      badgeEl.style.borderColor = 'rgba(77, 255, 195, 0.4)';
+      badgeEl.style.color = '#4dffc3';
+      cardTitle.textContent = 'Hyperpolar Coordinates';
+      cardBadge.innerHTML = '(<span style="color:var(--math-euclidean);">θ</span>, <span style="color:var(--math-hyperbolic);">α</span>)';
+      cardBadge.style.background = 'color-mix(in srgb, var(--math-hyperbolic) 16%, transparent)';
+      cardBadge.style.color = 'var(--math-hyperbolic)';
+
+      if (boxTitleParam) boxTitleParam.innerHTML = '<span style="color:var(--math-hyperbolic);">PARAMETRIC MAPPING</span> &bull; (<span style="color:var(--math-euclidean);">θ</span>, <span style="color:var(--math-hyperbolic);">α</span>) &rarr; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>)';
+      if (boxTitleInverse) boxTitleInverse.innerHTML = '<span style="color:var(--math-hyperbolic);">INVERSE METRIC FORM</span> &bull; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>) &rarr; (<span style="color:var(--math-euclidean);">θ</span>, <span style="color:var(--math-hyperbolic);">α</span>)';
+
+      renderLatex('tex-param', 
+        `\\begin{pmatrix} {\\color{#38bdf8}x} \\\\[3pt] {\\color{#fbbf24}y} \\\\[3pt] {\\color{#f43f5e}z} \\end{pmatrix} = \\begin{pmatrix} \\cosh{\\color{#4dffc3}\\alpha} \\\\[3pt] \\sinh{\\color{#4dffc3}\\alpha}\\cos{\\color{#38bdf8}\\theta} \\\\[3pt] \\sinh{\\color{#4dffc3}\\alpha}\\sin{\\color{#38bdf8}\\theta} \\end{pmatrix}`, 
+        true
+      );
+      renderLatex('tex-inverse', 
+        `{\\color{#4dffc3}\\alpha} = \\operatorname{acosh}({\\color{#38bdf8}x}), \\quad {\\color{#38bdf8}\\theta} = \\operatorname{atan2}({\\color{#f43f5e}z}, {\\color{#fbbf24}y})`, 
+        false
+      );
+
+    } else if (currentMode === 'boosts') {
+      badgeEl.innerHTML = 'Hyperbolical Coordinates &bull; (<span style="color:var(--math-spacelike);">γ</span>, <span style="color:var(--math-null);">β</span>)';
+      badgeEl.style.borderColor = 'rgba(251, 191, 36, 0.4)';
+      badgeEl.style.color = '#fbbf24';
+      cardTitle.textContent = 'Hyperbolical Coordinates';
+      cardBadge.innerHTML = '(<span style="color:var(--math-spacelike);">γ</span>, <span style="color:var(--math-null);">β</span>)';
+      cardBadge.style.background = 'color-mix(in srgb, var(--math-null) 16%, transparent)';
+      cardBadge.style.color = 'var(--math-null)';
+
+      if (boxTitleParam) boxTitleParam.innerHTML = '<span style="color:var(--math-null);">BOOST COMPOSITION</span> &bull; (<span style="color:var(--math-spacelike);">γ</span>, <span style="color:var(--math-null);">β</span>) &rarr; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>)';
+      if (boxTitleInverse) boxTitleInverse.innerHTML = '<span style="color:var(--math-null);">INVERSE BOOST FORM</span> &bull; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>) &rarr; (<span style="color:var(--math-spacelike);">γ</span>, <span style="color:var(--math-null);">β</span>)';
+
+      renderLatex('tex-param', 
+        `\\begin{pmatrix} {\\color{#38bdf8}x} \\\\[3pt] {\\color{#fbbf24}y} \\\\[3pt] {\\color{#f43f5e}z} \\end{pmatrix} = \\begin{pmatrix} \\cosh{\\color{#f43f5e}\\gamma}\\cosh{\\color{#fbbf24}\\beta} \\\\[3pt] \\sinh{\\color{#f43f5e}\\gamma} \\\\[3pt] \\cosh{\\color{#f43f5e}\\gamma}\\sinh{\\color{#fbbf24}\\beta} \\end{pmatrix}`, 
+        true
+      );
+      renderLatex('tex-inverse', 
+        `{\\color{#f43f5e}\\gamma} = \\operatorname{asinh}({\\color{#fbbf24}y}), \\quad {\\color{#fbbf24}\\beta} = \\operatorname{atanh2}({\\color{#f43f5e}z}, {\\color{#38bdf8}x})`, 
+        false
+      );
+
+    } else if (currentMode === 'cartesian') {
+      badgeEl.innerHTML = 'Ambient Cartesian &bull; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>)';
+      badgeEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+      badgeEl.style.color = '#38bdf8';
+      cardTitle.textContent = 'Cartesian Coordinates';
+      cardBadge.innerHTML = '(<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>)';
+      cardBadge.style.background = 'color-mix(in srgb, var(--math-euclidean) 16%, transparent)';
+      cardBadge.style.color = 'var(--math-euclidean)';
+
+      if (boxTitleParam) boxTitleParam.innerHTML = '<span style="color:var(--math-euclidean);">AMBIENT COORDINATES</span> &bull; (<span style="color:var(--math-euclidean);">x</span>, <span style="color:var(--math-null);">y</span>, <span style="color:var(--math-spacelike);">z</span>) &isin; ℝ³';
+
+      // Split cleanly into 2 lines to prevent any card overflow
+      renderLatex('tex-param', 
+        `\\begin{aligned} {\\color{#4dffc3}P} &= ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) \\in \\mathbb{R}^3 \\\\[3pt] {\\color{#38bdf8}x}^2 - {\\color{#fbbf24}y}^2 - {\\color{#f43f5e}z}^2 &= 1 \\end{aligned}`, 
+        true
+      );
+
+    } else if (currentMode === 'all') {
+      badgeEl.innerHTML = 'Comparison &bull; All Coordinate Systems';
+      badgeEl.style.borderColor = 'rgba(168, 85, 247, 0.4)';
+      badgeEl.style.color = '#c084fc';
+      cardTitle.textContent = 'Coordinate Comparison';
+      cardBadge.textContent = 'All Modes';
+      cardBadge.style.background = 'color-mix(in srgb, var(--math-complex) 16%, transparent)';
+      cardBadge.style.color = 'var(--math-complex)';
+
+      if (boxTitleParam) boxTitleParam.innerHTML = '<span style="color:var(--math-complex);">COORDINATE EQUIVALENCES</span>';
+
+      renderLatex('tex-param', 
+        `({\\color{#38bdf8}\\theta}, {\\color{#4dffc3}\\alpha}) \\iff ({\\color{#f43f5e}\\gamma}, {\\color{#fbbf24}\\beta}) \\iff ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z})`, 
+        true
+      );
+    }
+  }
+
+  // 11. Mode Control
+  function setMode(mode) {
+    currentMode = mode;
+    ['polar', 'boosts', 'cartesian', 'all'].forEach(m => {
+      document.getElementById('tab-' + m).classList.toggle('btn-active', m === mode);
+    });
+
+    // Toggle slider sets
+    document.getElementById('sliders-polar').style.display = (mode === 'polar' || mode === 'all') ? 'flex' : 'none';
+    document.getElementById('sliders-boosts').style.display = (mode === 'boosts') ? 'flex' : 'none';
+    document.getElementById('sliders-cartesian').style.display = (mode === 'cartesian') ? 'flex' : 'none';
+
+    // Visibility of component groups
+    polarGroup.visible = (mode === 'polar' || mode === 'all');
+    boostsGroup.visible = (mode === 'boosts' || mode === 'all');
+    cartesianGroup.visible = (mode === 'cartesian' || mode === 'all');
+
+    // Smooth focal centering for Cartesian (origin at 0,0,0) vs Intrinsic (apex at 1,0,0)
+    if (mode === 'cartesian') {
+      controls.target.set(0.6, 0, 0);
+    } else if (mode === 'all') {
+      controls.target.set(0.9, 0, 0);
+    } else {
+      controls.target.set(1.2, 0, 0);
+    }
+
+    updateVisuals();
+  }
+
+  // 3D HUD Pinned Labels
+  function updateHudLabels() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+
+    function positionHud(el, worldPos, visible) {
+      if (!el) return;
+      if (!visible) {
+        el.style.display = 'none';
+        return;
+      }
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1 || v.z < -1) {
+        el.style.display = 'none';
+        return;
+      }
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-(v.y) * 0.5 + 0.5) * h;
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+      el.style.display = 'block';
+    }
+
+    // P label (always active)
+    positionHud(document.getElementById('label-point-p'), pMesh.position, true);
+    // P0 label (visible only in boosts and all mode)
+    const showP0 = (currentMode === 'boosts' || currentMode === 'all');
+    positionHud(document.getElementById('label-point-p0'), p0Mesh.position, showP0);
+    // Apex label (visible in polar, boosts, and all mode)
+    const showApex = currentMode !== 'cartesian';
+    positionHud(document.getElementById('label-apex'), new THREE.Vector3(1, 0, 0), showApex);
+    // Origin label (visible in cartesian and all mode)
+    const showOrigin = (currentMode === 'cartesian' || currentMode === 'all');
+    positionHud(document.getElementById('label-origin'), new THREE.Vector3(0, 0, 0), showOrigin);
+  }
+
+  // Slider Input Handlers
+  function onPolarInput() {
+    isPlaying = false;
+    updatePlayBtnState();
+    const alpha = parseFloat(document.getElementById('slider-alpha').value);
+    const theta = parseFloat(document.getElementById('slider-theta').value);
+    updateFromPolar(alpha, theta);
+  }
+
+  function onBoostsInput() {
+    isPlaying = false;
+    updatePlayBtnState();
+    const beta = parseFloat(document.getElementById('slider-beta').value);
+    const gamma = parseFloat(document.getElementById('slider-gamma').value);
+    updateFromBoosts(beta, gamma);
+  }
+
+  function onCartesianInput() {
+    isPlaying = false;
+    updatePlayBtnState();
+    const y = parseFloat(document.getElementById('slider-y').value);
+    const z = parseFloat(document.getElementById('slider-z').value);
+    updateFromCartesian(y, z);
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    updatePlayBtnState();
+  }
+
+  function updatePlayBtnState() {
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ?
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused`;
+  }
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') setMode('polar');
+    else if (e.key === '2') setMode('boosts');
+    else if (e.key === '3') setMode('cartesian');
+    else if (e.key === '4') setMode('all');
+  });
+
+  // Initial State Setup
+  setMode('polar');
+  updateFromPolar(1.15, 0.72);
+
+  // 12. Animation Loop
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (isPlaying) {
+      animTime += dt * 0.65;
+      // Smooth organic Lissajous / wandering motion on H²
+      const a = 1.05 + 0.65 * Math.sin(animTime * 0.8);
+      const th = animTime * 0.5 + 0.35 * Math.sin(animTime * 0.4);
+      updateFromPolar(a, th);
+    }
+
+    updateHudLabels();
+    renderer.render(scene, camera);
+  }
+  animate(performance.now());
+</script>
+
+</body>
+</html>

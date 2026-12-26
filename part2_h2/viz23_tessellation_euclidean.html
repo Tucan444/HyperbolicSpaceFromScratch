@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Euclidean Tilings & Schläfli Symbols — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #main-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 600px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Top Right Floating Symbol Card */
+    #symbol-panel {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      min-width: 280px;
+      max-width: 320px;
+    }
+    .symbol-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 12px 16px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .symbol-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+      margin-bottom: 2px;
+    }
+    .schlafli-display {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+    .tiling-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .symbol-explainer {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    .math-condition {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 6px 10px;
+      margin-top: 4px;
+      text-align: center;
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+    }
+
+    /* Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 96%;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-tiling {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-tiling:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-tiling.active {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .btn-tool {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-tool:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-tool.active {
+      background: color-mix(in srgb, var(--math-dual) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-dual) 50%, transparent);
+      color: var(--math-hyperbolic);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Header Overlay -->
+    <div id="header-overlay">
+      <div class="badge">Chapter 2: ℍ² • Euclidean Tilings</div>
+      <h1>Euclidean Tilings & Schläfli Symbols</h1>
+    </div>
+
+    <!-- Top Right Schläfli Symbol & Explainer Card -->
+    <div id="symbol-panel">
+      <div class="symbol-card">
+        <div class="symbol-main">
+          <div class="schlafli-display" id="display-symbol">{4, 4}</div>
+          <div class="tiling-name" id="display-name">Square Tiling</div>
+        </div>
+        <div class="symbol-explainer" id="display-explainer">
+          • <strong>p = 4:</strong> Each face is a regular 4-gon (square).<br>
+          • <strong>q = 4:</strong> Exactly 4 squares meet at every vertex.
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Bottom Controls Panel -->
+    <div id="controls-panel">
+      <span style="font-size: 11px; color: var(--text-dim); font-weight: 700; text-transform: uppercase;">Tiling:</span>
+      <button class="btn-tiling active" id="btn-tiling-44" onclick="setTiling('44')">{4, 4} Squares</button>
+      <button class="btn-tiling" id="btn-tiling-36" onclick="setTiling('36')">{3, 6} Triangles</button>
+      <button class="btn-tiling" id="btn-tiling-63" onclick="setTiling('63')">{6, 3} Hexagons</button>
+
+      <div class="divider"></div>
+
+      <button class="btn-tool" id="btn-drift" onclick="toggleDrift()">Animate: OFF (Space)</button>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  let dpr = window.devicePixelRatio || 1;
+  let canvasW = 0, canvasH = 0;
+
+  // View state (Pan & Zoom)
+  let panX = 0, panY = 0;
+  let zoom = 1.5;
+  let isDragging = false;
+  let dragStartX = 0, dragStartY = 0;
+  let panStartX = 0, panStartY = 0;
+
+  // Drift state
+  let isDrifting = false;
+  let animTime = 0;
+
+  // Options
+  let currentTiling = '44'; // '44', '36', '63'
+  let showHighlight = true;
+
+  // Tiling parameters
+  const TILING_DATA = {
+    '44': {
+      p: 4,
+      q: 4,
+      symbol: '{4, 4}',
+      name: 'Square Tiling',
+      explainer: '• <strong>p = 4:</strong> Each face is a regular 4-gon (square).<br>• <strong>q = 4:</strong> Exactly 4 squares meet at every vertex.'
+    },
+    '36': {
+      p: 3,
+      q: 6,
+      symbol: '{3, 6}',
+      name: 'Triangular Tiling',
+      explainer: '• <strong>p = 3:</strong> Each face is an equilateral triangle.<br>• <strong>q = 6:</strong> Exactly 6 triangles meet at every vertex.'
+    },
+    '63': {
+      p: 6,
+      q: 3,
+      symbol: '{6, 3}',
+      name: 'Hexagonal Tiling',
+      explainer: '• <strong>p = 6:</strong> Each face is a regular hexagon.<br>• <strong>q = 3:</strong> Exactly 3 hexagons meet at every vertex.'
+    }
+  };
+
+  function setTiling(key) {
+    currentTiling = key;
+    document.querySelectorAll('.btn-tiling').forEach(b => b.classList.remove('active'));
+    document.getElementById(`btn-tiling-${key}`).classList.add('active');
+
+    const data = TILING_DATA[key];
+    document.getElementById('display-symbol').textContent = data.symbol;
+    document.getElementById('display-name').textContent = data.name;
+    document.getElementById('display-explainer').innerHTML = data.explainer;
+
+    render();
+  }
+
+  function toggleDrift() {
+    isDrifting = !isDrifting;
+    const btn = document.getElementById('btn-drift');
+    btn.classList.toggle('active', isDrifting);
+    btn.textContent = `Animate: ${isDrifting ? 'ON' : 'OFF'} (Space)`;
+  }
+
+  function resetView() {
+    panX = 0;
+    panY = 0;
+    zoom = 1.5;
+    render();
+  }
+
+  function drawBadgeLabel(text, x, y, textColor, borderColor, align = 'center') {
+    ctx.save();
+    ctx.font = `700 ${10.5 * dpr}px 'JetBrains Mono', monospace`;
+    const padX = 6 * dpr;
+    const h = 18 * dpr;
+    const w = ctx.measureText(text).width + padX * 2;
+    const left = align === 'left' ? x : (align === 'right' ? x - w : x - w / 2);
+    const top = y - h / 2;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(left, top, w, h);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1 * dpr;
+    ctx.strokeRect(left, top, w, h);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, left + w / 2, y);
+    ctx.restore();
+  }
+
+  // Draw {4, 4} Square Tiling
+  function drawSquareTiling() {
+    const s = 70 * zoom * dpr;
+    const cx = canvasW / 2 + panX * dpr;
+    const cy = canvasH / 2 + panY * dpr;
+
+    const minI = Math.floor((-cx) / s) - 1;
+    const maxI = Math.ceil((canvasW - cx) / s) + 1;
+    const minJ = Math.floor((-cy) / s) - 1;
+    const maxJ = Math.ceil((canvasH - cy) / s) + 1;
+
+    // 1. Draw faces
+    for (let i = minI; i <= maxI; i++) {
+      for (let j = minJ; j <= maxJ; j++) {
+        const x = cx + i * s;
+        const y = cy + j * s;
+
+        const isHighlightedFace = showHighlight && (i === 0 && j === 0);
+        const isNeighborOfVertex = showHighlight && ((i === 0 && j === 0) || (i === -1 && j === 0) || (i === 0 && j === -1) || (i === -1 && j === -1));
+
+        ctx.beginPath();
+        ctx.rect(x, y, s, s);
+
+        if (isHighlightedFace) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+        } else if (showHighlight && isNeighborOfVertex) {
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.15)';
+        } else {
+          // Checkerboard subtle variation
+          const alt = (i + j) % 2 === 0;
+          ctx.fillStyle = alt ? 'rgba(30, 58, 138, 0.12)' : 'rgba(15, 23, 42, 0.2)';
+        }
+        ctx.fill();
+
+        ctx.strokeStyle = isHighlightedFace ? '#38bdf8' : 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = (isHighlightedFace ? 2.5 : 1) * dpr;
+        ctx.stroke();
+      }
+    }
+
+    // 2. Highlighted Vertex at origin (0, 0)
+    if (showHighlight) {
+      drawBadgeLabel('p = 4 sides', cx + s / 2, cy + s / 2, '#38bdf8', 'rgba(56, 189, 248, 0.5)', 'center');
+
+      // Vertex dot at (cx, cy)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.restore();
+
+      drawBadgeLabel('q = 4 meeting', cx + 10 * dpr, cy - 14 * dpr, '#fbbf24', 'rgba(251, 191, 36, 0.5)', 'left');
+    }
+  }
+
+  // Draw {3, 6} Triangular Tiling
+  function drawTriangularTiling() {
+    const s = 90 * zoom * dpr;
+    const h = s * (Math.sqrt(3) / 2);
+    const cx = canvasW / 2 + panX * dpr;
+    const cy = canvasH / 2 + panY * dpr;
+
+    const minJ = Math.floor((-cy) / h) - 2;
+    const maxJ = Math.ceil((canvasH - cy) / h) + 2;
+    const minI = Math.floor((-cx) / s) - 2;
+    const maxI = Math.ceil((canvasW - cx) / s) + 2;
+
+    for (let j = minJ; j <= maxJ; j++) {
+      const yBottom = cy + j * h;
+      const yTop = yBottom - h;
+      const xOffset = (j % 2) * (s / 2);
+
+      for (let i = minI; i <= maxI; i++) {
+        const xLeft = cx + i * s + xOffset;
+        const xMid = xLeft + s / 2;
+        const xRight = xLeft + s;
+
+        // Upright triangle: (xLeft, yBottom) -> (xRight, yBottom) -> (xMid, yTop)
+        const isUpCenter = (i === 0 && j === 0);
+        const isVertexAdjUp = showHighlight && (
+          (i === 0 && j === 0) || (i === -1 && j === 0) || (i === 0 && j === 1)
+        );
+
+        ctx.beginPath();
+        ctx.moveTo(xLeft, yBottom);
+        ctx.lineTo(xRight, yBottom);
+        ctx.lineTo(xMid, yTop);
+        ctx.closePath();
+
+        if (showHighlight && isUpCenter) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.3)';
+        } else if (showHighlight && isVertexAdjUp) {
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+        } else {
+          ctx.fillStyle = ((i + j) % 2 === 0) ? 'rgba(30, 58, 138, 0.12)' : 'rgba(15, 23, 42, 0.2)';
+        }
+        ctx.fill();
+        ctx.strokeStyle = (showHighlight && isUpCenter) ? '#38bdf8' : 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = (showHighlight && isUpCenter ? 2.5 : 1) * dpr;
+        ctx.stroke();
+
+        // Inverted triangle: (xMid, yTop) -> (xRight, yBottom) -> (xMid + s, yTop)
+        const isDownCenter = (i === -1 && j === 0);
+        ctx.beginPath();
+        ctx.moveTo(xMid, yTop);
+        ctx.lineTo(xRight, yBottom);
+        ctx.lineTo(xMid + s, yTop);
+        ctx.closePath();
+
+        if (showHighlight && isDownCenter) {
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+        } else {
+          ctx.fillStyle = ((i + j) % 3 === 0) ? 'rgba(20, 40, 90, 0.15)' : 'rgba(12, 18, 36, 0.22)';
+        }
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.stroke();
+      }
+    }
+
+    // Highlighted labels
+    if (showHighlight) {
+      drawBadgeLabel('p = 3 sides', cx + s / 2, cy - h / 3, '#38bdf8', 'rgba(56, 189, 248, 0.5)', 'center');
+
+      // Vertex dot at (cx, cy)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.restore();
+
+      drawBadgeLabel('q = 6 meeting', cx + 10 * dpr, cy + 14 * dpr, '#fbbf24', 'rgba(251, 191, 36, 0.5)', 'left');
+    }
+  }
+
+  // Draw {6, 3} Hexagonal Tiling
+  function drawHexagonalTiling() {
+    const R = 52 * zoom * dpr; // circumradius of hexagon
+    const w = Math.sqrt(3) * R;
+    const h = 1.5 * R;
+
+    const cx = canvasW / 2 + panX * dpr;
+    const cy = canvasH / 2 + panY * dpr;
+
+    const minRow = Math.floor((-cy) / h) - 2;
+    const maxRow = Math.ceil((canvasH - cy) / h) + 2;
+    const minCol = Math.floor((-cx) / w) - 2;
+    const maxCol = Math.ceil((canvasW - cx) / w) + 2;
+
+    for (let r = minRow; r <= maxRow; r++) {
+      const xOffset = (r % 2) * (w / 2);
+      for (let c = minCol; c <= maxCol; c++) {
+        const hexX = cx + c * w + xOffset;
+        const hexY = cy + r * h;
+
+        const isCenterHex = (c === 0 && r === 0);
+        const isNeighborOfVertex = showHighlight && (
+          (c === 0 && r === 0) || (c === 0 && r === -1) || (c === -1 && r === -1)
+        );
+
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI / 180) * (60 * k - 30);
+          const px = hexX + R * Math.cos(ang);
+          const py = hexY + R * Math.sin(ang);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        if (showHighlight && isCenterHex) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+        } else if (showHighlight && isNeighborOfVertex) {
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+        } else {
+          const colAlt = (c + 2 * r) % 3;
+          ctx.fillStyle = (colAlt === 0) ? 'rgba(30, 58, 138, 0.16)' : ((colAlt === 1) ? 'rgba(15, 23, 42, 0.22)' : 'rgba(20, 35, 75, 0.18)');
+        }
+        ctx.fill();
+
+        ctx.strokeStyle = (showHighlight && isCenterHex) ? '#38bdf8' : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = (showHighlight && isCenterHex ? 2.5 : 1) * dpr;
+        ctx.stroke();
+      }
+    }
+
+    // Highlighted labels
+    if (showHighlight) {
+      drawBadgeLabel('p = 6 sides', cx, cy, '#38bdf8', 'rgba(56, 189, 248, 0.5)', 'center');
+
+      // Vertex at top of (0, 0) hexagon
+      const topVertexX = cx;
+      const topVertexY = cy - R;
+
+      // Vertex dot
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(topVertexX, topVertexY, 5.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.restore();
+
+      drawBadgeLabel('q = 3 meeting', topVertexX + 10 * dpr, topVertexY - 14 * dpr, '#fbbf24', 'rgba(251, 191, 36, 0.5)', 'left');
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    if (currentTiling === '44') {
+      drawSquareTiling();
+    } else if (currentTiling === '36') {
+      drawTriangularTiling();
+    } else if (currentTiling === '63') {
+      drawHexagonalTiling();
+    }
+  }
+
+  // Animation Loop for Pan Drift
+  function animate() {
+    if (isDrifting && !isDragging) {
+      animTime += 0.01;
+      panX += Math.sin(animTime * 0.5) * 0.4;
+      panY += Math.cos(animTime * 0.4) * 0.4;
+      render();
+    }
+    requestAnimationFrame(animate);
+  }
+
+  // Mouse & Pan Interaction
+  canvas.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    panStartX = panX;
+    panStartY = panY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    panX = panStartX + (e.clientX - dragStartX) / (zoom * (dpr / 1.5));
+    panY = panStartY + (e.clientY - dragStartY) / (zoom * (dpr / 1.5));
+    render();
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.08 : 0.92;
+    zoom = Math.max(0.4, Math.min(3.0, zoom * factor));
+    render();
+  }, { passive: false });
+
+  // Spacebar triggers Pan Drift
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32) {
+      e.preventDefault();
+      toggleDrift();
+    }
+  });
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width * dpr;
+    canvasH = rect.height * dpr;
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+  }
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    render();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    setTiling('44');
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

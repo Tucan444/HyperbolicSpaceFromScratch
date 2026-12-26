@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Tilings in Poincaré Disk — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #main-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 550px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Top Right Floating Symbol Card */
+    #symbol-panel {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      min-width: 340px;
+      max-width: 400px;
+    }
+    .symbol-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .symbol-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+    }
+    .schlafli-display {
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+      text-shadow: none;
+      white-space: nowrap;
+    }
+    .tiling-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: right;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      padding-top: 2px;
+      white-space: nowrap;
+    }
+    .stats-item span {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .math-condition {
+      background: var(--surface-card);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--math-euclidean);
+      margin-top: 2px;
+    }
+
+    /* Floating Bottom Controls Panel */
+    #controls-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 6px 14px;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .btn-preset {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 6px 11px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-preset:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-preset.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--surface-card-hover);
+      margin: 0 2px;
+    }
+
+    .btn-tool {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-tool:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-tool.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .depth-container {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .depth-slider {
+      width: 60px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge">Hyperbolic Geometry (H²)</div>
+      <h1>Hyperbolic Tilings: {p, q}</h1>
+    </div>
+
+    <!-- Top Right Symbol Card -->
+    <div id="symbol-panel">
+      <div class="symbol-card">
+        <div class="symbol-main">
+          <div class="schlafli-display" id="schlafli-text">{3, 7}</div>
+          <div class="tiling-name" id="tiling-name">Heptagonal Triangular</div>
+        </div>
+        <div class="stats-row">
+          <div class="stats-item">Sides/face: <span id="stat-p">3</span></div>
+          <div class="stats-item">Meeting/vtx: <span id="stat-q">7</span></div>
+          <div class="stats-item">Tiles: <span id="stat-tiles">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Bottom Controls Panel -->
+    <div id="controls-panel">
+      <span style="font-size: 11px; color: var(--text-dim); font-weight: 700; text-transform: uppercase;">Preset:</span>
+      <button class="btn-preset active" id="btn-37" onclick="setPreset(3, 7, 'Heptagonal Triangular')">{3, 7}</button>
+      <button class="btn-preset" id="btn-38" onclick="setPreset(3, 8, 'Octagonal Triangular')">{3, 8}</button>
+      <button class="btn-preset" id="btn-45" onclick="setPreset(4, 5, 'Order-5 Square')">{4, 5}</button>
+      <button class="btn-preset" id="btn-54" onclick="setPreset(5, 4, 'Order-4 Pentagonal')">{5, 4}</button>
+      <button class="btn-preset" id="btn-64" onclick="setPreset(6, 4, 'Order-4 Hexagonal')">{6, 4}</button>
+      <button class="btn-preset" id="btn-73" onclick="setPreset(7, 3, 'Order-3 Heptagonal')">{7, 3}</button>
+
+      <div class="divider"></div>
+
+      <div class="depth-container">
+        <span>Depth:</span>
+        <input type="range" class="depth-slider" id="depth-range" min="1" max="6" value="5" oninput="onDepthChange(this.value)">
+        <span id="depth-val" style="color: var(--math-euclidean); font-family: var(--font-mono);">5</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <button class="btn-tool active" id="btn-faces" onclick="toggleFaces()">Faces: ON</button>
+      <button class="btn-tool" id="btn-drift" onclick="toggleDrift()">Animate: OFF (Space)</button>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  let dpr = window.devicePixelRatio || 1;
+  let canvasW = 0, canvasH = 0;
+
+  // Hyperbolic Isometry Transformation Matrix in SO+(2,1)
+  // Initially Identity
+  let currentTransform = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1]
+  ];
+
+  // Dragging State (Hyperbolic Navigation)
+  let isDragging = false;
+  let dragLastX = 0, dragLastY = 0;
+  let isDrifting = false;
+  let driftVelocity = { u: 0.003, v: 0.0015 };
+
+  // Tiling Configuration
+  let curP = 3;
+  let curQ = 7;
+  let curName = 'Heptagonal Triangular';
+  let curDepth = 5;
+  let showFaces = true;
+
+  // Cached base tiles in hyperboloid coordinates
+  let baseTiles = [];
+
+  // 3D Matrix Math for Hyperbolic Isometries
+  function matMul(A, B) {
+    const C = [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0]
+    ];
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+      }
+    }
+    return C;
+  }
+
+  function matVecMul(M, v) {
+    return {
+      x: M[0][0] * v.x + M[0][1] * v.y + M[0][2] * v.z,
+      y: M[1][0] * v.x + M[1][1] * v.y + M[1][2] * v.z,
+      z: M[2][0] * v.x + M[2][1] * v.y + M[2][2] * v.z
+    };
+  }
+
+  // Hyperbolic boost along tangent direction (u, v) by distance d
+  function makeBoost(u, v, d) {
+    if (Math.abs(d) < 1e-7) {
+      return [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1]
+      ];
+    }
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    const c1 = ch - 1.0;
+    return [
+      [ch, u * sh, v * sh],
+      [u * sh, 1.0 + u * u * c1, u * v * c1],
+      [v * sh, u * v * c1, 1.0 + v * v * c1]
+    ];
+  }
+
+  function resetTransform() {
+    currentTransform = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1]
+    ];
+    render();
+  }
+
+  // Hyperboloid 3D point: (x, y, z) with x^2 - y^2 - z^2 = 1
+  function hPt(x, y, z) { return { x, y, z }; }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hCross(a, b) {
+    const nx = a.y * b.z - a.z * b.y;
+    const ny = -(a.z * b.x - a.x * b.z);
+    const nz = -(a.x * b.y - a.y * b.x);
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+
+  function hReflect(p, n) {
+    const dot = hDot(p, n);
+    return {
+      x: p.x + 2.0 * dot * n.x,
+      y: p.y + 2.0 * dot * n.y,
+      z: p.z + 2.0 * dot * n.z
+    };
+  }
+
+  // Project from Hyperboloid to Poincaré Disk (u, v)
+  function hToPoincare(p) {
+    const denom = 1.0 + p.x;
+    return { u: p.y / denom, v: p.z / denom };
+  }
+
+  // Generate Base Tiling in Hyperboloid Space
+  function buildTiling(p, q, maxDepth) {
+    const alpha = Math.PI / p;
+    const beta = Math.PI / q;
+    const cotAlpha = 1.0 / Math.tan(alpha);
+    const tanBeta = Math.tan(beta);
+    const coshR = cotAlpha / tanBeta;
+
+    if (coshR <= 1.0) {
+      console.warn("Invalid hyperbolic parameters: (p-2)(q-2) <= 4");
+      return [];
+    }
+
+    const R = Math.acosh(coshR);
+    const sinhR = Math.sinh(R);
+
+    // Initial central regular p-gon
+    const centralVerts = [];
+    for (let k = 0; k < p; k++) {
+      const angle = (2 * Math.PI * k) / p;
+      centralVerts.push(hPt(coshR, sinhR * Math.cos(angle), sinhR * Math.sin(angle)));
+    }
+
+    const tiles = [];
+    const visitedCenters = new Set();
+
+    function centerKey(pt) {
+      const pd = hToPoincare(pt);
+      return `${Math.round(pd.u * 350)},${Math.round(pd.v * 350)}`;
+    }
+
+    const rootTile = {
+      center: hPt(1, 0, 0),
+      verts: centralVerts,
+      depth: 0,
+      colorIdx: 0
+    };
+
+    visitedCenters.add(centerKey(rootTile.center));
+    tiles.push(rootTile);
+
+    let currentLayer = [rootTile];
+
+    const MAX_TILES = 2500;
+    for (let d = 1; d <= maxDepth && tiles.length < MAX_TILES; d++) {
+      const nextLayer = [];
+      for (const tile of currentLayer) {
+        if (tiles.length >= MAX_TILES) break;
+        const nVerts = tile.verts.length;
+        for (let i = 0; i < nVerts; i++) {
+          const v1 = tile.verts[i];
+          const v2 = tile.verts[(i + 1) % nVerts];
+          const normal = hCross(v1, v2);
+          if (!normal) continue;
+
+          const newCenter = hReflect(tile.center, normal);
+          const key = centerKey(newCenter);
+
+          if (!visitedCenters.has(key)) {
+            visitedCenters.add(key);
+
+            const newVerts = tile.verts.map(v => hReflect(v, normal));
+            const newTile = {
+              center: newCenter,
+              verts: newVerts,
+              depth: d,
+              colorIdx: (d + tiles.length) % 5
+            };
+            tiles.push(newTile);
+            nextLayer.push(newTile);
+          }
+        }
+      }
+      currentLayer = nextLayer;
+    }
+
+    return tiles;
+  }
+
+  // Draw Geodesic Arc between two points A and B in Poincaré disk
+  function traceGeodesicArc(ctx, A, B, centerPx, R_disk) {
+    const x1 = A.u, y1 = A.v;
+    const x2 = B.u, y2 = B.v;
+
+    // Cross product to check if collinear with origin
+    const cross = x1 * y2 - y1 * x2;
+    if (Math.abs(cross) < 1e-5) {
+      // Euclidean straight line through origin
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+
+    // Inversion of point A across unit circle: A* = A / |A|^2
+    const normA2 = x1 * x1 + y1 * y1;
+    if (normA2 < 1e-6) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const x3 = x1 / normA2;
+    const y3 = y1 / normA2;
+
+    // Circumcenter of A(x1, y1), B(x2, y2), A*(x3, y3)
+    const D = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+    if (Math.abs(D) < 1e-7) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+
+    const sq1 = x1 * x1 + y1 * y1;
+    const sq2 = x2 * x2 + y2 * y2;
+    const sq3 = x3 * x3 + y3 * y3;
+
+    const cx = (sq1 * (y2 - y3) + sq2 * (y3 - y1) + sq3 * (y1 - y2)) / D;
+    const cy = (sq1 * (x3 - x2) + sq2 * (x1 - x3) + sq3 * (x2 - x1)) / D;
+    const r = Math.sqrt((x1 - cx) * (x1 - cx) + (y1 - cy) * (y1 - cy));
+
+    // Convert circle to canvas pixels
+    const canvasCx = centerPx.x + cx * R_disk;
+    const canvasCy = centerPx.y - cy * R_disk;
+    const canvasR = r * R_disk;
+
+    // Angles from circle center to A and B
+    const a1 = Math.atan2((centerPx.y - y1 * R_disk) - canvasCy, (centerPx.x + x1 * R_disk) - canvasCx);
+    const a2 = Math.atan2((centerPx.y - y2 * R_disk) - canvasCy, (centerPx.x + x2 * R_disk) - canvasCx);
+
+    let diff = a2 - a1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+
+    const counterClockwise = (diff < 0);
+    ctx.arc(canvasCx, canvasCy, canvasR, a1, a2, counterClockwise);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    // Fixed Poincaré Disk Boundary in the center of the canvas!
+    const minDim = Math.min(canvasW, canvasH);
+    const R_disk = minDim * 0.44;
+    const centerPx = {
+      x: canvasW / 2,
+      y: canvasH / 2
+    };
+
+    // 1. Poincaré Disk Boundary Unit Circle
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+
+    // Clip to disk boundary so edges fade naturally at infinity
+    ctx.clip();
+
+    // Subtle background gradient (deep navy, NO garish purple)
+    const grad = ctx.createRadialGradient(centerPx.x, centerPx.y, 0, centerPx.x, centerPx.y, R_disk);
+    grad.addColorStop(0, 'rgba(14, 116, 144, 0.09)');
+    grad.addColorStop(0.75, 'rgba(30, 58, 138, 0.05)');
+    grad.addColorStop(1, '#020617');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Transform all base tiles by currentTransform and project to Poincaré disk
+    const transformedTiles = [];
+    baseTiles.forEach(tile => {
+      // Transform center
+      const tCenter = matVecMul(currentTransform, tile.center);
+      const pCenter = hToPoincare(tCenter);
+
+      // Distance from origin in Poincaré coordinates
+      const distSq = pCenter.u * pCenter.u + pCenter.v * pCenter.v;
+      if (distSq > 0.992) return; // Skip tiles extremely close to boundary
+
+      // Transform vertices
+      const pVerts = tile.verts.map(v => {
+        const tv = matVecMul(currentTransform, v);
+        return hToPoincare(tv);
+      });
+
+      transformedTiles.push({
+        depth: tile.depth,
+        colorIdx: tile.colorIdx,
+        distSq: distSq,
+        pVerts: pVerts,
+        pCenter: pCenter
+      });
+    });
+
+    // Sleek, harmonious color system (no purple glow)
+    const faceColors = [
+      'rgba(14, 116, 144, 0.28)', // Deep teal
+      'rgba(30, 58, 138, 0.24)',  // Deep sapphire
+      'rgba(15, 23, 42, 0.35)',   // Slate
+      'rgba(16, 185, 129, 0.20)', // Subtle emerald
+      'rgba(56, 189, 248, 0.16)'  // Soft cyan
+    ];
+
+    // 2. Render Tile Faces
+    if (showFaces) {
+      transformedTiles.forEach((tile, idx) => {
+        const pts = tile.pVerts;
+        const n = pts.length;
+        if (n < 3) return;
+
+        ctx.beginPath();
+        const startX = centerPx.x + pts[0].u * R_disk;
+        const startY = centerPx.y - pts[0].v * R_disk;
+        ctx.moveTo(startX, startY);
+
+        for (let i = 0; i < n; i++) {
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % n];
+          traceGeodesicArc(ctx, p1, p2, centerPx, R_disk);
+        }
+        ctx.closePath();
+
+        const colIdx = tile.colorIdx % faceColors.length;
+        ctx.fillStyle = faceColors[colIdx];
+        ctx.fill();
+      });
+    }
+
+    // 3. Render Geodesic Edges
+    transformedTiles.forEach(tile => {
+      const pts = tile.pVerts;
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % n];
+
+        ctx.beginPath();
+        const startX = centerPx.x + p1.u * R_disk;
+        const startY = centerPx.y - p1.v * R_disk;
+        ctx.moveTo(startX, startY);
+
+        traceGeodesicArc(ctx, p1, p2, centerPx, R_disk);
+
+        if (tile.distSq < 0.25) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.8 * dpr;
+        } else if (tile.distSq < 0.65) {
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.65)';
+          ctx.lineWidth = 1.3 * dpr;
+        } else {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.lineWidth = 0.9 * dpr;
+        }
+        ctx.stroke();
+      }
+    });
+
+    ctx.restore();
+
+    // 4. Crisp glowing boundary circle ∂𝔻 (fixed in center)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2 * dpr;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10 * dpr;
+    ctx.stroke();
+
+    // Boundary label ∂𝔻
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = `700 ${12 * dpr}px 'JetBrains Mono', monospace`;
+    ctx.textAlign = 'left';
+    ctx.fillText('∂𝔻 (Infinity)', centerPx.x + R_disk + 10 * dpr, centerPx.y + 4 * dpr);
+    ctx.restore();
+  }
+
+  function setPreset(p, q, name) {
+    curP = p;
+    curQ = q;
+    curName = name;
+
+    if (p * q > 24 && curDepth > 5) {
+      curDepth = 5;
+      document.getElementById('depth-range').value = 5;
+      document.getElementById('depth-val').innerText = '5';
+    }
+
+    document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(`btn-${p}${q}`);
+    if (btn) btn.classList.add('active');
+
+    resetTransform();
+    updateTilingData();
+  }
+
+  function onDepthChange(val) {
+    curDepth = parseInt(val, 10);
+    document.getElementById('depth-val').innerText = curDepth;
+    updateTilingData();
+  }
+
+  function toggleFaces() {
+    showFaces = !showFaces;
+    const btn = document.getElementById('btn-faces');
+    btn.classList.toggle('active', showFaces);
+    btn.innerText = showFaces ? 'Faces: ON' : 'Faces: OFF';
+    render();
+  }
+
+  function toggleDrift() {
+    isDrifting = !isDrifting;
+    const btn = document.getElementById('btn-drift');
+    btn.classList.toggle('active', isDrifting);
+    btn.innerText = isDrifting ? 'Animate: ON (Space)' : 'Animate: OFF (Space)';
+  }
+
+  function updateTilingData() {
+    baseTiles = buildTiling(curP, curQ, curDepth);
+    document.getElementById('stat-tiles').innerText = baseTiles.length;
+    document.getElementById('schlafli-text').innerText = `{${curP}, ${curQ}}`;
+    document.getElementById('tiling-name').innerText = curName;
+    document.getElementById('stat-p').innerText = curP;
+    document.getElementById('stat-q').innerText = curQ;
+
+    render();
+  }
+
+  // Mouse Dragging: Moves INSIDE the Hyperbolic Plane (Poincaré Isometry)
+  canvas.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragLastX;
+    const dy = e.clientY - dragLastY;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+
+    const minDim = Math.min(canvasW, canvasH);
+    const R_disk = minDim * 0.44;
+
+    // Displacement in Poincaré tangent space
+    const du = (dx * dpr) / R_disk * 1.5;
+    const dv = -(dy * dpr) / R_disk * 1.5;
+    const dist = Math.hypot(du, dv);
+
+    if (dist > 1e-6) {
+      const u = du / dist;
+      const v = dv / dist;
+      const boost = makeBoost(u, v, dist);
+      currentTransform = matMul(boost, currentTransform);
+      render();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  // Spacebar toggles drift
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32) {
+      e.preventDefault();
+      toggleDrift();
+    }
+  });
+
+  // Animation Loop for Hyperbolic Drift
+  function animate() {
+    if (isDrifting && !isDragging) {
+      const dist = Math.hypot(driftVelocity.u, driftVelocity.v);
+      const u = driftVelocity.u / dist;
+      const v = driftVelocity.v / dist;
+      const boost = makeBoost(u, v, dist);
+      currentTransform = matMul(boost, currentTransform);
+      render();
+    }
+    requestAnimationFrame(animate);
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width * dpr;
+    canvasH = rect.height * dpr;
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+  }
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    render();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    setPreset(3, 7, 'Heptagonal Triangular');
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

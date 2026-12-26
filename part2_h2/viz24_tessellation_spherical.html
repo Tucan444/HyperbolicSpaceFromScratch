@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Spherical Tilings & Regular Polyhedra — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #three-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #three-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 550px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 35%, transparent);
+      color: var(--math-null);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Top Right Floating Symbol Card - Minimal, No explanations */
+    #symbol-panel {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      min-width: 250px;
+      max-width: 290px;
+    }
+    .symbol-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .symbol-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+    }
+    .schlafli-display {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--math-null);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+    .solid-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: right;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      padding-top: 2px;
+    }
+    .stats-item span {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .math-condition {
+      background: var(--surface-card);
+      border: 1px solid color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--math-null);
+      margin-top: 2px;
+    }
+
+    /* Floating Bottom Controls Panel */
+    #controls-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 6px 14px;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .btn-solid {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-solid:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-solid.active {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--surface-card-hover);
+      margin: 0 2px;
+    }
+
+    .btn-tool {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-tool:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn-tool.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="three-canvas"></canvas>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge">Spherical Geometry</div>
+      <h1>Spherical Tilings & Regular Polyhedra</h1>
+    </div>
+
+    <!-- Top Right Symbol Card -->
+    <div id="symbol-panel">
+      <div class="symbol-card">
+        <div class="symbol-main">
+          <div class="schlafli-display" id="schlafli-text">{3, 3}</div>
+          <div class="solid-name" id="solid-name">Tetrahedron</div>
+        </div>
+        <div class="stats-row">
+          <div class="stats-item">Faces: <span id="stat-f">4</span></div>
+          <div class="stats-item">Edges: <span id="stat-e">6</span></div>
+          <div class="stats-item">Vertices: <span id="stat-v">4</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Bottom Controls Panel -->
+    <div id="controls-panel">
+      <span style="font-size: 11px; color: var(--text-dim); font-weight: 700; text-transform: uppercase;">Solid:</span>
+      <button class="btn-solid active" id="btn-33" onclick="setSolid('33')">{3, 3} Tetra</button>
+      <button class="btn-solid" id="btn-43" onclick="setSolid('43')">{4, 3} Cube</button>
+      <button class="btn-solid" id="btn-34" onclick="setSolid('34')">{3, 4} Octa</button>
+      <button class="btn-solid" id="btn-53" onclick="setSolid('53')">{5, 3} Dodeca</button>
+      <button class="btn-solid" id="btn-35" onclick="setSolid('35')">{3, 5} Icosa</button>
+
+      <div class="divider"></div>
+
+      <button class="btn-tool active" id="btn-viewmode" onclick="toggleViewMode()">View: Spherical Tiling</button>
+      <button class="btn-tool active" id="btn-rotate" onclick="toggleAutoRotate()">Auto-Rotate (Space)</button>
+      <button class="btn-tool" onclick="resetCamera()">Reset Camera</button>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // Rich jewel-toned palette for faces
+  const PALETTE = [
+    0x38bdf8, 0xf59e0b, 0x10b981, 0xa855f7, 0xec4899,
+    0x06b6d4, 0xf43f5e, 0x8b5cf6, 0x14b8a6, 0xf97316,
+    0x6366f1, 0x84cc16, 0x0ea5e9, 0xd97706, 0x059669,
+    0x7c3aed, 0xdb2777, 0x0891b2, 0xe11d48, 0x4f46e5
+  ];
+
+  // Orient face vertices counter-clockwise when viewed from outside
+  function orientFace(verts) {
+    const center = new THREE.Vector3();
+    verts.forEach(v => center.add(v));
+    center.normalize();
+    const v0 = verts[0], v1 = verts[1], v2 = verts[2];
+    const n = new THREE.Vector3().crossVectors(
+      new THREE.Vector3().subVectors(v1, v0),
+      new THREE.Vector3().subVectors(v2, v1)
+    );
+    if (n.dot(center) < 0) {
+      return [...verts].reverse();
+    }
+    return verts;
+  }
+
+  // Extract unique edges from faces
+  function extractUniqueEdges(faces) {
+    const edges = [];
+    const edgeSet = new Set();
+    faces.forEach(face => {
+      const m = face.length;
+      for (let i = 0; i < m; i++) {
+        const p1 = face[i];
+        const p2 = face[(i + 1) % m];
+        const k1 = `${p1.x.toFixed(4)},${p1.y.toFixed(4)},${p1.z.toFixed(4)}`;
+        const k2 = `${p2.x.toFixed(4)},${p2.y.toFixed(4)},${p2.z.toFixed(4)}`;
+        const eKey = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+        if (!edgeSet.has(eKey)) {
+          edgeSet.add(eKey);
+          edges.push([p1, p2]);
+        }
+      }
+    });
+    return edges;
+  }
+
+  // Platonic Solids Definitions — Exact Vertices, Faces, Edges & High Subdivision
+  const SOLIDS = {
+    '33': {
+      p: 3, q: 3,
+      name: 'Tetrahedron',
+      facesCount: 4, edgesCount: 6, verticesCount: 4,
+      subN: 24, // High subdivision for ultra-smooth spherical curvature
+      getVertices: function() {
+        const s = 1.0 / Math.sqrt(3);
+        return [
+          new THREE.Vector3( 1,  1,  1).multiplyScalar(s),
+          new THREE.Vector3( 1, -1, -1).multiplyScalar(s),
+          new THREE.Vector3(-1,  1, -1).multiplyScalar(s),
+          new THREE.Vector3(-1, -1,  1).multiplyScalar(s)
+        ];
+      },
+      getFaces: function() {
+        const v = this.getVertices();
+        return [
+          orientFace([v[0], v[1], v[2]]),
+          orientFace([v[0], v[2], v[3]]),
+          orientFace([v[0], v[3], v[1]]),
+          orientFace([v[1], v[3], v[2]])
+        ];
+      },
+      getEdges: function() {
+        return extractUniqueEdges(this.getFaces());
+      }
+    },
+    '43': {
+      p: 4, q: 3,
+      name: 'Cube (Hexahedron)',
+      facesCount: 6, edgesCount: 12, verticesCount: 8,
+      subN: 14,
+      getVertices: function() {
+        const s = 1.0 / Math.sqrt(3);
+        return [
+          new THREE.Vector3(-1, -1, -1).multiplyScalar(s), // 0
+          new THREE.Vector3(-1, -1,  1).multiplyScalar(s), // 1
+          new THREE.Vector3(-1,  1, -1).multiplyScalar(s), // 2
+          new THREE.Vector3(-1,  1,  1).multiplyScalar(s), // 3
+          new THREE.Vector3( 1, -1, -1).multiplyScalar(s), // 4
+          new THREE.Vector3( 1, -1,  1).multiplyScalar(s), // 5
+          new THREE.Vector3( 1,  1, -1).multiplyScalar(s), // 6
+          new THREE.Vector3( 1,  1,  1).multiplyScalar(s)  // 7
+        ];
+      },
+      getFaces: function() {
+        const v = this.getVertices();
+        return [
+          orientFace([v[0], v[1], v[3], v[2]]), // -X face
+          orientFace([v[4], v[6], v[7], v[5]]), // +X face
+          orientFace([v[0], v[4], v[5], v[1]]), // -Y face
+          orientFace([v[2], v[3], v[7], v[6]]), // +Y face
+          orientFace([v[0], v[2], v[6], v[4]]), // -Z face
+          orientFace([v[1], v[5], v[7], v[3]])  // +Z face
+        ];
+      },
+      getEdges: function() {
+        return extractUniqueEdges(this.getFaces());
+      }
+    },
+    '34': {
+      p: 3, q: 4,
+      name: 'Octahedron',
+      facesCount: 8, edgesCount: 12, verticesCount: 6,
+      subN: 22, // High subdivision for silky smooth sphere
+      getVertices: function() {
+        return [
+          new THREE.Vector3( 1,  0,  0),
+          new THREE.Vector3(-1,  0,  0),
+          new THREE.Vector3( 0,  1,  0),
+          new THREE.Vector3( 0, -1,  0),
+          new THREE.Vector3( 0,  0,  1),
+          new THREE.Vector3( 0,  0, -1)
+        ];
+      },
+      getFaces: function() {
+        const v = this.getVertices();
+        return [
+          orientFace([v[0], v[2], v[4]]),
+          orientFace([v[1], v[4], v[2]]),
+          orientFace([v[1], v[3], v[4]]),
+          orientFace([v[0], v[4], v[3]]),
+          orientFace([v[0], v[5], v[2]]),
+          orientFace([v[1], v[2], v[5]]),
+          orientFace([v[1], v[5], v[3]]),
+          orientFace([v[0], v[3], v[5]])
+        ];
+      },
+      getEdges: function() {
+        return extractUniqueEdges(this.getFaces());
+      }
+    },
+    '53': {
+      p: 5, q: 3,
+      name: 'Dodecahedron',
+      facesCount: 12, edgesCount: 30, verticesCount: 20,
+      subN: 14,
+      getVertices: function() {
+        const phi = (1 + Math.sqrt(5)) / 2;
+        const inv = 1 / phi;
+        const s = 1.0 / Math.sqrt(3);
+        const verts = [];
+        for (let x of [-1, 1]) {
+          for (let y of [-1, 1]) {
+            for (let z of [-1, 1]) {
+              verts.push(new THREE.Vector3(x, y, z).multiplyScalar(s));
+            }
+          }
+        }
+        for (let s1 of [-1, 1]) {
+          for (let s2 of [-1, 1]) {
+            verts.push(new THREE.Vector3(0, s1 * inv, s2 * phi).multiplyScalar(s));
+            verts.push(new THREE.Vector3(s1 * inv, s2 * phi, 0).multiplyScalar(s));
+            verts.push(new THREE.Vector3(s2 * phi, 0, s1 * inv).multiplyScalar(s));
+          }
+        }
+        return verts;
+      },
+      getFaces: function() {
+        const v = this.getVertices();
+        const faceIndices = [
+          [0, 8, 4, 15, 9],
+          [0, 8, 14, 2, 10],
+          [0, 9, 1, 16, 10],
+          [1, 9, 15, 5, 11],
+          [1, 11, 17, 3, 16],
+          [2, 10, 16, 3, 12],
+          [2, 12, 18, 6, 14],
+          [3, 12, 18, 7, 17],
+          [4, 8, 14, 6, 13],
+          [4, 13, 19, 5, 15],
+          [5, 11, 17, 7, 19],
+          [6, 13, 19, 7, 18]
+        ];
+        return faceIndices.map(f => orientFace(f.map(i => v[i])));
+      },
+      getEdges: function() {
+        return extractUniqueEdges(this.getFaces());
+      }
+    },
+    '35': {
+      p: 3, q: 5,
+      name: 'Icosahedron',
+      facesCount: 20, edgesCount: 30, verticesCount: 12,
+      subN: 20, // High subdivision for silky smooth sphere
+      _init: function() {
+        if (this._cachedFaces) return;
+        const ico = new THREE.IcosahedronGeometry(1.0, 0);
+        const pos = ico.attributes.position;
+        const faces = [];
+        const vertMap = new Map();
+        const verts = [];
+
+        function getOrAddVert(v) {
+          const key = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`;
+          if (vertMap.has(key)) return vertMap.get(key);
+          vertMap.set(key, v);
+          verts.push(v);
+          return v;
+        }
+
+        for (let i = 0; i < pos.count; i += 3) {
+          const v1 = getOrAddVert(new THREE.Vector3().fromBufferAttribute(pos, i).normalize());
+          const v2 = getOrAddVert(new THREE.Vector3().fromBufferAttribute(pos, i + 1).normalize());
+          const v3 = getOrAddVert(new THREE.Vector3().fromBufferAttribute(pos, i + 2).normalize());
+          faces.push(orientFace([v1, v2, v3]));
+        }
+        this._cachedFaces = faces;
+        this._cachedVerts = verts;
+      },
+      getVertices: function() {
+        this._init();
+        return this._cachedVerts;
+      },
+      getFaces: function() {
+        this._init();
+        return this._cachedFaces;
+      },
+      getEdges: function() {
+        return extractUniqueEdges(this.getFaces());
+      }
+    }
+  };
+
+  // Three.js State
+  const canvas = document.getElementById('three-canvas');
+  let renderer, scene, camera, controls;
+  let currentSolidKey = '33';
+  let viewMode = 'spherical'; // 'spherical' or 'flat'
+  let autoRotate = true;
+  let activeMeshGroup = null;
+
+  function initThree() {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100);
+    camera.position.set(0, 1.1, 3.1);
+
+    controls = new THREE.OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.8;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 6.0;
+
+    // Rich cinematic lighting
+    const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight1.position.set(5, 8, 6);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    dirLight2.position.set(-6, -4, -4);
+    scene.add(dirLight2);
+
+    resize();
+    buildSolidMesh(currentSolidKey);
+  }
+
+  // Great Circle SLERP
+  function slerpArc(p1, p2, numSteps = 40) {
+    const dot = Math.min(1.0, Math.max(-1.0, p1.dot(p2)));
+    const omega = Math.acos(dot);
+    const pts = [];
+    if (Math.abs(omega) < 1e-6) {
+      return [p1.clone(), p2.clone()];
+    }
+    const sinOmega = Math.sin(omega);
+    for (let i = 0; i <= numSteps; i++) {
+      const t = i / numSteps;
+      const s1 = Math.sin((1 - t) * omega) / sinOmega;
+      const s2 = Math.sin(t * omega) / sinOmega;
+      const p = new THREE.Vector3(
+        s1 * p1.x + s2 * p2.x,
+        s1 * p1.y + s2 * p2.y,
+        s1 * p1.z + s2 * p2.z
+      ).normalize();
+      pts.push(p);
+    }
+    return pts;
+  }
+
+  // Barycentric Spherical Triangle Subdivider: 100% gapless, hole-free, analytic normals
+  function subdivideSphericalTriangle(vA, vB, vC, N, positions, normals) {
+    const grid = [];
+    for (let i = 0; i <= N; i++) {
+      grid[i] = [];
+      for (let j = 0; j <= N - i; j++) {
+        const k = N - i - j;
+        const pt = new THREE.Vector3(
+          (i * vA.x + j * vB.x + k * vC.x) / N,
+          (i * vA.y + j * vB.y + k * vC.y) / N,
+          (i * vA.z + j * vB.z + k * vC.z) / N
+        ).normalize();
+        grid[i][j] = pt;
+      }
+    }
+
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N - i; j++) {
+        // Triangle 1: (i, j), (i+1, j), (i, j+1)
+        const p1 = grid[i][j];
+        const p2 = grid[i + 1][j];
+        const p3 = grid[i][j + 1];
+
+        const triNorm = new THREE.Vector3().crossVectors(
+          new THREE.Vector3().subVectors(p2, p1),
+          new THREE.Vector3().subVectors(p3, p1)
+        );
+        if (triNorm.dot(p1) >= 0) {
+          positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+          normals.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+        } else {
+          positions.push(p1.x, p1.y, p1.z, p3.x, p3.y, p3.z, p2.x, p2.y, p2.z);
+          normals.push(p1.x, p1.y, p1.z, p3.x, p3.y, p3.z, p2.x, p2.y, p2.z);
+        }
+
+        // Triangle 2: (i+1, j), (i+1, j+1), (i, j+1)
+        if (j < N - i - 1) {
+          const q1 = grid[i + 1][j];
+          const q2 = grid[i + 1][j + 1];
+          const q3 = grid[i][j + 1];
+
+          const triNorm2 = new THREE.Vector3().crossVectors(
+            new THREE.Vector3().subVectors(q2, q1),
+            new THREE.Vector3().subVectors(q3, q1)
+          );
+          if (triNorm2.dot(q1) >= 0) {
+            positions.push(q1.x, q1.y, q1.z, q2.x, q2.y, q2.z, q3.x, q3.y, q3.z);
+            normals.push(q1.x, q1.y, q1.z, q2.x, q2.y, q2.z, q3.x, q3.y, q3.z);
+          } else {
+            positions.push(q1.x, q1.y, q1.z, q3.x, q3.y, q3.z, q2.x, q2.y, q2.z);
+            normals.push(q1.x, q1.y, q1.z, q3.x, q3.y, q3.z, q2.x, q2.y, q2.z);
+          }
+        }
+      }
+    }
+  }
+
+  // Build 100% gapless spherical tiling meshes
+  function buildSphericalMesh(solid) {
+    const group = new THREE.Group();
+    const faces = solid.getFaces();
+    const subN = solid.subN;
+
+    faces.forEach((face, idx) => {
+      const positions = [];
+      const normals = [];
+
+      if (face.length === 3) {
+        subdivideSphericalTriangle(face[0], face[1], face[2], subN, positions, normals);
+      } else {
+        // Spherical polygon with p > 3 (e.g. Cube p=4, Dodecahedron p=5)
+        const center = new THREE.Vector3();
+        face.forEach(v => center.add(v));
+        center.normalize();
+        const m = face.length;
+        for (let i = 0; i < m; i++) {
+          const v1 = face[i];
+          const v2 = face[(i + 1) % m];
+          subdivideSphericalTriangle(center, v1, v2, subN, positions, normals);
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: PALETTE[idx % PALETTE.length],
+        roughness: 0.25,
+        metalness: 0.12,
+        side: THREE.FrontSide
+      });
+      group.add(new THREE.Mesh(geom, mat));
+    });
+    return group;
+  }
+
+  // Build pristine flat polyhedron meshes with matching face colors
+  function buildFlatMesh(solid) {
+    const group = new THREE.Group();
+    const faces = solid.getFaces();
+
+    faces.forEach((face, idx) => {
+      const positions = [];
+      const normals = [];
+
+      if (face.length === 3) {
+        const [v0, v1, v2] = face;
+        const fn = new THREE.Vector3().crossVectors(
+          new THREE.Vector3().subVectors(v1, v0),
+          new THREE.Vector3().subVectors(v2, v1)
+        ).normalize();
+        positions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+        normals.push(fn.x, fn.y, fn.z, fn.x, fn.y, fn.z, fn.x, fn.y, fn.z);
+      } else {
+        const center = new THREE.Vector3();
+        face.forEach(v => center.add(v));
+        center.divideScalar(face.length);
+        const m = face.length;
+        const v0 = face[0], v1 = face[1], v2 = face[2];
+        const fn = new THREE.Vector3().crossVectors(
+          new THREE.Vector3().subVectors(v1, v0),
+          new THREE.Vector3().subVectors(v2, v1)
+        ).normalize();
+
+        for (let i = 0; i < m; i++) {
+          const p1 = face[i], p2 = face[(i + 1) % m];
+          positions.push(center.x, center.y, center.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+          normals.push(fn.x, fn.y, fn.z, fn.x, fn.y, fn.z, fn.x, fn.y, fn.z);
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: PALETTE[idx % PALETTE.length],
+        roughness: 0.28,
+        metalness: 0.12,
+        flatShading: true,
+        side: THREE.DoubleSide
+      });
+      group.add(new THREE.Mesh(geom, mat));
+    });
+    return group;
+  }
+
+  function buildSolidMesh(solidKey) {
+    if (activeMeshGroup) {
+      scene.remove(activeMeshGroup);
+    }
+    activeMeshGroup = new THREE.Group();
+
+    const solid = SOLIDS[solidKey];
+
+    // 1. Faces
+    if (viewMode === 'spherical') {
+      const facesGroup = buildSphericalMesh(solid);
+      activeMeshGroup.add(facesGroup);
+    } else {
+      const flatGroup = buildFlatMesh(solid);
+      activeMeshGroup.add(flatGroup);
+    }
+
+    // 2. Boundary Edges
+    const rawEdges = solid.getEdges();
+
+    rawEdges.forEach(edge => {
+      const p1 = edge[0];
+      const p2 = edge[1];
+
+      if (viewMode === 'spherical') {
+        // Great circle arc floating just above surface (R = 1.0025)
+        const arcPts = slerpArc(p1, p2, 40).map(p => p.clone().multiplyScalar(1.0025));
+        const curveGeom = new THREE.BufferGeometry().setFromPoints(arcPts);
+        const curveMat = new THREE.LineBasicMaterial({
+          color: 0xffffff,
+          linewidth: 2.5
+        });
+        activeMeshGroup.add(new THREE.Line(curveGeom, curveMat));
+      } else {
+        // Straight chord between flat vertices
+        const chordGeom = new THREE.BufferGeometry().setFromPoints([
+          p1.clone().multiplyScalar(1.0015),
+          p2.clone().multiplyScalar(1.0015)
+        ]);
+        const chordMat = new THREE.LineBasicMaterial({
+          color: 0xfbbf24,
+          linewidth: 2.5
+        });
+        activeMeshGroup.add(new THREE.Line(chordGeom, chordMat));
+      }
+    });
+
+    // 3. Luminous Golden Vertex Beads
+    const verts = solid.getVertices();
+    const vGeom = new THREE.SphereGeometry(0.026, 20, 20);
+    const vMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+      metalness: 0.8
+    });
+
+    verts.forEach(pt => {
+      const vMesh = new THREE.Mesh(vGeom, vMat);
+      const scale = (viewMode === 'flat') ? 1.002 : 1.006;
+      vMesh.position.copy(pt).multiplyScalar(scale);
+      activeMeshGroup.add(vMesh);
+    });
+
+    scene.add(activeMeshGroup);
+    updateUI();
+  }
+
+  function setSolid(key) {
+    if (!SOLIDS[key]) return;
+    currentSolidKey = key;
+    document.querySelectorAll('.btn-solid').forEach(b => b.classList.remove('active'));
+    document.getElementById(`btn-${key}`).classList.add('active');
+    buildSolidMesh(key);
+  }
+
+  function toggleViewMode() {
+    viewMode = (viewMode === 'spherical') ? 'flat' : 'spherical';
+    document.getElementById('btn-viewmode').innerText = 
+      (viewMode === 'spherical') ? 'View: Spherical Tiling' : 'View: Flat Polyhedron';
+    buildSolidMesh(currentSolidKey);
+  }
+
+  function toggleAutoRotate() {
+    autoRotate = !autoRotate;
+    const btn = document.getElementById('btn-rotate');
+    btn.classList.toggle('active', autoRotate);
+    btn.innerText = autoRotate ? 'Auto-Rotate (Space)' : 'Auto-Rotate: OFF (Space)';
+  }
+
+  function resetCamera() {
+    camera.position.set(0, 1.1, 3.1);
+    controls.target.set(0, 0, 0);
+    controls.update();
+  }
+
+  function updateUI() {
+    const s = SOLIDS[currentSolidKey];
+    document.getElementById('schlafli-text').innerText = `{${s.p}, ${s.q}}`;
+    document.getElementById('solid-name').innerText = s.name;
+    document.getElementById('stat-f').innerText = s.facesCount;
+    document.getElementById('stat-e').innerText = s.edgesCount;
+    document.getElementById('stat-v').innerText = s.verticesCount;
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  }
+
+  window.addEventListener('resize', resize);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32) {
+      e.preventDefault();
+      toggleAutoRotate();
+    }
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if (autoRotate && activeMeshGroup) {
+      activeMeshGroup.rotation.y += 0.005;
+      activeMeshGroup.rotation.x += 0.002;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    initThree();
+    updateUI();
+    animate();
+  });
+</script>
+
+</body>
+</html>

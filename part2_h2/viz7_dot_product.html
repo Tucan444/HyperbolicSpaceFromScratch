@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Dot Product & Distance — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-hyperbolic) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 35%, transparent);
+      color: var(--math-hyperbolic);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Top-Right Readout Card */
+    #readout-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      width: 350px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .math-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 12px;
+      margin: 6px 0;
+    }
+    .math-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-bottom: 4px;
+    }
+    .math-hero {
+      font-size: 15px;
+      color: var(--math-null);
+      display: flex;
+      justify-content: center;
+      margin: 2px 0;
+    }
+    .math-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: center;
+      margin: 2px 0;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .row-label {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .row-val {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 10px 22px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--math-hyperbolic);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-label {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <div id="header-overlay">
+      <div class="badge">Hyperbolic Metric</div>
+      <h1 class="title">Hyperbolic Dot Product</h1>
+    </div>
+
+    <!-- Math Infographic Card -->
+    <div id="readout-card">
+      <div class="math-box">
+        <div class="math-title">Hyperbolic Inner Product</div>
+        <div id="tex-dot-def" class="math-hero"></div>
+      </div>
+
+      <div class="math-box">
+        <div class="math-title">Connecting to Hyperbolic Distance</div>
+        <div id="tex-dist-def" class="math-sub" style="color: var(--math-hyperbolic);"></div>
+      </div>
+
+      <div style="margin-top: 8px;">
+        <div class="row">
+          <span class="row-label"><span class="dot" style="background:var(--math-euclidean);"></span>Point <span id="tex-lbl-a"></span>:</span>
+          <span class="row-val" id="val-a" style="color:var(--math-euclidean);">(1.00, 0.00, 0.00)</span>
+        </div>
+        <div class="row">
+          <span class="row-label"><span class="dot" style="background:var(--math-null);"></span>Point <span id="tex-lbl-b"></span>:</span>
+          <span class="row-val" id="val-b" style="color:var(--math-null);">(1.00, 0.00, 0.00)</span>
+        </div>
+        <div class="row" style="border-top: 1px solid var(--border-default); padding-top: 6px; margin-top: 6px;">
+          <span class="row-label" id="tex-lbl-euclid">Euclidean A · B:</span>
+          <span class="row-val" id="val-euclid" style="color:var(--text-muted);">1.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="controls">
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Pause Motion
+        </button>
+      </div>
+
+      <div class="slider-wrap">
+        <span class="slider-label">Speed:</span>
+        <input type="range" id="slider-speed" min="0.2" max="2.5" step="0.1" value="1.0">
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX Helper
+  function renderLatex(id, tex, isDisplay = false) {
+    const el = document.getElementById(id);
+    if (!el || typeof katex === 'undefined') return;
+    katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+  }
+
+  // Initial KaTeX static labels
+  renderLatex('tex-dot-def', '{\\color{#fbbf24}\\langle A, B \\rangle_H} = {\\color{#38bdf8}A_x}{\\color{#fbbf24}B_x} - {\\color{#38bdf8}A_y}{\\color{#fbbf24}B_y} - {\\color{#38bdf8}A_z}{\\color{#fbbf24}B_z}', true);
+  renderLatex('tex-dist-def', `\\begin{aligned}
+    {\\color{#4dffc3}\\cosh\\bigl(\\operatorname{distance}_H(A, B)\\bigr)} &= {\\color{#fbbf24}\\langle A, B \\rangle_H} \\\\[3pt]
+    \\implies {\\color{#4dffc3}\\operatorname{distance}_H(A, B)} &= {\\color{#4dffc3}\\operatorname{arcosh}}\\bigl({\\color{#fbbf24}\\langle A, B \\rangle_H}\\bigr)
+  \\end{aligned}`, true);
+  renderLatex('tex-lbl-a', '{\\color{#38bdf8}A}');
+  renderLatex('tex-lbl-b', '{\\color{#fbbf24}B}');
+  renderLatex('tex-lbl-euclid', 'A \\cdot B = A_x B_x + A_y B_y + A_z B_z :');
+
+  // 3D Scene Initialization
+  const container = document.getElementById('webgl-canvas');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+  camera.position.set(-2.4, 2.6, 4.2);
+  camera.lookAt(1.2, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.2, 0, 0);
+
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dir1 = new THREE.DirectionalLight(0x4dffc3, 1.1);
+  dir1.position.set(6, 7, 5);
+  scene.add(dir1);
+  const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.9);
+  dir2.position.set(-6, 3, -6);
+  scene.add(dir2);
+
+  // 1. Hyperboloid Unit Sheet Mesh: x² - y² - z² = 1 (x = cosh r, y = sinh r cos θ, z = sinh r sin θ)
+  const rSteps = 32;
+  const phiSteps = 60;
+  const maxR = 1.45;
+
+  const unitGeom = new THREE.BufferGeometry();
+  const unitPos = [];
+  const unitIndices = [];
+
+  for (let i = 0; i <= rSteps; i++) {
+    const r = (i / rSteps) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    for (let j = 0; j <= phiSteps; j++) {
+      const phi = (j / phiSteps) * Math.PI * 2;
+      unitPos.push(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi));
+    }
+  }
+
+  for (let i = 0; i < rSteps; i++) {
+    for (let j = 0; j < phiSteps; j++) {
+      const a = i * (phiSteps + 1) + j;
+      const b = (i + 1) * (phiSteps + 1) + j;
+      const c = (i + 1) * (phiSteps + 1) + (j + 1);
+      const d = i * (phiSteps + 1) + (j + 1);
+      unitIndices.push(a, b, d);
+      unitIndices.push(b, c, d);
+    }
+  }
+
+  unitGeom.setAttribute('position', new THREE.Float32BufferAttribute(unitPos, 3));
+  unitGeom.setIndex(unitIndices);
+  unitGeom.computeVertexNormals();
+
+  const unitMat = new THREE.MeshPhongMaterial({
+    color: 0x2563eb,
+    emissive: 0x1d4ed8,
+    specular: 0x38bdf8,
+    shininess: 40,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const unitMesh = new THREE.Mesh(unitGeom, unitMat);
+  scene.add(unitMesh);
+
+  // Wireframe contour rings on the unit hyperboloid
+  const ringsGroup = new THREE.Group();
+  scene.add(ringsGroup);
+  for (let i = 1; i <= 6; i++) {
+    const r = (i / 6) * maxR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    const pts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      pts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const rg = new THREE.BufferGeometry().setFromPoints(pts);
+    const rm = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
+    ringsGroup.add(new THREE.Line(rg, rm));
+  }
+
+  // Light Cone: x² - y² - z² = 0 (x = sqrt(y² + z²))
+  const coneGroup = new THREE.Group();
+  scene.add(coneGroup);
+  for (let xVal = 0.5; xVal <= 2.2; xVal += 0.35) {
+    const cpts = [];
+    for (let j = 0; j <= 60; j++) {
+      const phi = (j / 60) * Math.PI * 2;
+      cpts.push(new THREE.Vector3(xVal, xVal * Math.cos(phi), xVal * Math.sin(phi)));
+    }
+    const cg = new THREE.BufferGeometry().setFromPoints(cpts);
+    const cm = new THREE.LineDashedMaterial({ color: 0xf43f5e, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.3 });
+    const cl = new THREE.Line(cg, cm);
+    cl.computeLineDistances();
+    coneGroup.add(cl);
+  }
+
+  // 2. Point Markers for A (Cyan) and B (Amber)
+  function createPointMarker(colorHex) {
+    const group = new THREE.Group();
+    const g = new THREE.SphereGeometry(0.065, 24, 24);
+    const m = new THREE.MeshBasicMaterial({ color: colorHex });
+    group.add(new THREE.Mesh(g, m));
+    // Core highlight
+    const coreG = new THREE.SphereGeometry(0.035, 16, 16);
+    const coreM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    group.add(new THREE.Mesh(coreG, coreM));
+    return group;
+  }
+
+  const markerA = createPointMarker(0x38bdf8);
+  const markerB = createPointMarker(0xfbbf24);
+  scene.add(markerA);
+  scene.add(markerB);
+
+  // Origin Rays to A and B
+  const raysGroup = new THREE.Group();
+  scene.add(raysGroup);
+
+  const rayMatA = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+  const rayLineA = new THREE.Line(new THREE.BufferGeometry(), rayMatA);
+  raysGroup.add(rayLineA);
+
+  const rayMatB = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.45 });
+  const rayLineB = new THREE.Line(new THREE.BufferGeometry(), rayMatB);
+  raysGroup.add(rayLineB);
+
+  // 3. Geodesic Segment (Emerald) & Extended Hyperbola (Cyan dashed)
+  const segmentGeom = new THREE.BufferGeometry();
+  const segmentMat = new THREE.LineBasicMaterial({ color: 0x4dffc3, linewidth: 4, transparent: true, opacity: 0.95 });
+  const segmentLine = new THREE.Line(segmentGeom, segmentMat);
+  scene.add(segmentLine);
+
+  const extHyperGeom = new THREE.BufferGeometry();
+  const extHyperMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.5 });
+  const extHyperLine = new THREE.Line(extHyperGeom, extHyperMat);
+  scene.add(extHyperLine);
+
+  // Origin Marker
+  const originMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+  );
+  scene.add(originMesh);
+
+  // Hyperbolic Inner Product on x-hyperboloid: <u, v>_H = u.x * v.x - u.y * v.y - u.z * v.z
+  function hyperbolicDot(u, v) {
+    return u.x * v.x - u.y * v.y - u.z * v.z;
+  }
+
+  function euclideanDot(u, v) {
+    return u.x * v.x + u.y * v.y + u.z * v.z;
+  }
+
+  // Smooth Motion paths on x-hyperboloid
+  let timeA = 0.0;
+  let timeB = 2.4;
+  let isMoving = true;
+
+  function getPointOnSheet(r, theta) {
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    return new THREE.Vector3(coshR, sinhR * Math.cos(theta), sinhR * Math.sin(theta));
+  }
+
+  function updateSystem() {
+    // Generate smooth movement for A and B on the sheet
+    const rA = 0.55 + 0.35 * Math.sin(timeA * 0.7);
+    const thA = timeA * 0.5;
+    const posA = getPointOnSheet(rA, thA);
+
+    const rB = 0.65 + 0.45 * Math.cos(timeB * 0.6);
+    const thB = timeB * 0.4 + 1.8;
+    const posB = getPointOnSheet(rB, thB);
+
+    markerA.position.copy(posA);
+    markerB.position.copy(posB);
+
+    // Update origin rays
+    rayLineA.geometry.setFromPoints([new THREE.Vector3(0, 0, 0), posA]);
+    rayLineB.geometry.setFromPoints([new THREE.Vector3(0, 0, 0), posB]);
+
+    // Hyperbolic Dot Product
+    const dotH = hyperbolicDot(posA, posB);
+    const safeDotH = Math.max(1.0, dotH);
+    const dist = Math.acosh(safeDotH);
+    const dotE = euclideanDot(posA, posB);
+
+    // Geodesic on sheet:
+    // Tangent vector V at A towards B: V = (B - A cosh(d)) / sinh(d)
+    const sinhD = Math.sinh(dist);
+    const coshD = Math.cosh(dist);
+    const vecV = new THREE.Vector3();
+
+    if (sinhD > 0.001) {
+      vecV.copy(posB).addScaledVector(posA, -coshD).divideScalar(sinhD);
+    } else {
+      vecV.set(0, 1, 0);
+    }
+
+    // 1. Geodesic Segment from t = 0 to t = dist
+    const segSteps = 40;
+    const segPts = [];
+    for (let i = 0; i <= segSteps; i++) {
+      const t = (i / segSteps) * dist;
+      const pt = new THREE.Vector3()
+        .addScaledVector(posA, Math.cosh(t))
+        .addScaledVector(vecV, Math.sinh(t));
+      segPts.push(pt);
+    }
+    segmentLine.geometry.setFromPoints(segPts);
+
+    // 2. Extended Hyperbola: t in [-1.3, dist + 1.3]
+    const extSteps = 80;
+    const extPts = [];
+    const tMin = -1.2;
+    const tMax = dist + 1.2;
+    for (let i = 0; i <= extSteps; i++) {
+      const t = tMin + (i / extSteps) * (tMax - tMin);
+      const pt = new THREE.Vector3()
+        .addScaledVector(posA, Math.cosh(t))
+        .addScaledVector(vecV, Math.sinh(t));
+      extPts.push(pt);
+    }
+    extHyperLine.geometry.setFromPoints(extPts);
+    extHyperLine.computeLineDistances();
+
+    // Update Coordinate & Metric Readouts
+    document.getElementById('val-a').textContent = `(${posA.x.toFixed(2)}, ${posA.y.toFixed(2)}, ${posA.z.toFixed(2)})`;
+    document.getElementById('val-b').textContent = `(${posB.x.toFixed(2)}, ${posB.y.toFixed(2)}, ${posB.z.toFixed(2)})`;
+    document.getElementById('val-euclid').textContent = dotE.toFixed(2);
+  }
+
+  // Toggles and Control handlers
+  function togglePlay() {
+    isMoving = !isMoving;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isMoving);
+    btn.innerHTML = isMoving ? 
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause Motion` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Resume Motion`;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    }
+  });
+
+  // Initial update
+  updateSystem();
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    if (isMoving) {
+      const speed = parseFloat(document.getElementById('slider-speed').value) || 1.0;
+      timeA += 0.012 * speed;
+      timeB += 0.011 * speed;
+      updateSystem();
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>

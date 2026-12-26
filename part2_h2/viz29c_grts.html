@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GRTS: Geodesic Regular Tree Structure — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Top Left Header Overlay */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 440px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 38%, transparent);
+      color: var(--math-null);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-null);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      line-height: 1.15;
+    }
+    .subtitle {
+      font-size: 12.5px;
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Docked Right Panel */
+    #grts-panel {
+      width: 344px;
+      height: 100%;
+      background: var(--surface-glass);
+      border-left: 1px solid var(--border-default);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* State Rule Table */
+    .rule-table {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rule-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 9px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 11px;
+    }
+    .rule-row:hover, .rule-row.highlighted {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 22px;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 12px;
+      border-radius: var(--radius-xs);
+      border: 1px solid;
+    }
+    .state-pill.R {
+      color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 50%, transparent);
+    }
+    .state-pill.A {
+      color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+    }
+    .state-pill.B {
+      color: var(--grts-b-red, #ff5c7c);
+      background: color-mix(in srgb, var(--grts-b-red, #ff5c7c) 22%, transparent);
+      border-color: color-mix(in srgb, var(--grts-b-red, #ff5c7c) 58%, transparent);
+    }
+    .edge-list {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: nowrap;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .edge-arrow {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .edge-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 21px;
+      height: 20px;
+      padding: 0 3px;
+      border-radius: var(--radius-xs);
+      border: 1px solid;
+      font-size: 10px;
+      font-weight: 700;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .rule-row.active-state {
+      border-color: var(--text-muted);
+    }
+    .edge-chip.active-chip {
+      border-color: var(--math-spacelike) !important;
+      box-shadow: 0 0 0 1.5px var(--math-spacelike);
+      transform: scale(1.12);
+    }
+    .edge-chip.P {
+      color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 45%, transparent);
+    }
+    .edge-chip.A {
+      color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 45%, transparent);
+    }
+    .edge-chip.B {
+      color: var(--grts-b-red, #ff5c7c);
+      background: color-mix(in srgb, var(--grts-b-red, #ff5c7c) 20%, transparent);
+      border-color: color-mix(in srgb, var(--grts-b-red, #ff5c7c) 55%, transparent);
+    }
+    .edge-chip.Lw {
+      color: var(--math-dual);
+      background: color-mix(in srgb, var(--math-dual) 15%, transparent);
+      border-color: color-mix(in srgb, var(--math-dual) 45%, transparent);
+    }
+    .edge-chip.Rw {
+      color: var(--math-complex);
+      background: color-mix(in srgb, var(--math-complex) 15%, transparent);
+      border-color: color-mix(in srgb, var(--math-complex) 45%, transparent);
+    }
+    .rule-legend {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      padding-top: 2px;
+    }
+
+    .recurrence-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #katex-recurrence {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+    .layer-counts {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Tile Inspector */
+    .inspector-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .inspector-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .pin-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .address-box {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--math-null);
+      background: var(--surface-card-hover);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .inspector-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      gap: 8px;
+    }
+    .inspector-key {
+      color: var(--text-muted);
+    }
+    .inspector-val {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    /* Why GRTS Notes */
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .note-item {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 9px;
+      font-size: 11px;
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+    .note-item strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* Bottom Control Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      padding: 8px 16px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-default);
+    }
+    .action-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--text-primary);
+    }
+    #btn-animate.active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: var(--math-null);
+      color: var(--text-primary);
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--math-null);
+      min-width: 16px;
+      text-align: center;
+    }
+    input[type="range"] {
+      width: 78px;
+      accent-color: var(--math-null);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.8 • Combinatorial Tilings</div>
+        <h1>GRTS: Geodesic Regular Tree</h1>
+      </div>
+
+      <div id="bottom-bar" style="gap: 8px; padding: 7px 14px;">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Depth</span>
+          <input type="range" id="depth-slider" min="1" max="5" value="3" style="width: 66px;">
+          <span class="slider-val" id="depth-val">3</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Dist</span>
+          <input type="range" id="dist-slider" min="0.0" max="2.5" step="0.1" value="1.0" style="width: 66px;">
+          <span class="slider-val" id="dist-val" style="min-width: 26px;">1.0</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="ctrl-group">
+          <button class="action-btn active" id="btn-tree">Tree Edges</button>
+          <button class="action-btn" id="btn-nontree">Walls</button>
+          <button class="action-btn active" id="btn-labels">Labels</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="ctrl-group">
+          <button class="action-btn" id="btn-animate">Animate</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="grts-panel">
+      <div class="panel-section">
+        <div class="section-title">
+          <span>State Rule Table • {7, 3}</span>
+          <span id="visible-tiles-count" style="font-family: var(--font-mono); color: var(--math-null);">85 tiles</span>
+        </div>
+        <div class="rule-table">
+          <div class="rule-row" id="rule-row-R" data-state="R">
+            <span class="state-pill R">R</span>
+            <span class="edge-arrow">→</span>
+            <div class="edge-list">
+              <span class="edge-chip A" data-edge="0">A</span><span class="edge-chip A" data-edge="1">A</span><span class="edge-chip A" data-edge="2">A</span><span class="edge-chip A" data-edge="3">A</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip A" data-edge="5">A</span><span class="edge-chip A" data-edge="6">A</span>
+            </div>
+          </div>
+          <div class="rule-row" id="rule-row-A" data-state="A">
+            <span class="state-pill A">A</span>
+            <span class="edge-arrow">→</span>
+            <div class="edge-list">
+              <span class="edge-chip P" data-edge="0">P</span><span class="edge-chip Lw" data-edge="1">Lw</span><span class="edge-chip B" data-edge="2">B</span><span class="edge-chip A" data-edge="3">A</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip Rw" data-edge="5">Rw</span><span class="edge-chip Rw" data-edge="6">Rw</span>
+            </div>
+          </div>
+          <div class="rule-row" id="rule-row-B" data-state="B">
+            <span class="state-pill B">B</span>
+            <span class="edge-arrow">→</span>
+            <div class="edge-list">
+              <span class="edge-chip P" data-edge="0">P</span><span class="edge-chip Lw" data-edge="1">Lw</span><span class="edge-chip Lw" data-edge="2">Lw</span><span class="edge-chip B" data-edge="3">B</span><span class="edge-chip A" data-edge="4">A</span><span class="edge-chip Rw" data-edge="5">Rw</span><span class="edge-chip Rw" data-edge="6">Rw</span>
+            </div>
+          </div>
+          <div class="rule-legend">CW from parent: P Parent • Lw Left wall • Rw Right wall</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">
+          <span>Selected Tile Inspector</span>
+          <span class="pin-hint" id="pin-status">Hover / Click to pin</span>
+        </div>
+        <div class="inspector-card">
+          <div class="inspector-header">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="state-pill R" id="insp-state-pill">R</span>
+              <span class="inspector-meta" id="insp-tile-id">Tile #0 • Depth 0</span>
+            </div>
+          </div>
+          <div class="address-box" id="insp-address">R</div>
+          <div class="inspector-row">
+            <span class="inspector-key">Tree children</span>
+            <span class="inspector-val" id="insp-children">7 × A</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const MAX_DEPTH = 5;
+  const P = 7;
+  const Q = 3;
+  let perspD = 1.0;
+
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM References
+  const depthSlider = document.getElementById('depth-slider');
+  const depthVal = document.getElementById('depth-val');
+  const distSlider = document.getElementById('dist-slider');
+  const distVal = document.getElementById('dist-val');
+  const btnTree = document.getElementById('btn-tree');
+  const btnNontree = document.getElementById('btn-nontree');
+  const btnLabels = document.getElementById('btn-labels');
+  const btnAnimate = document.getElementById('btn-animate');
+  const visibleTilesCount = document.getElementById('visible-tiles-count');
+
+  const ruleRowR = document.getElementById('rule-row-R');
+  const ruleRowA = document.getElementById('rule-row-A');
+  const ruleRowB = document.getElementById('rule-row-B');
+
+  const pinStatus = document.getElementById('pin-status');
+  const inspStatePill = document.getElementById('insp-state-pill');
+  const inspTileId = document.getElementById('insp-tile-id');
+  const inspAddress = document.getElementById('insp-address');
+  const inspChildren = document.getElementById('insp-children');
+
+  // State
+  let displayDepth = 3;
+  let showTreeEdges = true;
+  let showNonTreeLinks = false;
+  let showLabels = true;
+  let hoveredRuleState = null; // 'R' | 'A' | 'B' | null
+  let hoveredTileId = null;
+  let pinnedTileId = null;
+  let pinnedHoverSlot = -1;
+  let isAnimating = false;
+  let animProgress = MAX_DEPTH; // float depth [0..displayDepth]
+  let lastFrameTime = 0;
+  let camTransform = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragMoved = false;
+
+  let canvasW = 936;
+  let canvasH = 720;
+  let dpr = window.devicePixelRatio || 1;
+  let currentCenterPx = { x: 468, y: 360 };
+  let currentRDisk = 300;
+
+  // Theme helpers
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function themeRgba(varName, alpha, fallbackHex) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallbackHex);
+    }
+    return fallbackHex || varName;
+  }
+
+  // Hyperboloid Math
+  function hPt(x, y, z) { return { x, y, z }; }
+
+  function hNormalize(p) {
+    return { x: Math.sqrt(1.0 + p.y * p.y + p.z * p.z), y: p.y, z: p.z };
+  }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hDist(a, b) {
+    const d = hDot(a, b);
+    return d <= 1.0 ? 0.0 : Math.acosh(d);
+  }
+
+  function hCross(a, b) {
+    const nx = a.y * b.z - a.z * b.y;
+    const ny = -(a.z * b.x - a.x * b.z);
+    const nz = -(a.x * b.y - a.y * b.x);
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+
+  function hReflect(p, n) {
+    const dot = hDot(p, n);
+    return hNormalize({
+      x: p.x + 2.0 * dot * n.x,
+      y: p.y + 2.0 * dot * n.y,
+      z: p.z + 2.0 * dot * n.z
+    });
+  }
+
+  function matMul(A, B) {
+    const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        out[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+      }
+    }
+    return out;
+  }
+
+  function matVecMul(M, v) {
+    return {
+      x: M[0][0] * v.x + M[0][1] * v.y + M[0][2] * v.z,
+      y: M[1][0] * v.x + M[1][1] * v.y + M[1][2] * v.z,
+      z: M[2][0] * v.x + M[2][1] * v.y + M[2][2] * v.z
+    };
+  }
+
+  function makeBoost(u, v, d) {
+    if (Math.abs(d) < 1e-7) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    const c1 = ch - 1.0;
+    return [
+      [ch, u * sh, v * sh],
+      [u * sh, 1.0 + u * u * c1, u * v * c1],
+      [v * sh, u * v * c1, 1.0 + v * v * c1]
+    ];
+  }
+
+  function hToProj(p) {
+    const denom = perspD + p.x;
+    return { u: p.y / denom, v: p.z / denom };
+  }
+
+  function projPt(p) {
+    return hToProj(matVecMul(camTransform, p));
+  }
+
+  function projToH(u, v) {
+    const r2 = u * u + v * v;
+    if (r2 >= 0.9999) return null;
+    const denom = 1.0 - r2;
+    const x = (perspD * r2 + Math.sqrt(1.0 + r2 * (perspD * perspD - 1.0))) / denom;
+    const scale = perspD + x;
+    return { x, y: u * scale, z: v * scale };
+  }
+
+  // Build {7, 3} Tiling + Exact GRTS Spanning Tree
+  function buildGRTSGraph() {
+    const alpha = Math.PI / P;
+    const beta = Math.PI / Q;
+    const c = Math.acosh((1.0 / Math.tan(alpha)) / Math.tan(beta));
+    const b = Math.acosh(Math.cos(beta) / Math.sin(alpha));
+    const sinhC = Math.sinh(c);
+    const coshC = Math.cosh(c);
+
+    const centralVerts = [];
+    for (let k = 0; k < P; k++) {
+      const angle = (2 * Math.PI * k) / P;
+      centralVerts.push(hPt(coshC, sinhC * Math.cos(angle), sinhC * Math.sin(angle)));
+    }
+
+    const tiles = [];
+    const rootTile = {
+      id: 0,
+      center: hPt(1, 0, 0),
+      verts: centralVerts,
+      pCenter: { u: 0, v: 0 },
+      pVerts: centralVerts.map(hToProj),
+      depth: 0,
+      neighbors: [],
+      state: 'R',
+      treeParent: null,
+      nonTreeParent: null,
+      treeChildren: [],
+      treePath: [0],
+      address: 'R'
+    };
+    tiles.push(rootTile);
+
+    let frontier = [rootTile];
+    for (let d = 1; d <= MAX_DEPTH; d++) {
+      const nextFrontier = [];
+      for (const tile of frontier) {
+        for (let i = 0; i < P; i++) {
+          const v1 = tile.verts[i];
+          const v2 = tile.verts[(i + 1) % P];
+          const normal = hCross(v1, v2);
+          if (!normal) continue;
+          const candCenter = hReflect(tile.center, normal);
+
+          let existing = null;
+          for (let j = 0; j < tiles.length; j++) {
+            if (hDist(candCenter, tiles[j].center) < b) {
+              existing = tiles[j];
+              break;
+            }
+          }
+          if (!existing) {
+            const candVerts = tile.verts.map(v => hReflect(v, normal));
+            const newTile = {
+              id: tiles.length,
+              center: candCenter,
+              verts: candVerts,
+              pCenter: hToProj(candCenter),
+              pVerts: candVerts.map(hToProj),
+              depth: d,
+              neighbors: [],
+              state: 'A',
+              treeParent: null,
+              nonTreeParent: null,
+              treeChildren: [],
+              treePath: [],
+              address: ''
+            };
+            tiles.push(newTile);
+            nextFrontier.push(newTile);
+          }
+        }
+      }
+      frontier = nextFrontier;
+    }
+
+    // Record pairwise adjacencies
+    const adjThreshold = 2 * b + 0.15;
+    const nonTreeEdges = [];
+    for (let i = 0; i < tiles.length; i++) {
+      for (let j = i + 1; j < tiles.length; j++) {
+        const dist = hDist(tiles[i].center, tiles[j].center);
+        if (dist > 0.1 && dist < adjThreshold) {
+          tiles[i].neighbors.push(tiles[j]);
+          tiles[j].neighbors.push(tiles[i]);
+        }
+      }
+    }
+
+    // Sort each tile's neighbors in strict CCW order around tile center in Poincaré disk
+    for (const tile of tiles) {
+      tile.neighbors.sort((n1, n2) => {
+        const a1 = Math.atan2(n1.pCenter.v - tile.pCenter.v, n1.pCenter.u - tile.pCenter.u);
+        const a2 = Math.atan2(n2.pCenter.v - tile.pCenter.v, n2.pCenter.u - tile.pCenter.u);
+        return a1 - a2;
+      });
+    }
+
+    // Assign GRTS states (R, A, B) and canonical treeParent
+    for (let i = 1; i < tiles.length; i++) {
+      const tile = tiles[i];
+      const parents = tile.neighbors.filter(nb => nb.depth === tile.depth - 1);
+      if (parents.length === 1) {
+        tile.state = 'A';
+        tile.treeParent = parents[0];
+        tile.nonTreeParent = null;
+      } else {
+        tile.state = 'B';
+        const i0 = tile.neighbors.indexOf(parents[0]);
+        const i1 = tile.neighbors.indexOf(parents[1]);
+        const nLen = tile.neighbors.length;
+        // Pick the second parent in CCW order around `tile` so A -> [B, A, A] and B -> [B, A]
+        if ((i0 + 1) % nLen === i1) {
+          tile.treeParent = parents[1];
+          tile.nonTreeParent = parents[0];
+        } else {
+          tile.treeParent = parents[0];
+          tile.nonTreeParent = parents[1];
+        }
+      }
+      tile.treeParent.treeChildren.push(tile);
+    }
+
+    // Sort each tile's treeChildren in CW order (from angle 0 for R, from parent edge for A/B)
+    for (const tile of tiles) {
+      if (tile.treeChildren.length <= 1) continue;
+      if (tile.state === 'R') {
+        tile.treeChildren.sort((c1, c2) => {
+          const cw1 = (-Math.atan2(c1.pCenter.v, c1.pCenter.u) + 2 * Math.PI) % (2 * Math.PI);
+          const cw2 = (-Math.atan2(c2.pCenter.v, c2.pCenter.u) + 2 * Math.PI) % (2 * Math.PI);
+          return (cw1 < 1e-6 ? 0 : cw1) - (cw2 < 1e-6 ? 0 : cw2);
+        });
+      } else {
+        const pAngle = Math.atan2(
+          tile.treeParent.pCenter.v - tile.pCenter.v,
+          tile.treeParent.pCenter.u - tile.pCenter.u
+        );
+        tile.treeChildren.sort((c1, c2) => {
+          let a1 = pAngle - Math.atan2(c1.pCenter.v - tile.pCenter.v, c1.pCenter.u - tile.pCenter.u);
+          let a2 = pAngle - Math.atan2(c2.pCenter.v - tile.pCenter.v, c2.pCenter.u - tile.pCenter.u);
+          while (a1 <= 0) a1 += 2 * Math.PI;
+          while (a2 <= 0) a2 += 2 * Math.PI;
+          return a1 - a2;
+        });
+      }
+    }
+
+    // Compute unique treePath and address string from Root
+    function assignPaths(tile, pathIds, prefixSteps) {
+      tile.treePath = pathIds;
+      tile.address = prefixSteps.length === 0 ? 'R' : `${prefixSteps.join(' → ')} → ${tile.state}`;
+      tile.treeChildren.forEach((child, idx) => {
+        assignPaths(child, [...pathIds, child.id], [...prefixSteps, `${tile.state}[${idx}]`]);
+      });
+    }
+    assignPaths(rootTile, [0], []);
+
+    // Collect non-tree edges (same-layer edges + B's rejected second parent)
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      for (const nb of t.neighbors) {
+        if (nb.id <= t.id) continue;
+        const isTreeEdge = (t.treeParent === nb) || (nb.treeParent === t);
+        if (!isTreeEdge) {
+          // Find the shared polygon edge (the wall between the two tiles)
+          for (let e = 0; e < P; e++) {
+            const normal = hCross(t.verts[e], t.verts[(e + 1) % P]);
+            if (!normal) continue;
+            if (hDist(hReflect(t.center, normal), nb.center) < 0.1) {
+              nonTreeEdges.push({ t1: t, t2: nb, ha: t.verts[e], hb: t.verts[(e + 1) % P] });
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    return { tiles, nonTreeEdges, b, c };
+  }
+
+  const graph = buildGRTSGraph();
+
+  // Geodesic segment sampling in perspective projection
+  function traceHyperbolicSegment(ctx, hA, hB, centerPx, R_disk, steps = 6) {
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const ix = (1 - t) * hA.x + t * hB.x;
+      const iy = (1 - t) * hA.y + t * hB.y;
+      const iz = (1 - t) * hA.z + t * hB.z;
+      const norm = Math.sqrt(Math.max(1e-12, ix * ix - iy * iy - iz * iz));
+      const p = projPt({ x: ix / norm, y: iy / norm, z: iz / norm });
+      ctx.lineTo(centerPx.x + p.u * R_disk, centerPx.y - p.v * R_disk);
+    }
+  }
+
+  function tracePolygon(verts, centerPx, R_disk) {
+    const p0 = projPt(verts[0]);
+    ctx.beginPath();
+    ctx.moveTo(centerPx.x + p0.u * R_disk, centerPx.y - p0.v * R_disk);
+    for (let i = 0; i < verts.length; i++) {
+      traceHyperbolicSegment(ctx, verts[i], verts[(i + 1) % verts.length], centerPx, R_disk, 6);
+    }
+    ctx.closePath();
+  }
+
+  function toPx(p, centerPx, R_disk) {
+    return {
+      x: centerPx.x + p.u * R_disk,
+      y: centerPx.y - p.v * R_disk
+    };
+  }
+
+  function getBRed() {
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    return isLight ? themeColor('--math-spacelike', '#c2413b') : '#ff5c7c';
+  }
+
+  function stateColor(state) {
+    if (state === 'R') return themeColor('--math-null', '#fbbf24');
+    if (state === 'A') return themeColor('--math-euclidean', '#38bdf8');
+    return getBRed();
+  }
+
+  function stateVar(state) {
+    if (state === 'R') return '--math-null';
+    if (state === 'A') return '--math-euclidean';
+    return '--math-spacelike';
+  }
+
+  function getActiveTile() {
+    const id = pinnedTileId !== null ? pinnedTileId : (hoveredTileId !== null ? hoveredTileId : 0);
+    const tile = graph.tiles[id];
+    if (!tile || tile.depth > displayDepth) return graph.tiles[0];
+    return tile;
+  }
+
+  // Compute the 7 edges of `tile` in exact CW screen order starting at slot 0 = Parent (or child[0] for R)
+  function getOrderedEdgeSlots(tile, centerPx, R_disk) {
+    const pxVerts = tile.verts.map(v => toPx(projPt(v), centerPx, R_disk));
+    const cProj = toPx(projPt(tile.center), centerPx, R_disk);
+    const cx = cProj.x;
+    const cy = cProj.y;
+
+    const edges = [];
+    const n = tile.verts.length;
+    for (let i = 0; i < n; i++) {
+      const ha = tile.verts[i];
+      const hb = tile.verts[(i + 1) % n];
+      const a = pxVerts[i], b = pxVerts[(i + 1) % n];
+      const sx = ha.x + hb.x, sy = ha.y + hb.y, sz = ha.z + hb.z;
+      const norm = Math.sqrt(Math.max(1e-12, sx * sx - sy * sy - sz * sz));
+      const hMid = { x: sx / norm, y: sy / norm, z: sz / norm };
+      const mid = toPx(projPt(hMid), centerPx, R_disk);
+      const ang = Math.atan2(mid.y - cy, mid.x - cx);
+      edges.push({ ha, hb, hMid, a, b, mid, ang });
+    }
+
+    // Determine reference direction for slot 0: toward treeParent (or treeChildren[0] for R)
+    let refPx = null;
+    if (tile.treeParent) {
+      refPx = toPx(projPt(tile.treeParent.center), centerPx, R_disk);
+    } else if (tile.treeChildren && tile.treeChildren.length > 0) {
+      refPx = toPx(projPt(tile.treeChildren[0].center), centerPx, R_disk);
+    }
+
+    let startIdx = 0;
+    if (refPx) {
+      let bestD = Infinity;
+      edges.forEach((ed, idx) => {
+        const d = Math.hypot(ed.mid.x - refPx.x, ed.mid.y - refPx.y);
+        if (d < bestD) { bestD = d; startIdx = idx; }
+      });
+    }
+
+    // Sort all 7 edges in CW screen order (increasing atan2 since canvas y points down) starting from startIdx
+    const refAng = edges[startIdx].ang;
+    const ordered = edges.slice().sort((e1, e2) => {
+      let d1 = e1.ang - refAng; if (d1 < -1e-6) d1 += 2 * Math.PI;
+      let d2 = e2.ang - refAng; if (d2 < -1e-6) d2 += 2 * Math.PI;
+      return d1 - d2;
+    });
+    return { center: { x: cx, y: cy }, ordered };
+  }
+
+  function updateRuleHighlights() {
+    const tile = getActiveTile();
+    const rowMap = { R: ruleRowR, A: ruleRowA, B: ruleRowB };
+    for (const [st, row] of Object.entries(rowMap)) {
+      const isRowActive = tile.state === st;
+      row.classList.toggle('active-state', isRowActive);
+      row.querySelectorAll('.edge-chip').forEach(ch => {
+        const eIdx = parseInt(ch.getAttribute('data-edge'), 10);
+        ch.classList.toggle('active-chip', isRowActive && pinnedTileId !== null && pinnedHoverSlot === eIdx);
+      });
+    }
+  }
+
+  function updateInspector() {
+    const tile = getActiveTile();
+    updateRuleHighlights();
+    const visibleTotal = graph.tiles.filter(t => t.depth <= displayDepth).length;
+    visibleTilesCount.textContent = `${visibleTotal} tiles`;
+
+    inspStatePill.textContent = tile.state;
+    inspStatePill.className = `state-pill ${tile.state}`;
+    inspTileId.textContent = `Tile #${tile.id} • Depth ${tile.depth}`;
+    inspAddress.textContent = tile.address;
+    pinStatus.textContent = pinnedTileId !== null ? 'Pinned (click to unpin)' : 'Hover / Click to pin';
+
+    if (tile.depth >= displayDepth) {
+      inspChildren.textContent = '— (frontier)';
+    } else if (tile.state === 'R') {
+      inspChildren.textContent = '7 × A';
+    } else if (tile.state === 'A') {
+      inspChildren.textContent = '[B, A, A]';
+    } else {
+      inspChildren.textContent = '[B, A]';
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    const R_disk = Math.max(120, Math.min(canvasW - 50, canvasH - 120) * 0.48);
+    const centerPx = { x: canvasW * 0.50, y: canvasH * 0.49 };
+    currentCenterPx = centerPx;
+    currentRDisk = R_disk;
+
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    document.documentElement.style.setProperty('--grts-b-red', getBRed());
+    const bgEdge = themeColor('--bg-stage-edge', '#050814');
+    const bgCenter = themeColor('--bg-stage-center', '#0d152e');
+    const cBorder = themeColor('--border-default', 'rgba(255,255,255,0.2)');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = themeColor('--math-spacelike', '#f43f5e');
+    const cText = themeColor('--text-primary', '#f8fafc');
+    const cMuted = themeColor('--text-muted', '#94a3b8');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+    ctx.clip();
+
+    const activeTile = getActiveTile();
+    const pathSet = new Set(activeTile.treePath);
+    const childSet = new Set(activeTile.treeChildren.map(c => c.id));
+    const maxVisibleDepth = isAnimating ? Math.min(displayDepth, Math.ceil(animProgress)) : displayDepth;
+
+    // 1. Draw Tiles
+    for (const tile of graph.tiles) {
+      if (tile.depth > maxVisibleDepth) continue;
+      const layerAlphaScale = isAnimating && tile.depth > animProgress - 1 && tile.depth > 0
+        ? Math.max(0.15, Math.min(1, animProgress - (tile.depth - 1)))
+        : 1;
+
+      const isSelected = tile.id === activeTile.id;
+      const isOnPath = pathSet.has(tile.id);
+      const isChild = childSet.has(tile.id);
+      const matchesRuleHover = !hoveredRuleState || tile.state === hoveredRuleState;
+
+      let fillAlpha = Math.max(0.10, 0.28 - tile.depth * 0.045);
+      if (hoveredRuleState) {
+        fillAlpha = matchesRuleHover ? 0.36 : 0.04;
+      } else if (isSelected) {
+        fillAlpha = 0.42;
+      } else if (isOnPath) {
+        fillAlpha = 0.32;
+      } else if (isChild) {
+        fillAlpha = 0.28;
+      }
+
+      tracePolygon(tile.verts, centerPx, R_disk);
+      const aAlpha = fillAlpha * layerAlphaScale;
+      if (tile.state === 'A') {
+        ctx.fillStyle = `rgba(62, 142, 244, ${aAlpha.toFixed(3)})`;
+      } else {
+        ctx.fillStyle = themeRgba(stateVar(tile.state), aAlpha, stateColor(tile.state));
+      }
+      ctx.fill();
+
+      const pProjCenter = projPt(tile.center);
+      const dSq = pProjCenter.u * pProjCenter.u + pProjCenter.v * pProjCenter.v;
+      const dim = hoveredRuleState && !matchesRuleHover;
+      if (isSelected) { ctx.strokeStyle = cText; ctx.lineWidth = 2.2; }
+      else if (isOnPath) { ctx.strokeStyle = cNull; ctx.lineWidth = 1.7; }
+      else if (dim) { ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'; ctx.lineWidth = 0.9; }
+      else if (dSq < 0.25) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; }
+      else if (dSq < 0.65) { ctx.strokeStyle = 'rgba(147, 197, 253, 0.65)'; ctx.lineWidth = 1.3; }
+      else { ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 0.9; }
+      ctx.stroke();
+    }
+
+    // 2. Walls: shared edges that are not part of the spanning tree
+    if (showNonTreeLinks) {
+      ctx.save();
+      ctx.strokeStyle = isLight ? '#451a03' : '#fb923c';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      for (const w of graph.nonTreeEdges) {
+        if (w.t1.depth > maxVisibleDepth || w.t2.depth > maxVisibleDepth) continue;
+        const pa = toPx(projPt(w.ha), centerPx, R_disk);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        traceHyperbolicSegment(ctx, w.ha, w.hb, centerPx, R_disk, 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Directed Spanning Tree Edges (pointing from child -> parent)
+    if (showTreeEdges) {
+      for (const tile of graph.tiles) {
+        if (tile.depth === 0 || tile.depth > maxVisibleDepth) continue;
+        const parent = tile.treeParent;
+        const p1 = toPx(projPt(parent.center), centerPx, R_disk);
+        const p2 = toPx(projPt(tile.center), centerPx, R_disk);
+
+        let edgeFrac = 1.0;
+        if (isAnimating && tile.depth > animProgress) {
+          edgeFrac = Math.max(0, Math.min(1, animProgress - (tile.depth - 1)));
+        }
+        if (edgeFrac <= 0.01) continue;
+
+        const ex = p1.x + (p2.x - p1.x) * edgeFrac;
+        const ey = p1.y + (p2.y - p1.y) * edgeFrac;
+        const onSelectedPath = pathSet.has(tile.id) && pathSet.has(parent.id);
+        const edgeColor = onSelectedPath
+          ? cNull
+          : (isLight ? 'rgba(51, 65, 85, 0.65)' : 'rgba(203, 213, 225, 0.58)');
+
+        const hLerp = (a, b, t) => {
+          const ix = (1 - t) * a.x + t * b.x;
+          const iy = (1 - t) * a.y + t * b.y;
+          const iz = (1 - t) * a.z + t * b.z;
+          const norm = Math.sqrt(Math.max(1e-12, ix * ix - iy * iy - iz * iz));
+          return toPx(projPt({ x: ix / norm, y: iy / norm, z: iz / norm }), centerPx, R_disk);
+        };
+
+        const steps = 8;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        let prevPt = p1;
+        let lastPt = p1;
+        for (let s = 1; s <= steps; s++) {
+          lastPt = hLerp(parent.center, tile.center, (s / steps) * edgeFrac);
+          ctx.lineTo(lastPt.x, lastPt.y);
+          prevPt = lastPt;
+        }
+        ctx.strokeStyle = edgeColor;
+        ctx.lineWidth = onSelectedPath ? 2.8 : 1.25;
+        ctx.stroke();
+
+        // Directed arrowhead centered on the hyperbolic midpoint of the edge, pointing toward parent
+        const segLen = Math.hypot(lastPt.x - p1.x, lastPt.y - p1.y);
+        if (segLen > 10) {
+          const tMid = 0.5 * edgeFrac;
+          const midPt = hLerp(parent.center, tile.center, tMid);
+          const towardP = hLerp(parent.center, tile.center, Math.max(0, tMid - 0.05));
+          const angToParent = Math.atan2(towardP.y - midPt.y, towardP.x - midPt.x);
+          const headLen = Math.min(onSelectedPath ? 8.5 : 6.5, Math.max(3.2, segLen * 0.22));
+          const tipX = midPt.x + (headLen * 0.5) * Math.cos(angToParent);
+          const tipY = midPt.y + (headLen * 0.5) * Math.sin(angToParent);
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(tipX - headLen * Math.cos(angToParent - Math.PI / 6), tipY - headLen * Math.sin(angToParent - Math.PI / 6));
+          ctx.lineTo(tipX - headLen * Math.cos(angToParent + Math.PI / 6), tipY - headLen * Math.sin(angToParent + Math.PI / 6));
+          ctx.closePath();
+          ctx.fillStyle = edgeColor;
+          ctx.fill();
+        }
+      }
+    }
+
+    // 4. State Labels ('R', 'A', 'B') centered inside projected polygon
+    if (showLabels) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const tile of graph.tiles) {
+        if (tile.depth > maxVisibleDepth) continue;
+        let cx = 0, cy = 0;
+        const pxVerts = tile.verts.map(v => toPx(projPt(v), centerPx, R_disk));
+        for (const pv of pxVerts) { cx += pv.x; cy += pv.y; }
+        cx /= pxVerts.length;
+        cy /= pxVerts.length;
+
+        let minHalfWidth = Infinity;
+        for (let i = 0; i < pxVerts.length; i++) {
+          const a = pxVerts[i], b = pxVerts[(i + 1) % pxVerts.length];
+          const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+          const d = Math.hypot(mx - cx, my - cy);
+          if (d < minHalfWidth) minHalfWidth = d;
+        }
+        if (minHalfWidth < 6.5) continue;
+
+        const fontSize = Math.max(8, Math.min(16, Math.floor(minHalfWidth * 1.05)));
+        const dimmed = hoveredRuleState && tile.state !== hoveredRuleState;
+
+        const bgR = Math.max(5.5, fontSize * 0.68);
+        ctx.beginPath();
+        ctx.arc(cx, cy, bgR, 0, 2 * Math.PI);
+        ctx.fillStyle = `rgba(15, 23, 42, ${dimmed ? 0.45 : 0.85})`;
+        ctx.fill();
+        if (tile.id === activeTile.id) {
+          ctx.strokeStyle = stateColor(tile.state);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = dimmed
+          ? themeRgba('--text-muted', 0.25, cMuted)
+          : stateColor(tile.state);
+        ctx.fillText(tile.state, cx, cy);
+      }
+    }
+
+    // 5. Pinned Tile Edge Pointer Arrow (shows which rule slot 0..6 you're pointing at)
+    if (pinnedTileId !== null && pinnedHoverSlot >= 0) {
+      const pTile = graph.tiles[pinnedTileId];
+      if (pTile && pTile.depth <= maxVisibleDepth) {
+        const { center: pCenter, ordered } = getOrderedEdgeSlots(pTile, centerPx, R_disk);
+        const slot = ordered[pinnedHoverSlot];
+        if (slot) {
+          ctx.save();
+          // Highlight target edge (subdivided along the true hyperbolic geodesic!)
+          ctx.beginPath();
+          ctx.moveTo(slot.a.x, slot.a.y);
+          traceHyperbolicSegment(ctx, slot.ha, slot.hb, centerPx, R_disk, 12);
+          ctx.strokeStyle = cSpace;
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Red directional arrow along the true hyperbolic geodesic from tile center toward edge midpoint
+          const len = Math.hypot(slot.mid.x - pCenter.x, slot.mid.y - pCenter.y);
+          if (len > 10) {
+            const hPtLerp = (t) => {
+              const ix = (1 - t) * pTile.center.x + t * slot.hMid.x;
+              const iy = (1 - t) * pTile.center.y + t * slot.hMid.y;
+              const iz = (1 - t) * pTile.center.z + t * slot.hMid.z;
+              const norm = Math.sqrt(Math.max(1e-12, ix * ix - iy * iy - iz * iz));
+              return toPx(projPt({ x: ix / norm, y: iy / norm, z: iz / norm }), centerPx, R_disk);
+            };
+            const t0 = Math.min(0.28, 11 / len);
+            const t1 = 0.84;
+            ctx.strokeStyle = cSpace;
+            ctx.fillStyle = cSpace;
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            let prev = hPtLerp(t0);
+            ctx.moveTo(prev.x, prev.y);
+            let endPt = prev;
+            for (let s = 1; s <= 6; s++) {
+              const pt = hPtLerp(t0 + (s / 6) * (t1 - t0));
+              ctx.lineTo(pt.x, pt.y);
+              if (s === 5) prev = pt;
+              endPt = pt;
+            }
+            ctx.stroke();
+
+            const ang = Math.atan2(endPt.y - prev.y, endPt.x - prev.x);
+            const hs = Math.min(8.5, len * 0.28);
+            ctx.beginPath();
+            ctx.moveTo(endPt.x + Math.cos(ang) * 2, endPt.y + Math.sin(ang) * 2);
+            ctx.lineTo(endPt.x - Math.cos(ang - 0.52) * hs, endPt.y - Math.sin(ang - 0.52) * hs);
+            ctx.lineTo(endPt.x - Math.cos(ang + 0.52) * hs, endPt.y - Math.sin(ang + 0.52) * hs);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    ctx.restore();
+
+    // Outer Poincaré Disk Ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerPx.x, centerPx.y, R_disk, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hit-test pointer against tiles
+  function findTileAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const u = (x - currentCenterPx.x) / currentRDisk;
+    const v = (currentCenterPx.y - y) / currentRDisk;
+    const hPtr = projToH(u, v);
+    if (!hPtr) return null;
+
+    let bestId = null;
+    let bestDist = Infinity;
+    for (const tile of graph.tiles) {
+      if (tile.depth > displayDepth) continue;
+      const d = hDist(hPtr, matVecMul(camTransform, tile.center));
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = tile.id;
+      }
+    }
+    return bestDist <= graph.c * 1.05 ? bestId : null;
+  }
+
+  function updateAnimateButton() {
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+  }
+
+  function toggleAnimate() {
+    if (!isAnimating) {
+      animProgress = 0;
+      isAnimating = true;
+    } else {
+      isAnimating = false;
+      animProgress = displayDepth;
+    }
+    lastFrameTime = performance.now();
+    updateAnimateButton();
+    render();
+  }
+
+  function animationLoop(now) {
+    if (isAnimating) {
+      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      animProgress += dt * 1.15;
+      if (animProgress >= displayDepth) {
+        animProgress = displayDepth;
+        isAnimating = false;
+        updateAnimateButton();
+      }
+      render();
+    } else {
+      lastFrameTime = now;
+    }
+    requestAnimationFrame(animationLoop);
+  }
+
+  function resizeCanvas() {
+    const stage = document.getElementById('stage-area');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width;
+    canvasH = rect.height;
+    canvas.width = Math.round(canvasW * dpr);
+    canvas.height = Math.round(canvasH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+
+  // Controls & Events
+  depthSlider.addEventListener('input', (e) => {
+    displayDepth = parseInt(e.target.value, 10);
+    depthVal.textContent = String(displayDepth);
+    isAnimating = false;
+    animProgress = displayDepth;
+    updateAnimateButton();
+    updateInspector();
+    render();
+  });
+
+  distSlider.addEventListener('input', (e) => {
+    perspD = parseFloat(e.target.value);
+    distVal.textContent = perspD.toFixed(1);
+    render();
+  });
+
+  btnTree.addEventListener('click', () => {
+    showTreeEdges = !showTreeEdges;
+    btnTree.classList.toggle('active', showTreeEdges);
+    render();
+  });
+
+  btnNontree.addEventListener('click', () => {
+    showNonTreeLinks = !showNonTreeLinks;
+    btnNontree.classList.toggle('active', showNonTreeLinks);
+    render();
+  });
+
+  btnLabels.addEventListener('click', () => {
+    showLabels = !showLabels;
+    btnLabels.classList.toggle('active', showLabels);
+    render();
+  });
+
+  btnAnimate.addEventListener('click', () => {
+    btnAnimate.blur();
+    toggleAnimate();
+  });
+
+  [ruleRowR, ruleRowA, ruleRowB].forEach(row => {
+    const st = row.getAttribute('data-state');
+    row.addEventListener('mouseenter', () => {
+      hoveredRuleState = st;
+      row.classList.add('highlighted');
+      render();
+    });
+    row.addEventListener('mouseleave', () => {
+      hoveredRuleState = null;
+      row.classList.remove('highlighted');
+      render();
+    });
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const u = (mx - currentCenterPx.x) / currentRDisk;
+    const v = (currentCenterPx.y - my) / currentRDisk;
+    if (Math.hypot(u, v) < 1.02) {
+      isDragging = true;
+      dragMoved = false;
+      dragStartX = mx;
+      dragStartY = my;
+    }
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (isDragging) {
+      const dx = (mx - dragStartX) / currentRDisk;
+      const dy = -(my - dragStartY) / currentRDisk;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.002) {
+        dragMoved = true;
+        camTransform = matMul(makeBoost(dx / dist, dy / dist, dist * 1.8), camTransform);
+        dragStartX = mx;
+        dragStartY = my;
+        render();
+      }
+      return;
+    }
+    if (pinnedTileId !== null) {
+      const pTile = graph.tiles[pinnedTileId];
+      if (pTile && pTile.depth <= displayDepth) {
+        const { center: pCenter, ordered } = getOrderedEdgeSlots(pTile, currentCenterPx, currentRDisk);
+        const mAng = Math.atan2(my - pCenter.y, mx - pCenter.x);
+        let bestSlot = -1, bestDiff = Infinity;
+        ordered.forEach((ed, idx) => {
+          let diff = mAng - ed.ang;
+          while (diff > Math.PI) diff -= 2 * Math.PI;
+          while (diff < -Math.PI) diff += 2 * Math.PI;
+          if (Math.abs(diff) < bestDiff) {
+            bestDiff = Math.abs(diff);
+            bestSlot = idx;
+          }
+        });
+        if (bestSlot !== pinnedHoverSlot) {
+          pinnedHoverSlot = bestSlot;
+          updateRuleHighlights();
+          render();
+        }
+      }
+      return;
+    }
+
+    const tid = findTileAt(e.clientX, e.clientY);
+    if (tid !== hoveredTileId) {
+      hoveredTileId = tid;
+      updateInspector();
+      render();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  canvas.addEventListener('dblclick', () => {
+    camTransform = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    render();
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    isDragging = false;
+    hoveredTileId = null;
+    pinnedHoverSlot = -1;
+    updateInspector();
+    render();
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (dragMoved) { dragMoved = false; return; }
+    const tid = findTileAt(e.clientX, e.clientY);
+    if (tid === null) {
+      pinnedTileId = null;
+      pinnedHoverSlot = -1;
+    } else if (pinnedTileId === tid) {
+      pinnedTileId = null;
+      pinnedHoverSlot = -1;
+    } else {
+      pinnedTileId = tid;
+      pinnedHoverSlot = 0;
+    }
+    updateInspector();
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      toggleAnimate();
+    }
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => render());
+  }
+
+  window.addEventListener('load', () => {
+    updateInspector();
+    resizeCanvas();
+    requestAnimationFrame(animationLoop);
+  });
+})();
+</script>
+</body>
+</html>

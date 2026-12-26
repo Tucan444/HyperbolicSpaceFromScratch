@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>H2Lookup Lazy Walker • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    canvas#main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    /* Right HUD */
+    #bin-hud {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      z-index: 15;
+      width: 332px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .hud-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* State Rule Table (R root ring vs A outer tiles) */
+    .rule-table {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rule-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 5px;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+    }
+    .rule-row.active {
+      background: transparent;
+      border-color: var(--text-muted);
+    }
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 19px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .state-pill.R {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      color: var(--math-null);
+    }
+    .state-pill.A {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      color: var(--math-euclidean);
+    }
+    .edge-list {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .edge-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: var(--radius-xs);
+      border: 1.5px solid transparent;
+      transition: all 0.1s ease;
+    }
+    .edge-chip.active-chip {
+      border-color: var(--math-spacelike);
+      box-shadow: 0 0 0 1px var(--math-spacelike);
+      transform: scale(1.1);
+    }
+    .edge-chip.P { background: var(--surface-card-hover); color: var(--text-secondary); }
+    .edge-chip.C { background: color-mix(in srgb, var(--math-euclidean) 18%, transparent); color: var(--math-euclidean); }
+    .edge-chip.Lw { background: color-mix(in srgb, var(--math-null) 22%, transparent); color: var(--math-null); }
+    .edge-chip.Rw { background: color-mix(in srgb, var(--math-dual) 20%, transparent); color: var(--math-dual); }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 9px;
+    }
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    /* Matrices */
+    .mat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-primary);
+    }
+    .mat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px 6px;
+      margin-top: 4px;
+      text-align: right;
+    }
+    .mat-cell {
+      padding: 2px 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      font-weight: 600;
+    }
+    .diff-bar-wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+    .stack-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 8px;
+      min-height: 54px;
+      max-height: 105px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+    }
+    .stack-empty {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: center;
+      margin: auto 0;
+    }
+    .stack-entry {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .stack-entry.lw { border-left: 3px solid var(--math-null); }
+    .stack-entry.rw { border-left: 3px solid var(--math-dual); }
+    .case-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .case-item {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 4px 7px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-muted);
+      transition: all 0.14s ease;
+    }
+    .case-item.active-conn {
+      color: var(--math-dual);
+      border-color: var(--math-dual);
+      background: color-mix(in srgb, var(--math-dual) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-child {
+      color: var(--math-euclidean);
+      border-color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 12%, transparent);
+      font-weight: 700;
+    }
+    .case-item.active-wall {
+      color: var(--math-null);
+      border-color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      font-weight: 700;
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .leg-swatch {
+      width: 10px;
+      height: 4px;
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--text-muted);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.12 • Infinite Worlds</div>
+        <h1>H2Lookup Lazy Walker</h1>
+      </div>
+
+      <div id="bin-hud">
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">Ring Depth k</div>
+            <div class="stat-val" id="val-k">k = 1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Tiles Built</div>
+            <div class="stat-val" id="val-built">12</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-title">State Rule Table • Binary Tree</div>
+          <div class="rule-table">
+            <div class="rule-row active" id="rule-row-R">
+              <span class="state-pill R">R</span>
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);">→</span>
+              <div class="edge-list">
+                <span class="edge-chip Lw" data-move="Lw">Lw</span>
+                <span class="edge-chip C" data-move="CL">A</span>
+                <span class="edge-chip C" data-move="CR">A</span>
+                <span class="edge-chip Rw" data-move="Rw">Rw</span>
+              </div>
+              <span style="font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); margin-left: auto;">no parent</span>
+            </div>
+            <div class="rule-row" id="rule-row-A">
+              <span class="state-pill A">A</span>
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);">→</span>
+              <div class="edge-list">
+                <span class="edge-chip P" data-move="P">P</span>
+                <span class="edge-chip Lw" data-move="Lw">Lw</span>
+                <span class="edge-chip C" data-move="CL">A</span>
+                <span class="edge-chip C" data-move="CR">A</span>
+                <span class="edge-chip Rw" data-move="Rw">Rw</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-title">Move Case</div>
+          <div class="case-list">
+            <div class="case-item" id="case-conn">1. Edge Connected → Walk</div>
+            <div class="case-item" id="case-child">2. Tree Child → Create &amp; Walk</div>
+            <div class="case-item" id="case-wall">3. Wall → Push Stack &amp; Zip</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-title">Wall Stack</div>
+          <div class="stack-box" id="stack-box">
+            <div class="stack-empty">Stack empty</div>
+          </div>
+        </div>
+
+        <div class="diff-bar-wrap">
+          <span style="color: var(--text-muted);">‖T_side(k) − P(w_∞)‖</span>
+          <span id="val-diff" style="font-weight: 700; color: var(--math-dual);">0.00000</span>
+        </div>
+
+        <div class="legend-row">
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-null);"></span>Lw side</div>
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-dual);"></span>Rw side</div>
+          <div class="leg-item"><span class="leg-swatch" style="background:var(--math-complex);"></span>Non-tree link</div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <button class="action-btn active" id="btn-toggle-algo">Animate Wall Algo</button>
+        <div class="divider"></div>
+        <button class="action-btn" id="btn-k1">k = 1</button>
+        <button class="action-btn" id="btn-k3">k = 3</button>
+        <button class="action-btn" id="btn-k10">k = 10</button>
+        <div class="divider"></div>
+        <button class="action-btn" id="btn-animate">Animate</button>
+        <button class="action-btn" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const LN2 = Math.LN2;
+  const PI = Math.PI;
+  // 2 Presplits: Ring k (k >= 1) has r in [(k-1)*ln2, k*ln2] with 2^(k+1) sectors (4, 8, 16, 32, ...)
+  // Center of a cell in ring k sits at radius r_mid(k) = (k - 0.5) * ln2:
+  //   e^{r_mid(k)} = 2^(k - 0.5) = 2^k / sqrt(2)
+  //   Δθ_k = 2π / 2^(k+1) = π / 2^k
+  //   Arc width at center: w_k = Δθ_k * sinh(r_mid(k)) = (π / (2*sqrt(2))) * (1 - 2 / 4^k) -> π / (2*sqrt(2)) ≈ 1.1107!
+  const PRE_SPLITS = 2;
+  const W_INF = PI / (2 * Math.SQRT2); // Exact horocyclic limit width at cell center with 2 presplits!
+
+  // 3x3 Lorentz matrix helpers (row-major, signature +,-,-)
+  const matI = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function matMul(A, B) {
+    const C = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return C;
+  }
+  function matVec(M, v) {
+    return [
+      M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+      M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+      M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+    ];
+  }
+  function matInvLorentz(M) {
+    return [M[0], -M[3], -M[6], -M[1], M[4], M[7], -M[2], M[5], M[8]];
+  }
+  function matBoostXY(d) {
+    const ch = Math.cosh(d), sh = Math.sinh(d);
+    return [ch, sh, 0, sh, ch, 0, 0, 0, 1];
+  }
+
+  // Exact, CANCELLATION-FREE matrix for B(-r) * R_yz(theta) * B(+r)
+  // Works cleanly for ANY ring depth k = 1 .. 10000 without ever overflowing cosh(r)!
+  // Here r = (k - 0.5)*ln2 + dr, theta = frac * (2π / 2^k).
+  function matPolarShift(k, frac, drOffset = 0) {
+    // e^r = 2^(k - 0.5) * e^{drOffset}
+    // Let invExp2 = e^{-2r} = 2 / 4^k * e^{-2 drOffset} (tiny, underflows cleanly to 0 for k > 30!)
+    const scaleDr = Math.exp(drOffset);
+    const invExp2 = (2.0 * Math.pow(4, -k)) / (scaleDr * scaleDr);
+    const theta = frac * 2 * PI * Math.pow(2, -(k + PRE_SPLITS - 1));
+
+    // Exact s*sin(theta/2) and c*sin(theta/2) without computing sinh(r) directly:
+    // sinc(x) = sin(x)/x -> 1 as x -> 0
+    const halfT = theta * 0.5;
+    const sincHalf = Math.abs(halfT) < 1e-6 ? 1 - (halfT * halfT) / 6 : Math.sin(halfT) / halfT;
+    const sincFull = Math.abs(theta) < 1e-6 ? 1 - (theta * theta) / 6 : Math.sin(theta) / theta;
+
+    // 0.5 * e^r * theta = 0.5 * (2^k / sqrt(2) * scaleDr) * (frac * 2π / 2^k) = frac * (π / sqrt(2)) * scaleDr
+    const limitT = frac * W_INF * scaleDr;
+    const sSinHalf = (limitT * 0.5) * (1 - invExp2) * sincHalf;
+    const cSinHalf = (limitT * 0.5) * (1 + invExp2) * sincHalf;
+    const sSinFull = limitT * (1 - invExp2) * sincFull;
+    const cSinFull = limitT * (1 + invExp2) * sincFull;
+    const cosT = Math.cos(theta);
+
+    return [
+      1 + 2 * sSinHalf * sSinHalf,   2 * sSinHalf * cSinHalf,       sSinFull,
+     -2 * sSinHalf * cSinHalf,       1 - 2 * cSinHalf * cSinHalf,  -cSinFull,
+      sSinFull,                      cSinFull,                      cosT
+    ];
+  }
+
+  // Exact parabolic horocycle limit matrix P(t) = lim_{k->inf} B(-r_k) R(theta_k) B(r_k)
+  function matParabolic(t) {
+    const h = 0.5 * t * t;
+    return [
+      1 + h,  h,     t,
+     -h,      1 - h, -t,
+      t,      t,     1
+    ];
+  }
+
+  // Exact local transition matrices from a cell in ring k (centered at (1,0,0), +y = outward, +z = right/CCW):
+  //   Rw (right): frac = +1
+  //   Lw (left):  frac = -1
+  //   CL (child left):  shift frac = -0.25 at ring k, then boost +ln2
+  //   CR (child right): shift frac = +0.25 at ring k, then boost +ln2
+  //   P  (parent): inverse of child step from ring k-1 (depends on whether current cell is left or right child!)
+  function getMoveMatrix(k, move, isRightChild) {
+    if (move === 'Rw') return matPolarShift(k, +1, 0);
+    if (move === 'Lw') return matPolarShift(k, -1, 0);
+    if (move === 'CL') return matMul(matPolarShift(k, -0.25, 0), matBoostXY(LN2));
+    if (move === 'CR') return matMul(matPolarShift(k, +0.25, 0), matBoostXY(LN2));
+    if (move === 'P') {
+      if (k <= 1) return matI();
+      const childStep = matMul(matPolarShift(k - 1, isRightChild ? +0.25 : -0.25, 0), matBoostXY(LN2));
+      return matInvLorentz(childStep);
+    }
+    return matI();
+  }
+
+  // Local polygon of a cell at ring k centered at (1, 0, 0) in its own anchor frame:
+  //   Inner arc: dr = -0.5*ln2, frac in [-0.5, +0.5]
+  //   Outer arc: dr = +0.5*ln2, frac in [+0.5, -0.5]
+  function getCellLocalBoundary(k, arcSteps = 14) {
+    const pts = [];
+    // Inner arc (left to right)
+    for (let i = 0; i <= arcSteps; i++) {
+      const f = -0.5 + (i / arcSteps);
+      const M = matMul(matPolarShift(k, f, 0), matBoostXY(-0.5 * LN2));
+      pts.push([M[0], M[3], M[6]]);
+    }
+    // Outer arc (right to left)
+    for (let i = 0; i <= arcSteps; i++) {
+      const f = 0.5 - (i / arcSteps);
+      const M = matMul(matPolarShift(k, f, 0), matBoostXY(+0.5 * LN2));
+      pts.push([M[0], M[3], M[6]]);
+    }
+    return pts;
+  }
+
+  function projectPoincare(pt) {
+    const d = 1.0 + pt[0];
+    // Map +y (outward) -> UP on screen, +z (right) -> RIGHT on screen
+    return { u: pt[2] / d, v: pt[1] / d };
+  }
+
+  // ================================================================
+  // STATE & UI
+  // ================================================================
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const valK = document.getElementById('val-k');
+  const valBuilt = document.getElementById('val-built');
+  const valDiff = document.getElementById('val-diff');
+  const ruleRowR = document.getElementById('rule-row-R');
+  const ruleRowA = document.getElementById('rule-row-A');
+  const caseConn = document.getElementById('case-conn');
+  const caseChild = document.getElementById('case-child');
+  const caseWall = document.getElementById('case-wall');
+  const stackBox = document.getElementById('stack-box');
+
+  const btnToggleAlgo = document.getElementById('btn-toggle-algo');
+  const btnK1 = document.getElementById('btn-k1');
+  const btnK3 = document.getElementById('btn-k3');
+  const btnK10 = document.getElementById('btn-k10');
+  const btnAnimate = document.getElementById('btn-animate');
+  const btnReset = document.getElementById('btn-reset');
+
+  // ================================================================
+  // LAZY DISCRETE BINARY TILING GRAPH (starts with k=1 (4) + k=2 (8))
+  // ================================================================
+  let nextNodeId = 0;
+  let allNodes = [];
+  let currentNode = null;
+  let hoveredMove = null; // 'P' | 'Lw' | 'CL' | 'CR' | 'Rw' | null
+  let glideAnim = null;   // { move, nextNode, startTime, duration }
+  let wallMachine = null; // Animated wall-zipping stack machine
+  let animateWallAlgo = true;
+  let isAnimating = false;
+  let lastAnimTime = 0;
+
+  const LIMIT_MAT = matParabolic(W_INF);
+
+  function createNode(k, isRightChild, parent) {
+    const node = {
+      id: nextNodeId++,
+      k,
+      isRightChild,
+      parent,
+      neighbors: { P: null, Lw: null, CL: null, CR: null, Rw: null },
+      isTree: { P: false, Lw: false, CL: false, CR: false, Rw: false }
+    };
+    allNodes.push(node);
+    return node;
+  }
+
+  function linkEdge(a, moveA, b, moveB, tree) {
+    a.neighbors[moveA] = b;
+    a.isTree[moveA] = tree;
+    b.neighbors[moveB] = a;
+    b.isTree[moveB] = tree;
+  }
+
+  // Initialize ONLY center ring k=1 (4 tiles linked around center) + 1 layer k=2 (8 tree children)
+  function initMinimalBinaryTree() {
+    nextNodeId = 0;
+    allNodes = [];
+    const ring1 = [];
+    for (let i = 0; i < 4; i++) {
+      ring1.push(createNode(1, (i & 1) === 1, null));
+    }
+    // Close center ring k=1 with Lw/Rw links
+    for (let i = 0; i < 4; i++) {
+      linkEdge(ring1[i], 'Rw', ring1[(i + 1) % 4], 'Lw', false);
+    }
+    // Add 1 layer (k=2): 2 tree children per center tile (no k=2 walls stitched yet!)
+    for (let i = 0; i < 4; i++) {
+      const cL = createNode(2, false, ring1[i]);
+      const cR = createNode(2, true, ring1[i]);
+      linkEdge(ring1[i], 'CL', cL, 'P', true);
+      linkEdge(ring1[i], 'CR', cR, 'P', true);
+    }
+    return ring1[0];
+  }
+
+  // Lazily resolve ANY move ('P' | 'Lw' | 'CL' | 'CR' | 'Rw') on demand, creating only needed tiles!
+  function ensureNeighbor(node, move) {
+    if (node.neighbors[move]) return node.neighbors[move];
+    if (move === 'CL' || move === 'CR') {
+      const child = createNode(node.k + 1, move === 'CR', node);
+      linkEdge(node, move, child, 'P', true);
+      return child;
+    }
+    if (move === 'Lw' || move === 'Rw') {
+      if (!node.parent) return null;
+      // Same-parent sibling shortcut:
+      if (move === 'Rw' && !node.isRightChild) {
+        const sib = ensureNeighbor(node.parent, 'CR');
+        linkEdge(node, 'Rw', sib, 'Lw', false);
+        return sib;
+      }
+      if (move === 'Lw' && node.isRightChild) {
+        const sib = ensureNeighbor(node.parent, 'CL');
+        linkEdge(node, 'Lw', sib, 'Rw', false);
+        return sib;
+      }
+      // Cross-parent wall: resolve parent's side neighbor, then descend opposite child!
+      const pSide = ensureNeighbor(node.parent, move);
+      if (!pSide) return null;
+      const other = ensureNeighbor(pSide, move === 'Rw' ? 'CL' : 'CR');
+      linkEdge(node, move, other, move === 'Rw' ? 'Lw' : 'Rw', false);
+      return other;
+    }
+    return null;
+  }
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+  function themeRgba(varName, alpha, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallback);
+    }
+    return fallback;
+  }
+
+  function renderStackUI(stack) {
+    if (!stack || stack.length === 0) {
+      stackBox.innerHTML = '<div class="stack-empty">Stack empty</div>';
+      return;
+    }
+    stackBox.innerHTML = stack.map((item, idx) => `
+      <div class="stack-entry ${item.move === 'Lw' ? 'lw' : 'rw'}">
+        <span>#${idx + 1} ${item.node.k === 1 ? 'R' : 'A'}(k=${item.node.k})</span>
+        <span style="color:${item.move === 'Lw' ? 'var(--math-null)' : 'var(--math-dual)'};">${item.move}</span>
+      </div>
+    `).join('');
+  }
+
+  function highlightRuleChip() {
+    const activeNode = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorNode : currentNode;
+    const activeMove = (wallMachine && wallMachine.cursorNode) ? wallMachine.cursorMove : hoveredMove;
+    const isRoot = activeNode && activeNode.k === 1;
+    ruleRowR.classList.toggle('active', isRoot);
+    ruleRowA.classList.toggle('active', !isRoot);
+    ruleRowR.querySelectorAll('.edge-chip').forEach(ch => {
+      ch.classList.toggle('active-chip', isRoot && ch.getAttribute('data-move') === activeMove);
+    });
+    ruleRowA.querySelectorAll('.edge-chip').forEach(ch => {
+      ch.classList.toggle('active-chip', !isRoot && ch.getAttribute('data-move') === activeMove);
+    });
+  }
+
+  function setCaseHighlight(type) {
+    caseConn.className = 'case-item' + (type === 'conn' ? ' active-conn' : '');
+    caseChild.className = 'case-item' + (type === 'child' ? ' active-child' : '');
+    caseWall.className = 'case-item' + (type === 'wall' ? ' active-wall' : '');
+  }
+
+  function updateHUD() {
+    highlightRuleChip();
+    renderStackUI(wallMachine ? wallMachine.stack : []);
+    const k = currentNode.k;
+    valK.textContent = `k = ${k}`;
+    valBuilt.textContent = `${allNodes.length}`;
+
+    const T = matPolarShift(k, +1, 0);
+
+    let diffSq = 0;
+    for (let i = 0; i < 9; i++) diffSq += (T[i] - LIMIT_MAT[i]) ** 2;
+    const diff = Math.sqrt(diffSq);
+    valDiff.textContent = diff < 1e-5 ? '0.00000 (limit!)' : diff.toFixed(5);
+    valDiff.style.color = diff < 0.01 ? themeColor('--math-dual', '#16a34a') : themeColor('--math-null', '#d97706');
+  }
+
+  // Smooth interpolation along a move (P, Lw, CL, CR, Rw) from t=0 to t=1
+  function getGlideMatrix(move, t) {
+    const k = currentNode.k;
+    if (move === 'Rw') return matPolarShift(k, -t, 0);
+    if (move === 'Lw') return matPolarShift(k, +t, 0);
+    if (move === 'CL') return matMul(matBoostXY(-LN2 * t), matPolarShift(k, +0.25 * t, 0));
+    if (move === 'CR') return matMul(matBoostXY(-LN2 * t), matPolarShift(k, -0.25 * t, 0));
+    if (move === 'P' && k > 1) {
+      const sign = currentNode.isRightChild ? +0.25 : -0.25;
+      return matMul(matPolarShift(k - 1, sign * t, 0), matBoostXY(+LN2 * t));
+    }
+    return matI();
+  }
+
+  function triggerMove(move) {
+    if (glideAnim || wallMachine) return;
+    if (move === 'P' && currentNode.k <= 1) return;
+
+    const existing = currentNode.neighbors[move];
+    if (existing) {
+      setCaseHighlight('conn');
+      hoveredMove = move;
+      updateHUD();
+      glideAnim = { move, nextNode: existing, startTime: performance.now(), duration: 340 };
+      return;
+    }
+
+    if (move === 'CL' || move === 'CR') {
+      setCaseHighlight('child');
+      const child = createNode(currentNode.k + 1, move === 'CR', currentNode);
+      linkEdge(currentNode, move, child, 'P', true);
+      hoveredMove = move;
+      updateHUD();
+      glideAnim = { move, nextNode: child, startTime: performance.now(), duration: 340 };
+      return;
+    }
+
+    // Unconnected Wall (Lw or Rw): run animated stack-based wall-zipping!
+    setCaseHighlight('wall');
+    wallMachine = {
+      startNode: currentNode,
+      startMove: move,
+      phase: 'climb', // 'climb' | 'from_parent' | 'unzip'
+      stack: [{ node: currentNode, move }],
+      cursorNode: currentNode,
+      cursorMove: move,
+      otherNode: null,
+      lastTick: performance.now(),
+      stepMs: 420
+    };
+
+    if (!animateWallAlgo) {
+      while (wallMachine) stepWallMachine();
+    } else {
+      updateHUD();
+      render();
+    }
+  }
+
+  function stepWallMachine() {
+    if (!wallMachine) return;
+    const wm = wallMachine;
+    const oppMove = (m) => (m === 'Lw' ? 'Rw' : 'Lw');
+
+    if (wm.phase === 'climb') {
+      const top = wm.stack[wm.stack.length - 1];
+      const u = top.node;
+      const m = top.move;
+      // Step up to parent P!
+      wm.cursorNode = u.parent;
+      // Check if same-parent sibling shortcut applies:
+      const isSameParent = (m === 'Rw' && !u.isRightChild) || (m === 'Lw' && u.isRightChild);
+      if (isSameParent) {
+        const sibMove = m === 'Rw' ? 'CR' : 'CL';
+        wm.cursorMove = sibMove;
+        wm.phase = 'from_parent_sib';
+      } else {
+        wm.cursorMove = m;
+        wm.phase = 'from_parent_wall';
+      }
+    } else if (wm.phase === 'from_parent_sib') {
+      const top = wm.stack.pop();
+      const parent = top.node.parent;
+      const sibMove = top.move === 'Rw' ? 'CR' : 'CL';
+      let sib = parent.neighbors[sibMove];
+      if (!sib) {
+        sib = createNode(parent.k + 1, sibMove === 'CR', parent);
+        linkEdge(parent, sibMove, sib, 'P', true);
+      }
+      linkEdge(top.node, top.move, sib, oppMove(top.move), false);
+      wm.otherNode = sib;
+      wm.cursorNode = sib;
+      wm.cursorMove = oppMove(top.move);
+      if (wm.stack.length === 0) {
+        const startM = wm.startMove;
+        const target = wm.startNode.neighbors[startM];
+        wallMachine = null;
+        updateHUD();
+        glideAnim = { move: startM, nextNode: target, startTime: performance.now(), duration: 340 };
+        return;
+      }
+      wm.phase = 'unzip';
+    } else if (wm.phase === 'from_parent_wall') {
+      const top = wm.stack[wm.stack.length - 1];
+      const parent = top.node.parent;
+      const m = top.move;
+      const pSide = parent.neighbors[m];
+      if (pSide) {
+        // Reached connected side (e.g. k=1 root ring or existing wall link!) -> descend & unzip!
+        wm.otherNode = pSide;
+        wm.cursorNode = pSide;
+        wm.cursorMove = m === 'Rw' ? 'CL' : 'CR';
+        wm.phase = 'unzip';
+      } else {
+        // Parent's side wall is also unconnected -> push onto stack and keep climbing!
+        wm.stack.push({ node: parent, move: m });
+        wm.cursorNode = parent;
+        wm.cursorMove = m;
+        wm.phase = 'climb';
+      }
+    } else if (wm.phase === 'unzip') {
+      const top = wm.stack.pop();
+      const descendMove = top.move === 'Rw' ? 'CL' : 'CR';
+      let child = wm.otherNode.neighbors[descendMove];
+      if (!child) {
+        child = createNode(wm.otherNode.k + 1, descendMove === 'CR', wm.otherNode);
+        linkEdge(wm.otherNode, descendMove, child, 'P', true);
+      }
+      linkEdge(top.node, top.move, child, oppMove(top.move), false);
+      wm.otherNode = child;
+      wm.cursorNode = child;
+      wm.cursorMove = wm.stack.length > 0 ? descendMove : oppMove(top.move);
+      if (wm.stack.length === 0) {
+        const startM = wm.startMove;
+        const target = wm.startNode.neighbors[startM];
+        wallMachine = null;
+        updateHUD();
+        glideAnim = { move: startM, nextNode: target, startTime: performance.now(), duration: 340 };
+        return;
+      }
+    }
+    updateHUD();
+    render();
+  }
+
+  // BFS ONLY through EXISTING connected nodes up to radius 4 from currentNode!
+  function collectExistingTiles(camM) {
+    const visited = new Map();
+    const startItem = { node: currentNode, mat: camM, dist: 0 };
+    visited.set(currentNode.id, startItem);
+    const queue = [startItem];
+
+    const MOVES = ['P', 'Lw', 'CL', 'CR', 'Rw'];
+    let head = 0;
+    while (head < queue.length) {
+      const item = queue[head++];
+      if (item.dist >= 4) continue;
+      for (const m of MOVES) {
+        const nb = item.node.neighbors[m];
+        if (!nb || visited.has(nb.id)) continue;
+        const T = getMoveMatrix(item.node.k, m, item.node.isRightChild);
+        const entry = {
+          node: nb,
+          mat: matMul(item.mat, T),
+          dist: item.dist + 1
+        };
+        visited.set(nb.id, entry);
+        queue.push(entry);
+      }
+    }
+    return Array.from(visited.values());
+  }
+
+  let cachedTiles = [];
+  let moveTargetCenters = {};
+
+  function render(camOverride) {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const availW = w - 355;
+    const R = Math.max(130, Math.min(availW - 30, h - 115) * 0.48);
+    const cx = Math.max(R + 30, (w - 335) * 0.50);
+    const cy = h * 0.48;
+    lastViewCx = cx; lastViewCy = cy; lastViewR = R;
+
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    const cEuclid = themeColor('--math-euclidean', '#38bdf8');
+    const cDual = themeColor('--math-dual', '#4ade80');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = isLight ? themeColor('--math-spacelike', '#e11d48') : '#fb7185';
+    const cComplex = themeColor('--math-complex', '#c084fc');
+
+    const camM = camOverride || matI();
+    cachedTiles = collectExistingTiles(camM);
+
+    // Precompute screen centers of the 5 move directions around currentNode (even if unbuilt!)
+    moveTargetCenters = {};
+    for (const m of ['P', 'Lw', 'CL', 'CR', 'Rw']) {
+      if (m === 'P' && currentNode.k <= 1) continue;
+      const T = matMul(camM, getMoveMatrix(currentNode.k, m, currentNode.isRightChild));
+      const pr = projectPoincare([T[0], T[3], T[6]]);
+      moveTargetCenters[m] = { x: cx + pr.u * R, y: cy - pr.v * R };
+    }
+
+    // Disk background & clip
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.fillStyle = '#050914';
+    ctx.fill();
+    ctx.clip();
+
+    const ringColors = [
+      'rgba(62, 142, 244, 0.20)',
+      'rgba(16, 185, 129, 0.17)',
+      'rgba(139, 92, 246, 0.16)',
+      'rgba(245, 158, 11, 0.15)'
+    ];
+
+    const polyCache = new Map();
+    const tileCenters = new Map();
+    const stackedWalls = new Set();
+    if (wallMachine) {
+      wallMachine.stack.forEach(s => stackedWalls.add(`${s.node.id}_${s.move}`));
+    }
+    let centerPx = { x: cx, y: cy };
+
+    // 1. Draw ONLY built tiles + 2-sided walls on ALL visible tiles (matching viz33c_grts!)
+    for (const item of cachedTiles) {
+      const node = item.node;
+      if (!polyCache.has(node.k)) polyCache.set(node.k, getCellLocalBoundary(node.k, 14));
+      const localPoly = polyCache.get(node.k);
+
+      const pts = localPoly.map(p => {
+        const wp = matVec(item.mat, p);
+        const pr = projectPoincare(wp);
+        return { x: cx + pr.u * R, y: cy - pr.v * R };
+      });
+      const cPr = projectPoincare([item.mat[0], item.mat[3], item.mat[6]]);
+      const cPt = { x: cx + cPr.u * R, y: cy - cPr.v * R };
+      item._center = cPt;
+      tileCenters.set(node.id, cPt);
+      const isCenter = node.id === currentNode.id;
+      if (isCenter) centerPx = cPt;
+
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+
+      if (isCenter) {
+        ctx.fillStyle = node.k === 1
+          ? themeRgba('--math-null', 0.32, cNull)
+          : themeRgba('--math-euclidean', 0.30, cEuclid);
+      } else if (wallMachine && wallMachine.cursorNode && wallMachine.cursorNode.id === node.id) {
+        ctx.fillStyle = themeRgba('--math-spacelike', 0.28, cSpace);
+      } else if (node.k === 1) {
+        ctx.fillStyle = themeRgba('--math-null', 0.20, cNull);
+      } else {
+        ctx.fillStyle = ringColors[node.k % ringColors.length];
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = isCenter ? (node.k === 1 ? cNull : cEuclid) : 'rgba(148, 163, 184, 0.48)';
+      ctx.lineWidth = isCenter ? 2.2 : 1.0;
+      ctx.stroke();
+
+      // Draw 2-sided Lw (yellow) and Rw (green) walls on ALL close tiles (dist <= 3)
+      if (item.dist <= 3) {
+        const nHalf = Math.floor(pts.length / 2);
+        const walls = [
+          { move: 'Lw', p0: pts[0], p1: pts[pts.length - 1], col: cNull },
+          { move: 'Rw', p0: pts[nHalf - 1], p1: pts[nHalf], col: cDual }
+        ];
+        for (const wEdge of walls) {
+          const isStacked = stackedWalls.has(`${node.id}_${wEdge.move}`);
+          const isLinked = !!node.neighbors[wEdge.move];
+          const pull = isLinked ? 0.08 : 0.13;
+          const q0 = { x: wEdge.p0.x + (cPt.x - wEdge.p0.x) * pull, y: wEdge.p0.y + (cPt.y - wEdge.p0.y) * pull };
+          const q1 = { x: wEdge.p1.x + (cPt.x - wEdge.p1.x) * pull, y: wEdge.p1.y + (cPt.y - wEdge.p1.y) * pull };
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(q0.x, q0.y);
+          ctx.lineTo(q1.x, q1.y);
+          ctx.strokeStyle = wEdge.col;
+          ctx.globalAlpha = isStacked ? 1.0 : (isLinked ? 0.30 : 0.90);
+          ctx.lineWidth = isStacked ? 4.4 : (isLinked ? 1.6 : 3.2);
+          ctx.shadowColor = wEdge.col;
+          ctx.shadowBlur = isStacked ? 10 : 5;
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.moveTo(wEdge.p0.x, wEdge.p0.y);
+          ctx.lineTo(wEdge.p1.x, wEdge.p1.y);
+          ctx.strokeStyle = isStacked ? cSpace : (isLight ? '#334155' : 'rgba(226, 232, 240, 0.45)');
+          ctx.globalAlpha = isLinked ? 0.25 : 0.85;
+          ctx.lineWidth = isStacked ? 3.2 : (isLinked ? 1.1 : 2.0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 2. Draw Tree Edges (directed child -> parent) and Stitched Non-Tree Links (dashed violet)
+    const drawnNonTree = new Set();
+    for (const item of cachedTiles) {
+      const node = item.node;
+      const pA = tileCenters.get(node.id);
+      if (!pA) continue;
+      if (node.parent && tileCenters.has(node.parent.id)) {
+        const pB = tileCenters.get(node.parent.id);
+        ctx.save();
+        ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.65)' : 'rgba(203, 213, 225, 0.62)';
+        ctx.fillStyle = isLight ? 'rgba(51, 65, 85, 0.80)' : 'rgba(226, 232, 240, 0.82)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+
+        const mx = (pA.x + pB.x) * 0.5;
+        const my = (pA.y + pB.y) * 0.5;
+        const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+        const hs = 6.0;
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(ang) * hs * 0.6, my + Math.sin(ang) * hs * 0.6);
+        ctx.lineTo(mx - Math.cos(ang - 0.55) * hs, my - Math.sin(ang - 0.55) * hs);
+        ctx.lineTo(mx - Math.cos(ang + 0.55) * hs, my - Math.sin(ang + 0.55) * hs);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const m of ['Lw', 'Rw']) {
+        const nb = node.neighbors[m];
+        if (!nb || !tileCenters.has(nb.id)) continue;
+        const key = node.id < nb.id ? `${node.id}_${nb.id}` : `${nb.id}_${node.id}`;
+        if (drawnNonTree.has(key)) continue;
+        drawnNonTree.add(key);
+        const pB = tileCenters.get(nb.id);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = cComplex;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 4. Tile type badges ('R' for k=1 root-ring tiles, 'A' for k>=2 tiles)
+    for (const item of cachedTiles) {
+      if (item.dist > 2) continue;
+      const c = item._center;
+      const isCenter = item.node.id === currentNode.id;
+      const isRootTile = item.node.k === 1;
+      const rBadge = isCenter ? 12 : 9.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rBadge, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fill();
+      ctx.font = `700 ${isCenter ? 11.5 : 9.5}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isRootTile ? cNull : cEuclid;
+      ctx.fillText(isRootTile ? 'R' : 'A', c.x, c.y + 0.5);
+      ctx.restore();
+    }
+
+    // 5. Walker ring + red aim arrow (plus animated wall-zipping scout walker!)
+    const drawRedWalker = (cPt, tgtPt, ringR) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cPt.x, cPt.y, ringR, 0, 2 * Math.PI);
+      ctx.strokeStyle = cSpace;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      if (tgtPt) {
+        const dx = tgtPt.x - cPt.x;
+        const dy = tgtPt.y - cPt.y;
+        const len = Math.hypot(dx, dy);
+        if (len > ringR + 4) {
+          const ang = Math.atan2(dy, dx);
+          const sx = cPt.x + Math.cos(ang) * (ringR + 1);
+          const sy = cPt.y + Math.sin(ang) * (ringR + 1);
+          const ex = cPt.x + Math.cos(ang) * Math.min(len * 0.65, 50);
+          const ey = cPt.y + Math.sin(ang) * Math.min(len * 0.65, 50);
+          ctx.strokeStyle = cSpace;
+          ctx.fillStyle = cSpace;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          const hs = 8;
+          ctx.beginPath();
+          ctx.moveTo(ex + Math.cos(ang) * 2, ey + Math.sin(ang) * 2);
+          ctx.lineTo(ex - Math.cos(ang - 0.52) * hs, ey - Math.sin(ang - 0.52) * hs);
+          ctx.lineTo(ex - Math.cos(ang + 0.52) * hs, ey - Math.sin(ang + 0.52) * hs);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+
+    const activeHoverMove = wallMachine ? null : (glideAnim ? glideAnim.move : hoveredMove);
+    const hoverTarget = (activeHoverMove && moveTargetCenters[activeHoverMove])
+      ? moveTargetCenters[activeHoverMove]
+      : null;
+    drawRedWalker(centerPx, hoverTarget, 17);
+
+    if (wallMachine && wallMachine.cursorNode) {
+      const cItem = cachedTiles.find(t => t.node.id === wallMachine.cursorNode.id);
+      if (cItem && cItem._center) {
+        const mT = matMul(cItem.mat, getMoveMatrix(cItem.node.k, wallMachine.cursorMove, cItem.node.isRightChild));
+        const prT = projectPoincare([mT[0], mT[3], mT[6]]);
+        drawRedWalker(cItem._center, { x: cx + prT.u * R, y: cy - prT.v * R }, 15);
+      }
+    }
+
+    ctx.restore();
+
+    // Outer disk ring
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let lastViewCx = 0, lastViewCy = 0, lastViewR = 200;
+
+  function findHoveredMove(e) {
+    if (wallMachine) return null;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const distFromCenter = Math.hypot(mx - lastViewCx, my - lastViewCy);
+    if (distFromCenter < 8 || distFromCenter > lastViewR * 1.05) return null;
+    const mouseAng = Math.atan2(my - lastViewCy, mx - lastViewCx);
+    let bestMove = null;
+    let bestDiff = Infinity;
+    for (const [m, pt] of Object.entries(moveTargetCenters)) {
+      const ang = Math.atan2(pt.y - lastViewCy, pt.x - lastViewCx);
+      let diff = Math.abs(mouseAng - ang);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function loop(now) {
+    if (wallMachine && animateWallAlgo) {
+      if (now - wallMachine.lastTick >= wallMachine.stepMs) {
+        wallMachine.lastTick = now;
+        stepWallMachine();
+      }
+    }
+    if (glideAnim) {
+      const rawT = Math.min(1, (now - glideAnim.startTime) / glideAnim.duration);
+      const t = easeInOutCubic(rawT);
+      if (rawT >= 1) {
+        currentNode = glideAnim.nextNode;
+        glideAnim = null;
+        updateHUD();
+        render();
+      } else {
+        render(getGlideMatrix(glideAnim.move, t));
+      }
+    } else if (isAnimating) {
+      if (now - lastAnimTime > 480) {
+        lastAnimTime = now;
+        if (currentNode.k >= 12) {
+          isAnimating = false;
+          btnAnimate.classList.remove('active');
+          btnAnimate.textContent = 'Animate';
+        } else {
+          triggerMove(Math.random() < 0.5 ? 'CL' : 'CR');
+        }
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function jumpToRing(targetK) {
+    isAnimating = false;
+    btnAnimate.classList.remove('active');
+    btnAnimate.textContent = 'Animate';
+    glideAnim = null;
+    wallMachine = null;
+    currentNode = initMinimalBinaryTree();
+    while (currentNode.k < targetK) {
+      currentNode = ensureNeighbor(currentNode, 'CR');
+    }
+    hoveredMove = null;
+    setCaseHighlight(null);
+    updateHUD();
+    render();
+  }
+
+  // Events
+  canvas.addEventListener('mousemove', (e) => {
+    if (glideAnim) return;
+    const m = findHoveredMove(e);
+    if (m !== hoveredMove) {
+      hoveredMove = m;
+      highlightRuleChip();
+      render();
+    }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    if (hoveredMove !== null) {
+      hoveredMove = null;
+      highlightRuleChip();
+      render();
+    }
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || glideAnim) return;
+    const m = findHoveredMove(e);
+    if (m) triggerMove(m);
+  });
+
+  btnToggleAlgo.addEventListener('click', () => {
+    animateWallAlgo = !animateWallAlgo;
+    btnToggleAlgo.classList.toggle('active', animateWallAlgo);
+    if (!animateWallAlgo && wallMachine) {
+      while (wallMachine) stepWallMachine();
+    }
+  });
+
+  btnK1.addEventListener('click', () => jumpToRing(1));
+  btnK3.addEventListener('click', () => jumpToRing(3));
+  btnK10.addEventListener('click', () => jumpToRing(10));
+
+  btnAnimate.addEventListener('click', () => {
+    btnAnimate.blur();
+    isAnimating = !isAnimating;
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+    if (isAnimating && currentNode.k >= 12) jumpToRing(1);
+    lastAnimTime = performance.now();
+  });
+
+  btnReset.addEventListener('click', () => jumpToRing(1));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      btnAnimate.click();
+    }
+  });
+  window.addEventListener('resize', () => { if (!glideAnim) render(); });
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => { if (!glideAnim) render(); });
+  }
+
+  window.addEventListener('load', () => {
+    jumpToRing(1);
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

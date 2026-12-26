@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Quaternions vs Split Quaternions — Multiplication Tables</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      padding: 24px 32px 20px;
+      gap: 16px;
+    }
+
+    #header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-complex) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-complex) 38%, transparent);
+      color: var(--math-complex);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-complex);
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+    .toggle-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .toggle-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .toggle-btn.active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: var(--math-null);
+      color: var(--text-primary);
+    }
+
+    #tables-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      min-height: 0;
+    }
+    .algebra-card {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .card-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--math-euclidean);
+    }
+    .card-sub.split {
+      color: var(--math-hyperbolic);
+    }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .meta-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .meta-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .meta-val {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    /* 5x5 Multiplication Table */
+    .mul-table {
+      width: 100%;
+      flex: 1;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .mul-table th, .mul-table td {
+      text-align: center;
+      vertical-align: middle;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14.5px;
+      height: 46px;
+      border: 1px solid var(--border-default);
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .mul-table thead th {
+      border-bottom: 2px solid var(--border-strong);
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .mul-table tbody th, .mul-table thead th.corner {
+      border-right: 2px solid var(--border-strong);
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .mul-table th {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .mul-table th.u-1 {
+      background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+      color: var(--text-primary);
+    }
+    .mul-table th.u-i {
+      background: color-mix(in srgb, var(--math-euclidean) 28%, transparent);
+      color: var(--math-euclidean);
+    }
+    .mul-table th.u-j {
+      background: color-mix(in srgb, var(--math-null) 28%, transparent);
+      color: var(--math-null);
+    }
+    .mul-table th.u-k {
+      background: color-mix(in srgb, var(--math-complex) 28%, transparent);
+      color: var(--math-complex);
+    }
+    .mul-table th.corner {
+      background: transparent;
+      border-top-color: transparent;
+      border-left-color: transparent;
+      color: var(--text-secondary);
+      font-size: 16px;
+    }
+    .mul-table td {
+      cursor: pointer;
+      position: relative;
+    }
+    .mul-table td:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Color coding by basis element */
+    .u-1 {
+      color: var(--text-primary);
+      background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    }
+    .sq-pos {
+      color: #ffffff;
+      background: #16a34a;
+    }
+    .sq-neg {
+      color: #ffffff;
+      background: #dc2626;
+    }
+    .u-i {
+      color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+    }
+    .u-i.diff-cell {
+      background: color-mix(in srgb, var(--math-euclidean) 28%, transparent);
+    }
+    .u-j {
+      color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+    }
+    .u-j.diff-cell {
+      background: color-mix(in srgb, var(--math-null) 30%, transparent);
+    }
+    .u-k {
+      color: var(--math-complex);
+      background: color-mix(in srgb, var(--math-complex) 20%, transparent);
+    }
+    .u-k.diff-cell {
+      background: color-mix(in srgb, var(--math-complex) 28%, transparent);
+    }
+
+    .ga-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #compare-bar {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+    .cmp-pair {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .cmp-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--text-muted);
+    }
+    .cmp-badge.flipped {
+      color: var(--math-null);
+      border-color: var(--math-null);
+      background: color-mix(in srgb, var(--math-null) 15%, transparent);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="header-row">
+      <div>
+        <div class="badge">2.9 • Bonus • Hyperbolic Algebra</div>
+        <h1>Quaternions vs Split Quaternions</h1>
+      </div>
+    </div>
+
+    <div id="tables-grid">
+      <!-- Left: Ordinary Quaternions -->
+      <div class="algebra-card">
+        <div class="card-head">
+          <div class="card-title">Quaternions (ℍ)</div>
+          <span class="card-sub">3D Rotations</span>
+        </div>
+
+        <div class="meta-strip">
+          <div class="meta-box">
+            <span class="meta-label">Norm</span>
+            <span class="meta-val" id="katex-q-norm"></span>
+          </div>
+        </div>
+
+        <table class="mul-table" id="table-quat"></table>
+      </div>
+
+      <!-- Right: Split Quaternions -->
+      <div class="algebra-card">
+        <div class="card-head">
+          <div class="card-title">Split Quaternions (ℍ′)</div>
+          <span class="card-sub split">ℍ² Isometries</span>
+        </div>
+
+        <div class="meta-strip">
+          <div class="meta-box">
+            <span class="meta-label">Norm</span>
+            <span class="meta-val" id="katex-sq-norm"></span>
+          </div>
+        </div>
+
+        <table class="mul-table" id="table-split"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const BASIS = ['1', 'i', 'j', 'k'];
+
+  // Standard Quaternions: i^2 = j^2 = k^2 = -1, ij=k, jk=i, ki=j
+  const QUAT_TABLE = [
+    ['1',  'i',  'j',  'k'],
+    ['i', '-1',  'k', '-j'],
+    ['j', '-k', '-1',  'i'],
+    ['k',  'j', '-i', '-1']
+  ];
+
+  // Split Quaternions: i^2 = -1, j^2 = k^2 = +1, ij=k, jk=-i, ki=j
+  const SPLIT_TABLE = [
+    ['1',  'i',  'j',  'k'],
+    ['i', '-1',  'k', '-j'],
+    ['j', '-k',  '1', '-i'],
+    ['k',  'j',  'i',  '1']
+  ];
+
+  const tableQuat = document.getElementById('table-quat');
+  const tableSplit = document.getElementById('table-split');
+
+  let selectedR = 2; // j
+  let selectedC = 3; // k
+
+  function unitClass(val) {
+    const clean = val.replace('-', '');
+    return `u-${clean}`;
+  }
+
+  function buildTable(el, data, otherData, highlightDiffs = false) {
+    let html = '<thead><tr><th class="corner">×</th>';
+    for (let c = 0; c < 4; c++) {
+      html += `<th data-hdr-col="${c}" class="${unitClass(BASIS[c])}">${BASIS[c]}</th>`;
+    }
+    html += '</tr></thead><tbody>';
+
+    for (let r = 0; r < 4; r++) {
+      html += `<tr><th data-hdr-row="${r}" class="${unitClass(BASIS[r])}">${BASIS[r]}</th>`;
+      for (let c = 0; c < 4; c++) {
+        const val = data[r][c];
+        const isSq = (r === c && r > 0);
+        const sqClass = isSq ? (val === '1' ? ' sq-pos' : ' sq-neg') : '';
+        const diffClass = (highlightDiffs && !isSq && val !== otherData[r][c]) ? ' diff-cell' : '';
+        html += `<td data-r="${r}" data-c="${c}" class="${unitClass(val)}${sqClass}${diffClass}">${val}</td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody>';
+    el.innerHTML = html;
+  }
+
+  window.addEventListener('load', () => {
+    buildTable(tableQuat, QUAT_TABLE, SPLIT_TABLE, false);
+    buildTable(tableSplit, SPLIT_TABLE, QUAT_TABLE, true);
+
+    if (typeof katex !== 'undefined') {
+      const renderTex = (id, tex) => {
+        const el = document.getElementById(id);
+        if (el) katex.render(tex, el, { throwOnError: false });
+      };
+      renderTex('katex-q-norm', 'w^2 + x^2 + y^2 + z^2');
+      renderTex('katex-sq-norm', 'w^2 + x^2 - y^2 - z^2');
+    }
+  });
+})();
+</script>
+</body>
+</html>

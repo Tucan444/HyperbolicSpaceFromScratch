@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>HyperSeries • (Split) Quaternion Exponentials</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      background: radial-gradient(circle at 42% 48%, var(--bg-stage-center) 0%, var(--bg-stage-edge) 100%);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+
+    canvas#main-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    /* Header */
+    #header-overlay {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    /* Top Right Tabs */
+    #tab-bar {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      background: var(--surface-glass);
+      padding: 5px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+    }
+    .tab-btn {
+      padding: 7px 13px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card-hover);
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+    }
+    .tab-btn.split-tab.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+    }
+
+    /* Right HUD */
+    #exp-hud {
+      position: absolute;
+      top: 68px;
+      right: 26px;
+      z-index: 15;
+      width: 344px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hud-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .hud-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .regime-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-card);
+      color: var(--math-euclidean);
+    }
+    .formula-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 9px;
+    }
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .comp-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 6px;
+      text-align: center;
+    }
+    .comp-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .comp-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .note-card {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      padding: 8px 15px;
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .action-btn {
+      padding: 6px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--text-muted);
+    }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+      color: var(--text-primary);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-default);
+    }
+    input[type="range"] {
+      width: 72px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      min-width: 38px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.9 • Lie Algebra &amp; Exponential Map</div>
+        <h1>(Split) Quaternion Exponentials</h1>
+      </div>
+
+      <div id="tab-bar">
+        <button class="tab-btn active" id="tab-quat">1. Quaternions exp(v)</button>
+        <button class="tab-btn split-tab" id="tab-split">2. Split Quaternions exp(v)</button>
+        <button class="tab-btn split-tab" id="tab-slerp">3. SLERP</button>
+      </div>
+
+      <div id="exp-hud">
+        <div>
+          <div class="hud-header-row">
+            <div class="hud-title" id="hud-formula-title">Quaternion Exponential</div>
+            <div class="regime-badge" id="regime-badge" style="display: none;">Elliptic</div>
+          </div>
+          <div class="formula-card" id="katex-exp"></div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label" id="stat2-label">Rotation θ = 2d</div>
+          <div class="stat-val" id="stat2-val">115°</div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <!-- Quat presets -->
+        <div class="ctrl-group" id="presets-quat">
+          <button class="action-btn" id="p-qi">i</button>
+          <button class="action-btn" id="p-qj">j</button>
+          <button class="action-btn" id="p-qk">k</button>
+        </div>
+
+        <!-- Split presets -->
+        <div class="ctrl-group" id="presets-split" style="display: none;">
+          <button class="action-btn" id="p-circle">Circle</button>
+          <button class="action-btn" id="p-horocycle">Horocycle</button>
+          <button class="action-btn" id="p-hypercycle">Hypercycle</button>
+          <button class="action-btn" id="p-geodesic">Geodesic</button>
+        </div>
+
+        <!-- SLERP controls -->
+        <div class="ctrl-group" id="ctrl-slerp" style="display: none;">
+          <span class="ctrl-label">t</span>
+          <input type="range" id="slerp-t-slider" style="width: 140px;" min="0" max="1" step="0.01" value="0.50">
+          <span class="slider-val" id="slerp-t-val">0.50</span>
+        </div>
+
+        <div class="divider" id="div-exp-1"></div>
+
+        <div class="ctrl-group" id="ctrl-vd">
+          <span class="ctrl-label">d</span>
+          <input type="range" id="vd-slider" min="-3.14" max="3.14" step="0.05" value="1">
+          <span class="slider-val" id="vd-val">1.00</span>
+        </div>
+
+        <div class="ctrl-group" id="ctrl-va">
+          <span class="ctrl-label">α</span>
+          <input type="range" id="va-slider" min="-180" max="180" step="1" value="0">
+          <span class="slider-val" id="va-val">0°</span>
+        </div>
+
+        <div class="ctrl-group" id="ctrl-vb">
+          <span class="ctrl-label">β</span>
+          <input type="range" id="vb-slider" min="-90" max="90" step="1" value="0">
+          <span class="slider-val" id="vb-val">0°</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <button class="action-btn" id="btn-animate">Animate</button>
+        <button class="action-btn" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // DOM References
+  const tabQuat = document.getElementById('tab-quat');
+  const tabSplit = document.getElementById('tab-split');
+  const tabSlerp = document.getElementById('tab-slerp');
+  const presetsQuat = document.getElementById('presets-quat');
+  const presetsSplit = document.getElementById('presets-split');
+  const ctrlSlerp = document.getElementById('ctrl-slerp');
+  const divExp1 = document.getElementById('div-exp-1');
+  const ctrlVd = document.getElementById('ctrl-vd');
+  const ctrlVa = document.getElementById('ctrl-va');
+  const ctrlVb = document.getElementById('ctrl-vb');
+  const slerpTSlider = document.getElementById('slerp-t-slider');
+  const slerpTVal = document.getElementById('slerp-t-val');
+  const pQI = document.getElementById('p-qi');
+  const pQJ = document.getElementById('p-qj');
+  const pQK = document.getElementById('p-qk');
+  const pCircle = document.getElementById('p-circle');
+  const pHorocycle = document.getElementById('p-horocycle');
+  const pHypercycle = document.getElementById('p-hypercycle');
+  const pGeodesic = document.getElementById('p-geodesic');
+
+  const vdSlider = document.getElementById('vd-slider');
+  const vaSlider = document.getElementById('va-slider');
+  const vbSlider = document.getElementById('vb-slider');
+  const vdVal = document.getElementById('vd-val');
+  const vaVal = document.getElementById('va-val');
+  const vbVal = document.getElementById('vb-val');
+
+  const hudFormulaTitle = document.getElementById('hud-formula-title');
+  const regimeBadge = document.getElementById('regime-badge');
+  const katexExp = document.getElementById('katex-exp');
+  const stat2Label = document.getElementById('stat2-label');
+  const stat2Val = document.getElementById('stat2-val');
+
+  const btnAnimate = document.getElementById('btn-animate');
+  const btnReset = document.getElementById('btn-reset');
+
+  // State: Spherical coordinates (d, α, β) for v = d * û(α, β)
+  let activeTab = 'quat'; // 'quat' | 'split' | 'slerp'
+  let vDist = 1;
+  let vAlphaDeg = 0;
+  let vBetaDeg = 0;
+  let slerpT = 0.50;
+
+  function getUnitU() {
+    const a = (vAlphaDeg * Math.PI) / 180;
+    const b = (vBetaDeg * Math.PI) / 180;
+    if (activeTab === 'quat') {
+      return {
+        x: Math.cos(b) * Math.cos(a),
+        y: Math.cos(b) * Math.sin(a),
+        z: Math.sin(b)
+      };
+    } else {
+      // Split: i is vertical (sin β), (j, k) is horizontal (cos β cos α, cos β sin α)
+      // Light cone sits cleanly at |β| = 45°!
+      return {
+        x: Math.sin(b),
+        y: Math.cos(b) * Math.cos(a),
+        z: Math.cos(b) * Math.sin(a)
+      };
+    }
+  }
+
+  let isAnimating = false;
+  let animT = 1.0; // scales v during animation (0 -> 1)
+  let lastTime = 0;
+
+  let camYaw = -0.58;
+  let camPitch = 0.40;
+  let isOrbitDragging = false;
+  let orbitLastX = 0;
+  let orbitLastY = 0;
+  let canvasW = 1280;
+  let canvasH = 720;
+  let dpr = window.devicePixelRatio || 1;
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function themeRgba(varName, alpha, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.rgba === 'function') {
+      return window.HyperTheme.rgba(varName, alpha, fallback);
+    }
+    return fallback;
+  }
+
+  function getSpaceRed() {
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    return isLight ? themeColor('--math-spacelike', '#c2413b') : '#fb7185';
+  }
+
+  // Quaternion Algebra
+  function quatMul(a, b) {
+    return {
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+    };
+  }
+  function quatConj(q) { return { w: q.w, x: -q.x, y: -q.y, z: -q.z }; }
+  function quatRotateVec(q, v) {
+    const r = quatMul(quatMul(q, { w: 0, x: v.x, y: v.y, z: v.z }), quatConj(q));
+    return { x: r.x, y: r.y, z: r.z };
+  }
+  function quatExp(x, y, z) {
+    const phi = Math.hypot(x, y, z);
+    if (phi < 1e-6) {
+      return { w: 1 - 0.5 * phi * phi, x, y, z };
+    }
+    const s = Math.sin(phi) / phi;
+    return { w: Math.cos(phi), x: x * s, y: y * s, z: z * s };
+  }
+
+  // Split Quaternion Algebra: i^2 = -1, j^2 = k^2 = +1, ij = k, jk = -i, ki = j
+  function splitMul(a, b) {
+    return {
+      w: a.w * b.w - a.x * b.x + a.y * b.y + a.z * b.z,
+      x: a.w * b.x + a.x * b.w - a.y * b.z + a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+    };
+  }
+  function splitConj(q) { return { w: q.w, x: -q.x, y: -q.y, z: -q.z }; }
+  function splitRotateImag(q, v) {
+    const r = splitMul(splitMul(q, { w: 0, x: v.i, y: v.j, z: v.k }), splitConj(q));
+    return { i: r.x, j: r.y, k: r.z };
+  }
+  function splitExp(x, y, z) {
+    // v^2 = -x^2 + y^2 + z^2
+    const s = -x * x + y * y + z * z;
+    if (Math.abs(s) < 1e-4) {
+      // Parabolic / Null: exp(v) = 1 + v (plus smooth Taylor correction near 0)
+      const c = 1 + s / 6;
+      return { w: 1 + s * 0.5, x: x * c, y: y * c, z: z * c };
+    } else if (s < 0) {
+      const phi = Math.sqrt(-s);
+      const k = Math.sin(phi) / phi;
+      return { w: Math.cos(phi), x: x * k, y: y * k, z: z * k };
+    } else {
+      const rho = Math.sqrt(s);
+      const k = Math.sinh(rho) / rho;
+      return { w: Math.cosh(rho), x: x * k, y: y * k, z: z * k };
+    }
+  }
+  function splitLog(q) {
+    // Ensure w >= 0 for shortest path (q and -q represent the same H² isometry)
+    const sgn = q.w < 0 ? -1 : 1;
+    const w = q.w * sgn, x = q.x * sgn, y = q.y * sgn, z = q.z * sgn;
+    const s = -x * x + y * y + z * z;
+    if (Math.abs(s) < 1e-5) return { x, y, z };
+    if (s < 0) {
+      const phi = Math.acos(Math.max(-1, Math.min(1, w)));
+      const k = phi / Math.sqrt(-s);
+      return { x: x * k, y: y * k, z: z * k };
+    } else {
+      const rho = Math.acosh(Math.max(1, w));
+      const k = rho / Math.sqrt(s);
+      return { x: x * k, y: y * k, z: z * k };
+    }
+  }
+
+  // Two clean split-quaternion poses q1, q2 for Tab 3 (SLERP)
+  const SLERP_Q1 = splitMul(splitExp(0, -0.45, -0.20), splitExp(-0.40, 0, 0));
+  const SLERP_Q2 = splitMul(splitExp(0,  0.48,  0.28), splitExp( 0.55, 0, 0));
+  const SLERP_VREL = splitLog(splitMul(splitConj(SLERP_Q1), SLERP_Q2));
+  function splitSlerp(t) {
+    const step = splitExp(t * SLERP_VREL.x, t * SLERP_VREL.y, t * SLERP_VREL.z);
+    return splitMul(SLERP_Q1, step);
+  }
+
+  function renderSplitSlerp(t) {
+    const cx = canvasW * 0.43;
+    const cy = canvasH * 0.88;
+    const R = Math.min(canvasW, canvasH) * 0.25;
+
+    const cI = themeColor('--math-euclidean', '#38bdf8');
+    const cNull = themeColor('--math-null', '#f59e0b');
+    const cSpace = getSpaceRed();
+
+    // Subtle 3D hyperboloid wireframe (i^2 - j^2 - k^2 = 1)
+    ctx.save();
+    ctx.strokeStyle = themeRgba('--text-muted', 0.20, 'rgba(148,163,184,0.20)');
+    ctx.lineWidth = 1.0;
+    for (const r of [0.55, 1.05, 1.48]) {
+      ctx.beginPath();
+      for (let s = 0; s <= 48; s++) {
+        const a = (s / 48) * Math.PI * 2;
+        const p = projImag({ i: Math.cosh(r), j: Math.sinh(r) * Math.cos(a), k: Math.sinh(r) * Math.sin(a) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    for (let m = 0; m < 8; m++) {
+      const a = (m / 8) * Math.PI * 2;
+      ctx.beginPath();
+      for (let s = 0; s <= 24; s++) {
+        const r = (s / 24) * 1.48;
+        const p = projImag({ i: Math.cosh(r), j: Math.sinh(r) * Math.cos(a), k: Math.sinh(r) * Math.sin(a) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Base triangle at origin (i=1, j=0, k=0)
+    const baseTri = [
+      { i: Math.cosh(0.32), j: Math.sinh(0.32), k: 0 },
+      { i: Math.cosh(0.22), j: Math.sinh(0.22) * Math.cos(2.35), k: Math.sinh(0.22) * Math.sin(2.35) },
+      { i: Math.cosh(0.22), j: Math.sinh(0.22) * Math.cos(-2.35), k: Math.sinh(0.22) * Math.sin(-2.35) }
+    ];
+    const drawPoseTri = (qPose, strokeCol, fillCol, label) => {
+      const pts = baseTri.map(v => projImag(splitRotateImag(qPose, v), cx, cy, R));
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.lineTo(pts[2].x, pts[2].y);
+      ctx.closePath();
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      const center = projImag(splitRotateImag(qPose, { i: 1, j: 0, k: 0 }), cx, cy, R);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = strokeCol;
+      ctx.fill();
+      if (label) {
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = strokeCol;
+        ctx.fillText(label, center.x, center.y - 16);
+      }
+      ctx.restore();
+    };
+
+    // Full SLERP trajectory curve on hyperboloid
+    ctx.save();
+    ctx.beginPath();
+    for (let s = 0; s <= 60; s++) {
+      const qs = splitSlerp(s / 60);
+      const p = projImag(splitRotateImag(qs, { i: 1, j: 0, k: 0 }), cx, cy, R);
+      if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = cSpace;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+
+    // Start (q1), End (q2), and live interpolated pose q(t)
+    drawPoseTri(SLERP_Q1, cI, themeRgba('--math-euclidean', 0.16, 'rgba(56,189,248,0.16)'), 'q₁');
+    drawPoseTri(SLERP_Q2, cNull, themeRgba('--math-null', 0.16, 'rgba(245,158,11,0.16)'), 'q₂');
+    drawPoseTri(splitSlerp(t), cSpace, themeRgba('--math-spacelike', 0.34, 'rgba(244,63,94,0.34)'), 'q(t)');
+  }
+
+  function project3D(v, cx, cy, R) {
+    const x1 = v.x * Math.cos(camYaw) - v.y * Math.sin(camYaw);
+    const y1 = v.x * Math.sin(camYaw) + v.y * Math.cos(camYaw);
+    const z1 = v.z;
+    const y2 = y1 * Math.cos(camPitch) - z1 * Math.sin(camPitch);
+    const z2 = y1 * Math.sin(camPitch) + z1 * Math.cos(camPitch);
+    return { x: cx + x1 * R, y: cy - z2 * R, depth: y2 };
+  }
+
+  function projImag(v, cx, cy, R) {
+    return project3D({ x: v.j, y: v.k, z: v.i }, cx, cy, R);
+  }
+
+  function drawArrow2D(x1, y1, x2, y2, color, width = 2.4, label = '') {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) return;
+    const ang = Math.atan2(dy, dx);
+    const head = Math.min(8.5, len * 0.45);
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
+    ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+
+    if (label) {
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillText(label, x2 + Math.cos(ang) * 12 - 3, y2 + Math.sin(ang) * 12 + 4);
+    }
+    ctx.restore();
+  }
+
+  // Smooth right-handed orthonormal basis (e1, e2) perpendicular to û(α, β) with zero flips
+  function getSphericalOrthoBasis(aRad, bRad) {
+    const e1 = { x: -Math.sin(aRad), y: Math.cos(aRad), z: 0 };
+    const e2 = {
+      x: -Math.sin(bRad) * Math.cos(aRad),
+      y: -Math.sin(bRad) * Math.sin(aRad),
+      z: Math.cos(bRad)
+    };
+    return { e1, e2 };
+  }
+
+  function renderQuatExp(ex, ey, ez, q) {
+    const cx = (canvasW - 350) * 0.50;
+    const cy = canvasH * 0.49;
+    const R = Math.min(canvasW - 390, canvasH - 140) * 0.34;
+
+    const cEuclid = themeColor('--math-euclidean', '#38bdf8');
+    const cDual = themeColor('--math-dual', '#4ade80');
+    const cComplex = themeColor('--math-complex', '#c084fc');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = themeColor('--math-spacelike', '#f43f5e');
+    const cGrid = themeRgba('--text-muted', 0.20, '#94a3b8');
+
+    // 1. Subtle Unit Sphere Wireframe (radius = 1, i.e. ‖v‖ = 1 => θ = 2 rad ≈ 114.6°)
+    ctx.save();
+    ctx.strokeStyle = cGrid;
+    ctx.lineWidth = 1.0;
+    for (let ring = -2; ring <= 2; ring++) {
+      const z = ring * 0.4;
+      const rad = Math.sqrt(1 - z * z);
+      ctx.beginPath();
+      for (let s = 0; s <= 48; s++) {
+        const a = (s / 48) * 2 * Math.PI;
+        const p = project3D({ x: rad * Math.cos(a), y: rad * Math.sin(a), z }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    for (let lon = 0; lon < 4; lon++) {
+      const phi = (lon / 4) * Math.PI;
+      ctx.beginPath();
+      for (let s = 0; s <= 48; s++) {
+        const th = (s / 48) * 2 * Math.PI;
+        const p = project3D({
+          x: Math.cos(th) * Math.cos(phi),
+          y: Math.cos(th) * Math.sin(phi),
+          z: Math.sin(th)
+        }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const u = getUnitU();
+    const effD = isAnimating ? vDist * animT : vDist;
+    const phi = Math.abs(effD);
+
+    // 1b. Spherical parametrization arcs for û(α, β) from (1, 0, 0)
+    const aRad = (vAlphaDeg * Math.PI) / 180;
+    const bRad = (vBetaDeg * Math.PI) / 180;
+    ctx.save();
+    const pRef = project3D({ x: 1, y: 0, z: 0 }, cx, cy, R);
+    ctx.beginPath();
+    ctx.arc(pRef.x, pRef.y, 3.6, 0, 2 * Math.PI);
+    ctx.fillStyle = cEuclid;
+    ctx.fill();
+    if (Math.abs(aRad) > 1e-4) {
+      const stepsA = Math.max(12, Math.ceil(Math.abs(aRad) * 20));
+      ctx.beginPath();
+      for (let s = 0; s <= stepsA; s++) {
+        const t = (s / stepsA) * aRad;
+        const pt = project3D({ x: Math.cos(t), y: Math.sin(t), z: 0 }, cx, cy, R);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = themeRgba('--math-null', 0.75, cNull);
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
+    if (Math.abs(bRad) > 1e-4) {
+      const stepsB = Math.max(12, Math.ceil(Math.abs(bRad) * 20));
+      ctx.beginPath();
+      for (let s = 0; s <= stepsB; s++) {
+        const t = (s / stepsB) * bRad;
+        const pt = project3D({ x: Math.cos(t) * Math.cos(aRad), y: Math.cos(t) * Math.sin(aRad), z: Math.sin(t) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = themeRgba('--math-spacelike', 0.65, cSpace);
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Orthogonal Plane & Rotation Arc (θ = 2d) perpendicular to û
+    {
+      const { e1, e2 } = getSphericalOrthoBasis(aRad, bRad);
+      const planeR = 0.88;
+      const theta = 2 * effD;
+
+      // Translucent orthogonal disc
+      ctx.save();
+      ctx.beginPath();
+      for (let s = 0; s <= 64; s++) {
+        const a = (s / 64) * 2 * Math.PI;
+        const pt = {
+          x: (e1.x * Math.cos(a) + e2.x * Math.sin(a)) * planeR,
+          y: (e1.y * Math.cos(a) + e2.y * Math.sin(a)) * planeR,
+          z: (e1.z * Math.cos(a) + e2.z * Math.sin(a)) * planeR
+        };
+        const p = project3D(pt, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = themeRgba('--math-null', 0.09, cNull);
+      ctx.fill();
+      ctx.strokeStyle = themeRgba('--math-null', 0.35, cNull);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Reference radius e1 (start of arc)
+      const pStart = project3D({ x: e1.x * planeR, y: e1.y * planeR, z: e1.z * planeR }, cx, cy, R);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = themeRgba('--math-spacelike', 0.55, cSpace);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(pStart.x, pStart.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Circle arc in orthogonal plane sweeping full rotation θ = 2d
+      if (Math.abs(theta) > 1e-3) {
+        const stepsArc = Math.max(20, Math.ceil(Math.abs(theta) * 24));
+        ctx.beginPath();
+        for (let s = 0; s <= stepsArc; s++) {
+          const a = (s / stepsArc) * theta;
+          const pt = {
+            x: (e1.x * Math.cos(a) + e2.x * Math.sin(a)) * planeR,
+            y: (e1.y * Math.cos(a) + e2.y * Math.sin(a)) * planeR,
+            z: (e1.z * Math.cos(a) + e2.z * Math.sin(a)) * planeR
+          };
+          const p = project3D(pt, cx, cy, R);
+          if (s === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = cSpace;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // End of arc arrowhead
+        const endPt = {
+          x: (e1.x * Math.cos(theta) + e2.x * Math.sin(theta)) * planeR,
+          y: (e1.y * Math.cos(theta) + e2.y * Math.sin(theta)) * planeR,
+          z: (e1.z * Math.cos(theta) + e2.z * Math.sin(theta)) * planeR
+        };
+        const dirSign = theta >= 0 ? 1 : -1;
+        const prevA = theta - dirSign * Math.min(0.08, Math.abs(theta) * 0.5);
+        const prevPt = {
+          x: (e1.x * Math.cos(prevA) + e2.x * Math.sin(prevA)) * planeR,
+          y: (e1.y * Math.cos(prevA) + e2.y * Math.sin(prevA)) * planeR,
+          z: (e1.z * Math.cos(prevA) + e2.z * Math.sin(prevA)) * planeR
+        };
+        const pEnd = project3D(endPt, cx, cy, R);
+        const pPrev = project3D(prevPt, cx, cy, R);
+        drawArrow2D(cx, cy, pEnd.x, pEnd.y, cSpace, 2.2);
+        drawArrow2D(pPrev.x, pPrev.y, pEnd.x, pEnd.y, cSpace, 2.6);
+      }
+
+      // Start dot
+      ctx.beginPath();
+      ctx.arc(pStart.x, pStart.y, 3.6, 0, 2 * Math.PI);
+      ctx.fillStyle = cSpace;
+      ctx.fill();
+
+      // Axis dashed guide line through û
+      const axisLen = Math.max(1.2, phi + 0.25);
+      const pAxisPos = project3D({ x: u.x * axisLen, y: u.y * axisLen, z: u.z * axisLen }, cx, cy, R);
+      const pAxisNeg = project3D({ x: -u.x * axisLen, y: -u.y * axisLen, z: -u.z * axisLen }, cx, cy, R);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = themeRgba('--math-null', 0.65, cNull);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(pAxisNeg.x, pAxisNeg.y);
+      ctx.lineTo(pAxisPos.x, pAxisPos.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 3. Fixed coordinate axes (i, j, k)
+    const px = project3D({ x: 0.9, y: 0, z: 0 }, cx, cy, R);
+    const py = project3D({ x: 0, y: 0.9, z: 0 }, cx, cy, R);
+    const pz = project3D({ x: 0, y: 0, z: 0.9 }, cx, cy, R);
+    drawArrow2D(cx, cy, px.x, px.y, cEuclid, 2.4, 'i');
+    drawArrow2D(cx, cy, py.x, py.y, cDual, 2.4, 'j');
+    drawArrow2D(cx, cy, pz.x, pz.y, cComplex, 2.4, 'k');
+
+    // 4. Scaled Vector v = d * û
+    if (phi > 1e-3) {
+      const pv = project3D({ x: ex, y: ey, z: ez }, cx, cy, R);
+      drawArrow2D(cx, cy, pv.x, pv.y, cNull, 3.4, 'v');
+    }
+  }
+
+  function renderSplitExp(ex, ey, ez, q) {
+    const cx = (canvasW - 350) * 0.50;
+    const cy = canvasH * 0.64;
+    const R = Math.min(canvasW - 390, canvasH - 120) * 0.24;
+
+    const cEuclid = themeColor('--math-euclidean', '#38bdf8');
+    const cDual = themeColor('--math-dual', '#4ade80');
+    const cComplex = themeColor('--math-complex', '#c084fc');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = getSpaceRed();
+    const cHyper = themeColor('--math-hyperbolic', '#4dffc3');
+    const cGrid = themeRgba('--text-muted', 0.20, '#94a3b8');
+
+    const maxR = 1.35;
+    const s2 = -ex * ex + ey * ey + ez * ez;
+    const isHoro = Math.abs(s2) < 0.04 || Math.abs(Math.abs(vBetaDeg) - 45) <= 1;
+    const vColor = isHoro ? cNull : (s2 < 0 ? cEuclid : cSpace);
+
+    // 1. 3D Hyperboloid Wireframe (i² - j² - k² = 1)
+    ctx.save();
+    ctx.strokeStyle = cGrid;
+    ctx.lineWidth = 1.0;
+    for (const r of [0.35, 0.70, 1.05, maxR]) {
+      const ci = Math.cosh(r), sr = Math.sinh(r);
+      ctx.beginPath();
+      for (let s = 0; s <= 56; s++) {
+        const a = (s / 56) * 2 * Math.PI;
+        const p = projImag({ i: ci, j: sr * Math.cos(a), k: sr * Math.sin(a) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    for (let m = 0; m < 8; m++) {
+      const a = (m / 8) * 2 * Math.PI;
+      ctx.beginPath();
+      for (let s = 0; s <= 24; s++) {
+        const r = (s / 24) * maxR;
+        const p = projImag({ i: Math.cosh(r), j: Math.sinh(r) * Math.cos(a), k: Math.sinh(r) * Math.sin(a) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+
+    // 2. Light Cone (i² = j² + k²) separating Elliptic (inside) / Parabolic (on) / Hyperbolic (outside)
+    ctx.strokeStyle = themeRgba('--math-null', 0.30, cNull);
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.0;
+    for (const h of [0.75, 1.5]) {
+      ctx.beginPath();
+      for (let s = 0; s <= 48; s++) {
+        const a = (s / 48) * 2 * Math.PI;
+        const p = projImag({ i: h, j: h * Math.cos(a), k: h * Math.sin(a) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    const pOrig = projImag({ i: 0, j: 0, k: 0 }, cx, cy, R);
+    for (let m = 0; m < 8; m++) {
+      const a = (m / 8) * 2 * Math.PI;
+      const pTop = projImag({ i: 1.5, j: 1.5 * Math.cos(a), k: 1.5 * Math.sin(a) }, cx, cy, R);
+      ctx.beginPath();
+      ctx.moveTo(pOrig.x, pOrig.y);
+      ctx.lineTo(pTop.x, pTop.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 2b. Spherical parametrization arcs for û(α, β) from j = (0, 1, 0)
+    const uSplit = getUnitU();
+    const aRad = (vAlphaDeg * Math.PI) / 180;
+    const bRad = (vBetaDeg * Math.PI) / 180;
+    ctx.save();
+    // Subtle unit circle in the (j, k) plane
+    ctx.strokeStyle = themeRgba('--text-muted', 0.30, '#94a3b8');
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    for (let s = 0; s <= 56; s++) {
+      const t = (s / 56) * 2 * Math.PI;
+      const pt = projImag({ i: 0, j: Math.cos(t), k: Math.sin(t) }, cx, cy, R);
+      if (s === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Reference dot at j = (0, 1, 0)
+    const pJRef = projImag({ i: 0, j: 1, k: 0 }, cx, cy, R);
+    ctx.beginPath();
+    ctx.arc(pJRef.x, pJRef.y, 3.6, 0, 2 * Math.PI);
+    ctx.fillStyle = cDual;
+    ctx.fill();
+
+    // Azimuth arc α in the (j, k) plane
+    if (Math.abs(aRad) > 1e-4) {
+      const stepsA = Math.max(12, Math.ceil(Math.abs(aRad) * 20));
+      ctx.beginPath();
+      for (let s = 0; s <= stepsA; s++) {
+        const t = (s / stepsA) * aRad;
+        const pt = projImag({ i: 0, j: Math.cos(t), k: Math.sin(t) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = themeRgba('--math-null', 0.85, cNull);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+
+    // Equatorial projection dot (0, cos α, sin α)
+    const pEqSplit = projImag({ i: 0, j: Math.cos(aRad), k: Math.sin(aRad) }, cx, cy, R);
+    ctx.beginPath();
+    ctx.arc(pEqSplit.x, pEqSplit.y, 3.2, 0, 2 * Math.PI);
+    ctx.fillStyle = cNull;
+    ctx.fill();
+
+    // Elevation arc β from (j, k) plane toward ±i
+    if (Math.abs(bRad) > 1e-4) {
+      const stepsB = Math.max(12, Math.ceil(Math.abs(bRad) * 20));
+      ctx.beginPath();
+      for (let s = 0; s <= stepsB; s++) {
+        const t = (s / stepsB) * bRad;
+        const pt = projImag({ i: Math.sin(t), j: Math.cos(t) * Math.cos(aRad), k: Math.cos(t) * Math.sin(aRad) }, cx, cy, R);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = themeRgba('--math-spacelike', 0.75, cSpace);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+
+    // Dashed guide line along û and unit dot at û
+    const pUnitU = projImag({ i: uSplit.x, j: uSplit.y, k: uSplit.z }, cx, cy, R);
+    const pRayPos = projImag({ i: uSplit.x * 1.45, j: uSplit.y * 1.45, k: uSplit.z * 1.45 }, cx, cy, R);
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = themeRgba('--math-null', 0.55, cNull);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(pOrig.x, pOrig.y);
+    ctx.lineTo(pRayPos.x, pRayPos.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(pUnitU.x, pUnitU.y, 3.8, 0, 2 * Math.PI);
+    ctx.fillStyle = vColor;
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 1-Parameter Flow Curve on Hyperboloid: i(t) = exp(t*v) * i * exp(-t*v)
+    const vLen = Math.hypot(ex, ey, ez);
+    if (vLen > 1e-3) {
+      // Subtle full orbit guide
+      ctx.save();
+      ctx.beginPath();
+      let started = false;
+      const tSpan = s2 < -0.04 ? Math.PI / Math.sqrt(-s2) : 1.6;
+      for (let s = -48; s <= 48; s++) {
+        const t = (s / 48) * tSpan;
+        const qt = splitExp(ex * t, ey * t, ez * t);
+        const pt3 = splitRotateImag(qt, { i: 1, j: 0, k: 0 });
+        if (pt3.i > 3.2) { started = false; continue; }
+        const p = projImag(pt3, cx, cy, R);
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = themeRgba(s2 < -0.04 ? '--math-euclidean' : (Math.abs(s2) < 0.04 ? '--math-null' : '--math-spacelike'), 0.35, vColor);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Active flow segment t in [0, 1]
+      ctx.beginPath();
+      for (let s = 0; s <= 36; s++) {
+        const t = s / 36;
+        const qt = splitExp(ex * t, ey * t, ez * t);
+        const pt3 = splitRotateImag(qt, { i: 1, j: 0, k: 0 });
+        const p = projImag(pt3, cx, cy, R);
+        if (s === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = vColor;
+      ctx.lineWidth = 3.0;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Fixed coordinate axes (i, j, k)
+    const gi = projImag({ i: 1, j: 0, k: 0 }, cx, cy, R);
+    const gj = projImag({ i: 0, j: 1, k: 0 }, cx, cy, R);
+    const gk = projImag({ i: 0, j: 0, k: 1 }, cx, cy, R);
+    drawArrow2D(pOrig.x, pOrig.y, gi.x, gi.y, cEuclid, 2.4, 'i');
+    drawArrow2D(pOrig.x, pOrig.y, gj.x, gj.y, cDual, 2.4, 'j');
+    drawArrow2D(pOrig.x, pOrig.y, gk.x, gk.y, cComplex, 2.4, 'k');
+
+    // 5. Transformed pointer triangle on hyperboloid (with ghost reference at apex i)
+    const triVerts = [
+      { i: Math.cosh(0.32), j: Math.sinh(0.32), k: 0 },
+      { i: Math.cosh(0.22), j: Math.sinh(0.22) * Math.cos(2.35), k: Math.sinh(0.22) * Math.sin(2.35) },
+      { i: Math.cosh(0.22), j: Math.sinh(0.22) * Math.cos(-2.35), k: Math.sinh(0.22) * Math.sin(-2.35) }
+    ];
+    ctx.save();
+    ctx.beginPath();
+    triVerts.forEach((v, idx) => {
+      const p = projImag(v, cx, cy, R);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = themeRgba('--text-muted', 0.45, '#94a3b8');
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    triVerts.forEach((v, idx) => {
+      const tv = splitRotateImag(q, v);
+      const p = projImag(tv, cx, cy, R);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = themeRgba('--math-hyperbolic', 0.28, cHyper);
+    ctx.fill();
+    ctx.strokeStyle = cHyper;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // Dot at transformed apex i' = q * i * q~
+    const ei = splitRotateImag(q, { i: 1, j: 0, k: 0 });
+    const pi = projImag(ei, cx, cy, R);
+    ctx.beginPath();
+    ctx.arc(pi.x, pi.y, 4.2, 0, 2 * Math.PI);
+    ctx.fillStyle = vColor;
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Scaled generator vector v in (i, j, k) space
+    if (vLen > 1e-3) {
+      const pv = projImag({ i: ex, j: ey, k: ez }, cx, cy, R);
+      drawArrow2D(pOrig.x, pOrig.y, pv.x, pv.y, vColor, 3.4, 'v');
+    }
+  }
+
+  function updateHUD(ex, ey, ez) {
+    const cI = themeColor('--math-euclidean', '#38bdf8');
+    const cNull = themeColor('--math-null', '#fbbf24');
+    const cSpace = getSpaceRed();
+
+    if (activeTab === 'quat') {
+      const effD = isAnimating ? vDist * animT : vDist;
+      const deg = (2 * effD * 180) / Math.PI;
+      hudFormulaTitle.textContent = 'Quaternion Exponential';
+      regimeBadge.style.display = 'none';
+      stat2Label.textContent = 'Rotation θ = 2d';
+      stat2Val.textContent = `${Math.round(deg)}°`;
+      if (katexExp && typeof katex !== 'undefined') {
+        katex.render(
+          `q = e^{\\textcolor{${cNull}}{v}} \\\\[5pt] x' = q\\,x\\,q^{-1}`,
+          katexExp,
+          { throwOnError: false }
+        );
+      }
+    } else {
+      const s2 = -ex * ex + ey * ey + ez * ez;
+      const effD = isAnimating ? vDist * animT : vDist;
+      hudFormulaTitle.textContent = 'Split Quaternion Exponential';
+      regimeBadge.style.display = 'inline-block';
+      stat2Label.textContent = 'Angle = 2d';
+      stat2Val.textContent = (2 * effD).toFixed(2);
+
+      const absB = Math.abs(vBetaDeg);
+      let vCol = cSpace;
+      if (Math.abs(s2) < 0.04 || Math.abs(absB - 45) <= 1) {
+        regimeBadge.textContent = 'Horocycle';
+        regimeBadge.style.color = cNull;
+        vCol = cNull;
+      } else if (s2 < 0) {
+        regimeBadge.textContent = 'Circle';
+        regimeBadge.style.color = cI;
+        vCol = cI;
+      } else {
+        regimeBadge.textContent = absB < 1 ? 'Geodesic' : 'Hypercycle';
+        regimeBadge.style.color = cSpace;
+        vCol = cSpace;
+      }
+      if (katexExp && typeof katex !== 'undefined') {
+        katex.render(`q = e^{\\textcolor{${vCol}}{v}} \\\\[5pt] x' = q\\,x\\,\\tilde{q}`, katexExp, { throwOnError: false });
+      }
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+    if (activeTab === 'slerp') {
+      const effT = isAnimating ? animT : slerpT;
+      hudFormulaTitle.textContent = 'Unified SLERP';
+      regimeBadge.style.display = 'none';
+      stat2Label.textContent = 'Interpolation t';
+      stat2Val.textContent = effT.toFixed(2);
+      if (katexExp && typeof katex !== 'undefined') {
+        const c1 = themeColor('--math-euclidean', '#38bdf8');
+        const c2 = themeColor('--math-null', '#fbbf24');
+        const cS = getSpaceRed();
+        katex.render(
+          `\\textcolor{${cS}}{\\text{SLERP}}(\\textcolor{${c1}}{q_1}, \\textcolor{${c2}}{q_2}, t) = \\textcolor{${c1}}{q_1} \\cdot \\exp\\!\\big(t \\cdot \\ln(\\textcolor{${c1}}{q_1}^{-1} \\textcolor{${c2}}{q_2})\\big)`,
+          katexExp,
+          { throwOnError: false }
+        );
+      }
+      renderSplitSlerp(effT);
+      return;
+    }
+    const u = getUnitU();
+    const effD = isAnimating ? vDist * animT : vDist;
+    const ex = u.x * effD;
+    const ey = u.y * effD;
+    const ez = u.z * effD;
+    const q = activeTab === 'quat' ? quatExp(ex, ey, ez) : splitExp(ex, ey, ez);
+    updateHUD(ex, ey, ez);
+    if (activeTab === 'quat') renderQuatExp(ex, ey, ez, q);
+    else renderSplitExp(ex, ey, ez, q);
+  }
+
+  function setSpherical(nd, na, nb) {
+    vDist = nd; vAlphaDeg = na; vBetaDeg = nb;
+    vdSlider.value = nd; vdVal.textContent = nd.toFixed(2);
+    vaSlider.value = na; vaVal.textContent = `${Math.round(na)}°`;
+    vbSlider.value = nb; vbVal.textContent = `${Math.round(nb)}°`;
+    animT = 1.0;
+    render();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    tabQuat.classList.toggle('active', tab === 'quat');
+    tabSplit.classList.toggle('active', tab === 'split');
+    tabSlerp.classList.toggle('active', tab === 'slerp');
+    presetsQuat.style.display = tab === 'quat' ? 'flex' : 'none';
+    presetsSplit.style.display = tab === 'split' ? 'flex' : 'none';
+    ctrlSlerp.style.display = tab === 'slerp' ? 'flex' : 'none';
+    const showExp = tab !== 'slerp';
+    divExp1.style.display = showExp ? 'block' : 'none';
+    ctrlVd.style.display = showExp ? 'flex' : 'none';
+    ctrlVa.style.display = showExp ? 'flex' : 'none';
+    ctrlVb.style.display = showExp ? 'flex' : 'none';
+    if (tab === 'slerp') {
+      render();
+    } else {
+      setSpherical(1, 0, 0);
+    }
+  }
+
+  function toggleAnimate() {
+    isAnimating = !isAnimating;
+    btnAnimate.classList.toggle('active', isAnimating);
+    btnAnimate.textContent = isAnimating ? 'Pause' : 'Animate';
+    if (isAnimating) animT = 0.0;
+    lastTime = performance.now();
+  }
+
+  function loop(now) {
+    if (isAnimating) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      animT = (animT + dt * 0.45) % 1.0;
+      render();
+    } else {
+      lastTime = now;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function resizeCanvas() {
+    const stage = document.getElementById('stage-area');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width;
+    canvasH = rect.height;
+    canvas.width = Math.round(canvasW * dpr);
+    canvas.height = Math.round(canvasH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+
+  tabQuat.addEventListener('click', () => switchTab('quat'));
+  tabSplit.addEventListener('click', () => switchTab('split'));
+  tabSlerp.addEventListener('click', () => switchTab('slerp'));
+
+  slerpTSlider.addEventListener('input', (e) => {
+    slerpT = parseFloat(e.target.value);
+    slerpTVal.textContent = slerpT.toFixed(2);
+    if (isAnimating) toggleAnimate();
+    render();
+  });
+
+  pQI.addEventListener('click', () => setSpherical(vDist || 0.78, 0, 0));
+  pQJ.addEventListener('click', () => setSpherical(vDist || 0.78, 90, 0));
+  pQK.addEventListener('click', () => setSpherical(vDist || 0.78, 0, 90));
+
+  pCircle.addEventListener('click', () => setSpherical(0.85, 0, 72));
+  pHorocycle.addEventListener('click', () => setSpherical(0.90, 0, 45));
+  pHypercycle.addEventListener('click', () => setSpherical(0.85, 0, 22));
+  pGeodesic.addEventListener('click', () => setSpherical(0.85, 0, 0));
+
+  vdSlider.addEventListener('input', (e) => { vDist = parseFloat(e.target.value); vdVal.textContent = vDist.toFixed(2); render(); });
+  vaSlider.addEventListener('input', (e) => { vAlphaDeg = parseFloat(e.target.value); vaVal.textContent = `${Math.round(vAlphaDeg)}°`; render(); });
+  vbSlider.addEventListener('input', (e) => { vBetaDeg = parseFloat(e.target.value); vbVal.textContent = `${Math.round(vBetaDeg)}°`; render(); });
+
+  btnAnimate.addEventListener('click', () => { btnAnimate.blur(); toggleAnimate(); });
+  btnReset.addEventListener('click', () => {
+    camYaw = -0.58;
+    camPitch = 0.40;
+    setSpherical(1, 0, 0);
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    isOrbitDragging = true;
+    orbitLastX = e.clientX;
+    orbitLastY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isOrbitDragging) return;
+    const dx = e.clientX - orbitLastX;
+    const dy = e.clientY - orbitLastY;
+    orbitLastX = e.clientX;
+    orbitLastY = e.clientY;
+    camYaw += dx * 0.008;
+    camPitch = Math.max(-1.45, Math.min(1.45, camPitch + dy * 0.008));
+    render();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!isOrbitDragging) return;
+    isOrbitDragging = false;
+    canvas.style.cursor = 'grab';
+  });
+  canvas.addEventListener('dblclick', () => {
+    camYaw = -0.58;
+    camPitch = 0.40;
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input')) {
+      e.preventDefault();
+      toggleAnimate();
+    }
+  });
+  window.addEventListener('resize', resizeCanvas);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => render());
+  }
+
+  window.addEventListener('load', () => {
+    resizeCanvas();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

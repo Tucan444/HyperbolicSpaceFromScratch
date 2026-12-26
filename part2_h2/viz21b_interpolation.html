@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Interpolation • NLerp vs SLerp — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <script src="../shared/theme-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+    }
+
+    #stage-area {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    canvas#main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    canvas#main-canvas:active { cursor: grabbing; }
+
+    #header-overlay {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--math-euclidean);
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    /* Right HUD */
+    #interp-hud {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      width: 348px;
+      z-index: 20;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sec-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .eq-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .eq-card.nlerp { border-left: 3px solid var(--math-null); }
+    .eq-card.slerp { border-left: 3px solid var(--math-euclidean); }
+    .eq-card.atob  { border-left: 3px solid var(--math-complex); }
+    .eq-line {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+    .eq-line .katex-display { margin: 2px 0; }
+    .eq-sub {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+
+    /* Progress graph card */
+    .graph-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #graph-canvas {
+      width: 100%;
+      height: 210px;
+      display: block;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(14px);
+      padding: 7px 14px;
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .ctrl-group input[type="range"] {
+      width: 140px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    .ctrl-val {
+      min-width: 34px;
+      text-align: right;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .action-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .action-btn:hover { background: var(--surface-card-hover); border-color: var(--text-muted); }
+    .action-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 55%, transparent);
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="stage-area">
+      <canvas id="main-canvas"></canvas>
+
+      <div id="header-overlay">
+        <div class="badge">2.6 • Hyperbolic Interpolation</div>
+        <h1>Fast Interpolation: NLerp<sub>H</sub> vs SLerp<sub>H</sub></h1>
+      </div>
+
+      <div id="interp-hud">
+        <div class="eq-card nlerp">
+          <div class="sec-title">
+            <span style="color:var(--math-null);">1. Hyperbolic NLerp</span>
+            <span style="font-family:var(--font-mono); color:var(--math-null);">no trig · 1 sqrt</span>
+          </div>
+          <div class="eq-line" id="eq-nlerp"></div>
+          <div class="eq-sub">Slower near middle</div>
+        </div>
+
+        <div class="eq-card slerp">
+          <div class="sec-title">
+            <span style="color:var(--math-euclidean);">2. Hyperbolic SLerp</span>
+            <span style="font-family:var(--font-mono); color:var(--math-euclidean);">constant speed</span>
+          </div>
+          <div class="eq-line" id="eq-slerp"></div>
+        </div>
+
+        <div class="eq-card atob">
+          <div class="sec-title">
+            <span style="color:var(--math-complex);">3. AtoB Matrix</span>
+            <span style="font-family:var(--font-mono); color:var(--math-complex);">≡ SLerp<sub>H</sub></span>
+          </div>
+          <div class="eq-line" id="eq-atob"></div>
+        </div>
+
+        <div class="graph-card">
+          <div class="sec-title">
+            <span>Distance Progress</span>
+            <span id="lbl-dist" style="font-family:var(--font-mono); color:var(--text-primary);">d = 0.00</span>
+          </div>
+          <canvas id="graph-canvas"></canvas>
+          <div class="stat-row">
+            <span>NLerp: <b id="val-nlerp-frac" style="color:var(--math-null);">0.500</b></span>
+            <span>SLerp: <b id="val-slerp-frac" style="color:var(--math-euclidean);">0.500</b></span>
+            <span>Diff: <b id="val-delta" style="color:var(--math-spacelike);">0.000</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="bottom-bar">
+        <div class="ctrl-group">
+          <span>t</span>
+          <input type="range" id="slider-t" min="0" max="1" step="0.005" value="0.25">
+          <span class="ctrl-val" id="val-t">0.25</span>
+        </div>
+        <div class="divider"></div>
+        <div class="ctrl-group">
+          <span>TICKS</span>
+          <input type="range" id="slider-ticks" style="width:82px;" min="0" max="40" step="2" value="20">
+          <span class="ctrl-val" id="val-ticks" style="min-width:22px;">20</span>
+        </div>
+        <div class="divider"></div>
+        <button class="action-btn active" id="btn-anim">Pause</button>
+        <button class="action-btn" id="btn-reset">Reset A, B</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+  const graphCanvas = document.getElementById('graph-canvas');
+  const gctx = graphCanvas.getContext('2d');
+
+  const sliderT = document.getElementById('slider-t');
+  const valT = document.getElementById('val-t');
+  const sliderTicks = document.getElementById('slider-ticks');
+  const valTicks = document.getElementById('val-ticks');
+  const lblDist = document.getElementById('lbl-dist');
+  const valNlerpFrac = document.getElementById('val-nlerp-frac');
+  const valSlerpFrac = document.getElementById('val-slerp-frac');
+  const valDelta = document.getElementById('val-delta');
+  const btnAnim = document.getElementById('btn-anim');
+  const btnReset = document.getElementById('btn-reset');
+
+  // Hyperboloid math: x^2 - y^2 - z^2 = 1
+  const dotH = (a, b) => a[0]*b[0] - a[1]*b[1] - a[2]*b[2];
+  const distH = (a, b) => Math.acosh(Math.max(1.0, dotH(a, b)));
+  function poincareToH2(u, v) {
+    const r2 = u*u + v*v;
+    const clamped = r2 >= 0.96 ? Math.sqrt(0.96 / r2) : 1.0;
+    const cu = u * clamped, cv = v * clamped;
+    const cr2 = cu*cu + cv*cv;
+    const den = 1 - cr2;
+    return [(1 + cr2) / den, (2 * cu) / den, (2 * cv) / den];
+  }
+  function h2ToPoincare(p) {
+    const d = 1 + p[0];
+    return { u: p[1] / d, v: p[2] / d };
+  }
+
+  function nlerpH(A, B, t) {
+    const s = 1 - t;
+    const x = s * A[0] + t * B[0];
+    const y = s * A[1] + t * B[1];
+    const z = s * A[2] + t * B[2];
+    const norm = Math.sqrt(Math.max(1e-12, x*x - y*y - z*z));
+    return [x / norm, y / norm, z / norm];
+  }
+
+  function slerpH(A, B, t) {
+    const d = distH(A, B);
+    if (d < 1e-5) return nlerpH(A, B, t);
+    const shD = Math.sinh(d);
+    const wA = Math.sinh((1 - t) * d) / shD;
+    const wB = Math.sinh(t * d) / shD;
+    return [wA * A[0] + wB * B[0], wA * A[1] + wB * B[1], wA * A[2] + wB * B[2]];
+  }
+
+  // State: A & B start fairly far apart so NLerp vs SLerp speed difference is immediately obvious!
+  let ptA = poincareToH2(-0.78, -0.22);
+  let ptB = poincareToH2(0.76, 0.34);
+  let tParam = parseFloat(sliderT.value);
+  let tickCount = parseInt(sliderTicks.value, 10);
+  let isAnimating = true;
+  let dragging = null; // 'A' | 'B' | null
+
+  let viewCx = 0, viewCy = 0, viewR = 200;
+
+  function themeColor(varName, fallback) {
+    if (window.HyperTheme && typeof window.HyperTheme.get === 'function') {
+      return window.HyperTheme.get(varName, fallback);
+    }
+    return fallback;
+  }
+
+  function getPal() {
+    const isLight = window.HyperTheme && typeof window.HyperTheme.isLightTheme === 'function'
+      ? window.HyperTheme.isLightTheme() : false;
+    return {
+      isLight,
+      nlerp: themeColor('--math-null', isLight ? '#b45309' : '#fbbf24'),
+      slerp: themeColor('--math-euclidean', isLight ? '#0284c7' : '#38bdf8'),
+      atob:  themeColor('--math-complex', isLight ? '#7c3aed' : '#c084fc'),
+      diff:  themeColor('--math-spacelike', isLight ? '#e11d48' : '#f43f5e'),
+      ink:   themeColor('--text-primary', isLight ? '#1e293b' : '#f8fafc'),
+      muted: themeColor('--text-muted', isLight ? '#64748b' : '#94a3b8'),
+      ringBg: isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(15, 23, 42, 0.45)',
+      nodeStroke: isLight ? '#ffffff' : '#0b1120'
+    };
+  }
+
+  function renderKaTeX() {
+    if (typeof katex === 'undefined') return;
+    const p = getPal();
+    katex.render(
+      `\\textcolor{${p.nlerp}}{\\text{NLerp}_H}(A,B,t) = \\dfrac{(1-t)A + tB}{\\|(1-t)A + tB\\|_H}`,
+      document.getElementById('eq-nlerp'),
+      { throwOnError: false, displayMode: true }
+    );
+    katex.render(
+      `\\textcolor{${p.slerp}}{\\text{SLerp}_H}(A,B,t) = \\dfrac{\\sinh((1-t)d)\\,A + \\sinh(td)\\,B}{\\sinh d}`,
+      document.getElementById('eq-slerp'),
+      { throwOnError: false, displayMode: true }
+    );
+    katex.render(
+      `\\textcolor{${p.atob}}{\\text{AtoB}}(A, B, t\\,d)\\cdot A \\;\\equiv\\; \\textcolor{${p.slerp}}{\\text{SLerp}_H}(A, B, t)`,
+      document.getElementById('eq-atob'),
+      { throwOnError: false, displayMode: false }
+    );
+  }
+
+  function render() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const Wpx = Math.max(1, Math.round(rect.width * dpr));
+    const Hpx = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== Wpx || canvas.height !== Hpx) {
+      canvas.width = Wpx;
+      canvas.height = Hpx;
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Center disk left of HUD
+    viewCx = (w - 355) * 0.50;
+    viewCy = h * 0.47;
+    viewR = Math.min(w - 400, h - 110) * 0.46;
+
+    const toScreen = (p) => {
+      const q = h2ToPoincare(p);
+      return { x: viewCx + q.u * viewR, y: viewCy - q.v * viewR };
+    };
+
+    const pal = getPal();
+
+    // Disk background & subtle polar grid
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR, 0, Math.PI * 2);
+    ctx.fillStyle = pal.ringBg;
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Subtle concentric hyperbolic distance rings (r = 1, 2, 3)
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 1.0;
+    for (const r of [1, 2, 3]) {
+      ctx.beginPath();
+      ctx.arc(viewCx, viewCy, Math.tanh(r / 2) * viewR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Crosshair
+    ctx.beginPath();
+    ctx.moveTo(viewCx - viewR, viewCy); ctx.lineTo(viewCx + viewR, viewCy);
+    ctx.moveTo(viewCx, viewCy - viewR); ctx.lineTo(viewCx, viewCy + viewR);
+    ctx.stroke();
+
+    // Exact geodesic segment from A to B
+    const dAB = distH(ptA, ptB);
+    ctx.beginPath();
+    const steps = 80;
+    for (let i = 0; i <= steps; i++) {
+      const s = toScreen(slerpH(ptA, ptB, i / steps));
+      if (i === 0) ctx.moveTo(s.x, s.y);
+      else ctx.lineTo(s.x, s.y);
+    }
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.65)';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Equal-t tick marks (k = 1 .. tickCount-1) on opposite sides of the geodesic so spacing is unmistakable!
+    if (tickCount > 0 && dAB > 0.05) {
+      const drawTickSet = (evalFn, color, sideSign) => {
+        for (let k = 1; k < tickCount; k++) {
+          const tk = k / tickCount;
+          const p0 = toScreen(evalFn(ptA, ptB, tk));
+          const pNext = toScreen(evalFn(ptA, ptB, Math.min(1, tk + 0.004)));
+          const pPrev = toScreen(evalFn(ptA, ptB, Math.max(0, tk - 0.004)));
+          const tx = pNext.x - pPrev.x, ty = pNext.y - pPrev.y;
+          const len = Math.hypot(tx, ty) || 1;
+          const nx = (-ty / len) * sideSign;
+          const ny = (tx / len) * sideSign;
+
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p0.x + nx * 8, p0.y + ny * 8);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(p0.x + nx * 10, p0.y + ny * 10, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
+      };
+      drawTickSet(nlerpH, pal.nlerp, +1);
+      drawTickSet(slerpH, pal.slerp, -1);
+    }
+
+    // Current NLerp_H(t) and SLerp_H(t) points
+    const pN = nlerpH(ptA, ptB, tParam);
+    const pS = slerpH(ptA, ptB, tParam);
+    const sN = toScreen(pN);
+    const sS = toScreen(pS);
+
+    // Highlight gap between NLerp and SLerp
+    ctx.beginPath();
+    ctx.moveTo(sN.x, sN.y);
+    ctx.lineTo(sS.x, sS.y);
+    ctx.strokeStyle = pal.diff;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Draw endpoints A & B
+    const sA = toScreen(ptA);
+    const sB = toScreen(ptB);
+    const drawNode = (pt, col, label, labelDy) => {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = pal.nodeStroke;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = col;
+      ctx.fillText(label, pt.x, pt.y + labelDy);
+    };
+
+    drawNode(sA, pal.ink, 'A', 18);
+    drawNode(sB, pal.ink, 'B', 18);
+    drawNode(sN, pal.nlerp, 'NLerp', -18);
+    drawNode(sS, pal.slerp, 'SLerp', 18);
+
+    ctx.restore();
+
+    // Outer disk rim
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, viewR, 0, Math.PI * 2);
+    ctx.strokeStyle = pal.slerp;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Update readouts & progress graph
+    const fracN = dAB > 1e-5 ? distH(ptA, pN) / dAB : tParam;
+    const fracS = tParam;
+    lblDist.textContent = `d = ${dAB.toFixed(2)}`;
+    valT.textContent = tParam.toFixed(2);
+    valNlerpFrac.textContent = fracN.toFixed(3);
+    valSlerpFrac.textContent = fracS.toFixed(3);
+    valDelta.textContent = Math.abs(fracN - fracS).toFixed(3);
+
+    renderProgressGraph(dAB, fracN, fracS);
+  }
+
+  function renderProgressGraph(dAB, fracN, fracS) {
+    const rect = graphCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const Wpx = Math.max(1, Math.round(rect.width * dpr));
+    const Hpx = Math.max(1, Math.round(rect.height * dpr));
+    if (graphCanvas.width !== Wpx || graphCanvas.height !== Hpx) {
+      graphCanvas.width = Wpx;
+      graphCanvas.height = Hpx;
+    }
+    gctx.save();
+    gctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    gctx.clearRect(0, 0, w, h);
+
+    const padT = 8, padB = 18;
+    const gh = h - padT - padB;
+    const gw = Math.min(gh, w - 44); // True 1:1 square plot area (exact 45° SLerp diagonal)
+    const padL = Math.max(34, (w - gw) * 0.5 + 8);
+    const gx = (t) => padL + t * gw;
+    const gy = (f) => padT + (1 - f) * gh;
+
+    // Axes & grid
+    gctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
+    gctx.lineWidth = 1;
+    gctx.strokeRect(padL, padT, gw, gh);
+    gctx.beginPath();
+    gctx.moveTo(gx(0.5), padT); gctx.lineTo(gx(0.5), padT + gh);
+    gctx.moveTo(padL, gy(0.5)); gctx.lineTo(padL + gw, gy(0.5));
+    gctx.stroke();
+
+    const pal = getPal();
+
+    // SLerp diagonal (exact y = t)
+    gctx.beginPath();
+    gctx.moveTo(gx(0), gy(0));
+    gctx.lineTo(gx(1), gy(1));
+    gctx.strokeStyle = pal.slerp;
+    gctx.lineWidth = 2.0;
+    gctx.stroke();
+
+    // NLerp S-curve
+    gctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const ti = i / 60;
+      const fi = dAB > 1e-5 ? distH(ptA, nlerpH(ptA, ptB, ti)) / dAB : ti;
+      if (i === 0) gctx.moveTo(gx(ti), gy(fi));
+      else gctx.lineTo(gx(ti), gy(fi));
+    }
+    gctx.strokeStyle = pal.nlerp;
+    gctx.lineWidth = 2.0;
+    gctx.stroke();
+
+    // Subtle vertical t guide line
+    gctx.save();
+    gctx.setLineDash([3, 3]);
+    gctx.beginPath();
+    gctx.moveTo(gx(tParam), padT);
+    gctx.lineTo(gx(tParam), padT + gh);
+    gctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    gctx.lineWidth = 1.0;
+    gctx.stroke();
+    gctx.restore();
+
+    // Bold solid red bar showing the exact Diff between NLerp and SLerp
+    gctx.beginPath();
+    gctx.moveTo(gx(tParam), gy(fracS));
+    gctx.lineTo(gx(tParam), gy(fracN));
+    gctx.strokeStyle = pal.diff;
+    gctx.lineWidth = 3.0;
+    gctx.stroke();
+
+    gctx.beginPath();
+    gctx.arc(gx(tParam), gy(fracS), 3.6, 0, Math.PI * 2);
+    gctx.fillStyle = pal.slerp;
+    gctx.fill();
+
+    gctx.beginPath();
+    gctx.arc(gx(tParam), gy(fracN), 3.6, 0, Math.PI * 2);
+    gctx.fillStyle = pal.nlerp;
+    gctx.fill();
+
+    // Axis labels
+    gctx.font = '600 9px "JetBrains Mono", monospace';
+    gctx.fillStyle = pal.muted;
+    gctx.textAlign = 'center';
+    gctx.fillText('0', gx(0), h - 4);
+    gctx.fillText('t = 0.5', gx(0.5), h - 4);
+    gctx.fillText('1', gx(1), h - 4);
+    gctx.textAlign = 'right';
+    gctx.fillText('1', padL - 5, padT + 6);
+    gctx.fillText('0', padL - 5, padT + gh);
+
+    // Rotated Y-axis label ('dist')
+    gctx.save();
+    gctx.translate(padL - 22, padT + gh * 0.5);
+    gctx.rotate(-Math.PI * 0.5);
+    gctx.textAlign = 'center';
+    gctx.textBaseline = 'middle';
+    gctx.fillText('dist', 0, 0);
+    gctx.restore();
+
+    gctx.restore();
+  }
+
+  // Pointer dragging for A & B
+  function screenToPoincare(e) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    return { mx, my, u: (mx - viewCx) / viewR, v: -(my - viewCy) / viewR };
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    const { mx, my } = screenToPoincare(e);
+    const sA = h2ToPoincare(ptA), sB = h2ToPoincare(ptB);
+    const dA = Math.hypot(mx - (viewCx + sA.u * viewR), my - (viewCy - sA.v * viewR));
+    const dB = Math.hypot(mx - (viewCx + sB.u * viewR), my - (viewCy - sB.v * viewR));
+    if (dA < 22 && dA <= dB) dragging = 'A';
+    else if (dB < 22) dragging = 'B';
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const { u, v } = screenToPoincare(e);
+    if (dragging === 'A') ptA = poincareToH2(u, v);
+    else if (dragging === 'B') ptB = poincareToH2(u, v);
+    render();
+  });
+  window.addEventListener('mouseup', () => { dragging = null; });
+
+  sliderT.addEventListener('input', () => {
+    isAnimating = false;
+    btnAnim.classList.remove('active');
+    btnAnim.textContent = 'Animate';
+    tParam = parseFloat(sliderT.value);
+    render();
+  });
+
+  sliderTicks.addEventListener('input', () => {
+    tickCount = parseInt(sliderTicks.value, 10);
+    valTicks.textContent = `${tickCount}`;
+    render();
+  });
+
+  btnAnim.addEventListener('click', () => {
+    isAnimating = !isAnimating;
+    btnAnim.classList.toggle('active', isAnimating);
+    btnAnim.textContent = isAnimating ? 'Pause' : 'Animate';
+  });
+
+  btnReset.addEventListener('click', () => {
+    ptA = poincareToH2(-0.78, -0.22);
+    ptB = poincareToH2(0.76, 0.34);
+    tParam = 0.25;
+    sliderT.value = '0.25';
+    render();
+  });
+
+  window.addEventListener('resize', render);
+  if (window.HyperTheme && typeof window.HyperTheme.onChange === 'function') {
+    window.HyperTheme.onChange(() => {
+      renderKaTeX();
+      render();
+    });
+  }
+
+  let animPhase = Math.asin(2 * tParam - 1);
+  let lastNow = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    if (isAnimating) {
+      animPhase += dt * 1.15;
+      tParam = 0.5 + 0.5 * Math.sin(animPhase);
+      sliderT.value = tParam.toFixed(3);
+      render();
+    }
+  }
+
+  window.addEventListener('load', () => {
+    renderKaTeX();
+    render();
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

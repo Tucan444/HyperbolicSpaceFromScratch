@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Projections & {7, 3} Tessellation — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls for 3D Ray Construction Tab -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - 64px) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - 64px);
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    /* 2D Projections Canvas */
+    #canvas-2d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #canvas-2d:active {
+      cursor: grabbing;
+    }
+
+    /* 3D Three.js Ray Construction Canvas */
+    #canvas-3d-wrap {
+      width: 100%;
+      height: 100%;
+      display: none;
+      position: absolute;
+      inset: 0;
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Left Overlay Header: Presentation scale */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 530px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-shadow: none;
+    }
+
+    /* Top Right Info Card: Presentation scale */
+    #info-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 16px 20px;
+      width: 440px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .card-badge {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-weight: 700;
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      color: var(--math-euclidean);
+    }
+    .math-card-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .math-block-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+    .math-block-row .katex {
+      font-size: 1.26em;
+    }
+    .prop-status-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--math-hyperbolic);
+      background: color-mix(in srgb, var(--math-hyperbolic) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 5px 12px;
+      line-height: 1.4;
+      white-space: normal;
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 6px 10px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .tab-3d.btn-active {
+      background: color-mix(in srgb, var(--math-complex) 22%, transparent) !important;
+      border-color: var(--math-complex) !important;
+      color: var(--math-complex) !important;
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .slider-label {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 26px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 68px;
+      height: 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    #perspective-ctrl {
+      display: none;
+    }
+    #rays-submodel-ctrl {
+      display: none;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- 2D Canvas for Flat Projections -->
+    <canvas id="canvas-2d"></canvas>
+
+    <!-- 3D Canvas for Ray Construction -->
+    <div id="canvas-3d-wrap">
+      <div id="webgl-canvas"></div>
+    </div>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Hyperbolic Projections • Chapter 2</div>
+      <h1 class="title">Flat Models of Hyperbolic Space</h1>
+    </div>
+
+    <!-- Top Right Info Card: Part 1 Style Project / Reproject -->
+    <div id="info-card">
+      <div class="card-title-row">
+        <span class="card-title" id="card-title">PROJECTION OPERATOR</span>
+        <span class="card-badge" id="card-badge">Poincaré Model</span>
+      </div>
+      <div class="math-card-box">
+        <div class="math-block-row">
+          <div id="tex-project"></div>
+          <div id="tex-reproject"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified Bottom Floating Controls Panel -->
+    <div id="controls-panel">
+      <!-- Row 1: Projection Models Tabs Bar -->
+      <div class="tabs-row">
+        <button class="btn-tab" id="tab-gans" onclick="setProjection('gans')">[1] Gans</button>
+        <button class="btn-tab" id="tab-klein" onclick="setProjection('klein')">[2] Klein</button>
+        <button class="btn-tab btn-active" id="tab-poincare" onclick="setProjection('poincare')">[3] Poincaré</button>
+        <button class="btn-tab" id="tab-perspective" onclick="setProjection('perspective')">[4] Perspective</button>
+        <button class="btn-tab" id="tab-hyperpolar" onclick="setProjection('hyperpolar')">[5] Hyperpolar</button>
+        <button class="btn-tab" id="tab-hyperbolical" onclick="setProjection('hyperbolical')">[6] Hyperbolical</button>
+        <button class="btn-tab" id="tab-halfspace" onclick="setProjection('halfspace')">[7] Half-Space</button>
+        <button class="btn-tab" id="tab-horospherical" onclick="setProjection('horospherical')">[8] Horospherical</button>
+        <div class="divider" style="height: 14px; margin: 0 2px;"></div>
+        <button class="btn-tab tab-3d" id="tab-3drays" onclick="setProjection('3drays')">[9] 3D Ray Construction</button>
+      </div>
+
+      <!-- Row 2: Secondary Interactive Controls -->
+      <div class="tools-row">
+        <!-- Play / Pause Drift Motion -->
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate
+        </button>
+
+        <!-- 3D Ray Submodel Selector (Tab 9 Only) -->
+        <div class="ctrl-group" id="rays-submodel-ctrl">
+          <span class="slider-label" style="color:var(--math-complex);">Ray Model:</span>
+          <button class="btn btn-active" id="btn-ray-poincare" onclick="setRayModel('poincare')">Poincaré</button>
+          <button class="btn" id="btn-ray-klein" onclick="setRayModel('klein')">Klein</button>
+          <button class="btn" id="btn-ray-gans" onclick="setRayModel('gans')">Gans</button>
+          <button class="btn" id="btn-ray-perspective" onclick="setRayModel('perspective')">Perspective</button>
+        </div>
+
+        <!-- Perspective Distance Slider (Tab 4 & Tab 9 Perspective) -->
+        <div class="slider-wrap" id="perspective-ctrl">
+          <span class="slider-label" style="color:var(--math-null);">Focal d:</span>
+          <input type="range" id="slider-d" min="0.0" max="3.0" step="0.05" value="1.0" oninput="onDistanceInput()">
+          <span class="slider-val" id="val-d" style="color:var(--math-null);">1.00</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Shape Density Selector -->
+        <div class="ctrl-group">
+          <span class="slider-label">Shapes:</span>
+          <button class="btn" id="btn-shapes-1" onclick="setShapesMode(1)">1</button>
+          <button class="btn" id="btn-shapes-8" onclick="setShapesMode(8)">8 (L1)</button>
+          <button class="btn" id="btn-shapes-29" onclick="setShapesMode(29)">29 (L2)</button>
+          <button class="btn btn-active" id="btn-shapes-85" onclick="setShapesMode(85)">85 (L3)</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Speed Slider -->
+        <div class="slider-wrap">
+          <span class="slider-label">Speed:</span>
+          <input type="range" id="slider-speed" min="0.0" max="2.0" step="0.1" value="0.7" oninput="onSpeedInput()">
+          <span class="slider-val" id="val-speed">0.7x</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Reset Position -->
+        <button class="btn" id="btn-reset" onclick="resetMotion()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX helper
+  function renderLatex(id, tex) {
+    const el = document.getElementById(id);
+    if (!el || typeof katex === 'undefined') return;
+    katex.render(tex, el, { throwOnError: false, displayMode: false });
+  }
+
+  // 1. Canvases & Display Setup
+  const canvas2D = document.getElementById('canvas-2d');
+  const ctx = canvas2D.getContext('2d');
+  const wrapper = document.getElementById('canvas-wrapper');
+  const canvas3DWrap = document.getElementById('canvas-3d-wrap');
+
+  let W = 1280, H = 720;
+  function resizeCanvases() {
+    W = wrapper.clientWidth;
+    H = wrapper.clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas2D.width = W * dpr;
+    canvas2D.height = H * dpr;
+    ctx.resetTransform();
+    ctx.scale(dpr, dpr);
+
+    if (camera3D && renderer3D) {
+      camera3D.aspect = W / H;
+      camera3D.updateProjectionMatrix();
+      renderer3D.setSize(W, H);
+    }
+    render2D();
+  }
+  window.addEventListener('resize', resizeCanvases);
+
+  // 2. Hypercrystal Tessellation Trigonometry for {7, 3}
+  const P_GON = 7;
+  const Q_VAL = 3;
+  const halfAlpha = Math.PI / P_GON; // pi / 7
+  const halfBeta = Math.PI / Q_VAL;  // pi / 3
+
+  // Vertex distance R: cosh(R) = cot(pi/7) / sqrt(3)
+  const cotHalfAlpha = 1.0 / Math.tan(halfAlpha);
+  const coshR = cotHalfAlpha / Math.sqrt(3.0);
+  const R_DIST = Math.acosh(Math.max(1.0, coshR)); // ~ 0.61714
+
+  function h2Pt(x, y, z) { return { x, y, z }; }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  // Space-like hyperbolic normal to the geodesic line passing through a and b
+  function hCross(a, b) {
+    const cx = a.y * b.z - a.z * b.y;
+    const cy = a.z * b.x - a.x * b.z;
+    const cz = a.x * b.y - a.y * b.x;
+    const nx = cx;
+    const ny = -cy;
+    const nz = -cz;
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+
+  // Exact hyperbolic reflection across hyperplane <P, N>_H = 0
+  function hReflect(p, n) {
+    const dot = hDot(p, n);
+    return {
+      x: p.x + 2.0 * dot * n.x,
+      y: p.y + 2.0 * dot * n.y,
+      z: p.z + 2.0 * dot * n.z
+    };
+  }
+
+  function geodesicSample(a, b, t) {
+    const d = Math.acosh(Math.max(1.0, hDot(a, b)));
+    if (d < 1e-6) return a;
+    const sinhD = Math.sinh(d);
+    const coshD = Math.cosh(d);
+    const tx = (b.x - a.x * coshD) / sinhD;
+    const ty = (b.y - a.y * coshD) / sinhD;
+    const tz = (b.z - a.z * coshD) / sinhD;
+    const curD = d * t;
+    const ch = Math.cosh(curD);
+    const sh = Math.sinh(curD);
+    return h2Pt(a.x * ch + tx * sh, a.y * ch + ty * sh, a.z * ch + tz * sh);
+  }
+
+  function rotateYZ(pt, theta) {
+    const c = Math.cos(theta), s = Math.sin(theta);
+    return h2Pt(pt.x, c * pt.y - s * pt.z, s * pt.y + c * pt.z);
+  }
+  function boostXY(pt, dist) {
+    const ch = Math.cosh(dist), sh = Math.sinh(dist);
+    return h2Pt(ch * pt.x + sh * pt.y, sh * pt.x + ch * pt.y, pt.z);
+  }
+
+  // 3. Tessellation Tiles Data: Exact Regular {7, 3} Coxeter Reflections
+  let allTessellationTiles = [];
+  let visibleTilesCount = 85; // Default 85 tiles (L3)
+
+  function buildTileObject(centerPt, verts, layerIdx) {
+    const edgeCurves = [];
+    const edgeSamples = 10;
+    for (let i = 0; i < P_GON; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % P_GON];
+      const arc = [];
+      for (let s = 0; s <= edgeSamples; s++) {
+        arc.push(geodesicSample(a, b, s / edgeSamples));
+      }
+      edgeCurves.push(arc);
+    }
+    return { center: centerPt, verts, edgeCurves, layer: layerIdx };
+  }
+
+  function buildTessellation() {
+    allTessellationTiles = [];
+
+    // Layer 0: Root Heptagon at (1, 0, 0)
+    const rootVerts = [];
+    for (let i = 0; i < P_GON; i++) {
+      const th = i * (Math.PI * 2 / P_GON);
+      rootVerts.push(h2Pt(Math.cosh(R_DIST), Math.sinh(R_DIST) * Math.cos(th), Math.sinh(R_DIST) * Math.sin(th)));
+    }
+    const rootCenter = h2Pt(1, 0, 0);
+    const rootTile = buildTileObject(rootCenter, rootVerts, 0);
+    allTessellationTiles.push(rootTile);
+
+    // Layer 1: Reflect across all 7 edges of Layer 0 (total 8)
+    const layer1 = [];
+    for (let i = 0; i < P_GON; i++) {
+      const v1 = rootVerts[i];
+      const v2 = rootVerts[(i + 1) % P_GON];
+      const n = hCross(v1, v2);
+      if (!n) continue;
+      const c1 = hReflect(rootCenter, n);
+      const verts1 = rootVerts.map(v => hReflect(v, n));
+      const tile1 = buildTileObject(c1, verts1, 1);
+      layer1.push(tile1);
+      allTessellationTiles.push(tile1);
+    }
+
+    // Layer 2: Reflect across all edges of Layer 1 (21 new tiles, total 29)
+    const layer2 = [];
+    for (const parent of layer1) {
+      for (let i = 0; i < P_GON; i++) {
+        const v1 = parent.verts[i];
+        const v2 = parent.verts[(i + 1) % P_GON];
+        const n = hCross(v1, v2);
+        if (!n) continue;
+        const candCenter = hReflect(parent.center, n);
+
+        // Discard duplicates already present
+        let exists = false;
+        for (const t of allTessellationTiles) {
+          const dot = hDot(candCenter, t.center);
+          if (dot > 0.999 && Math.acosh(Math.max(1.0, dot)) < 0.20) {
+            exists = true;
+            break;
+          }
+        }
+        if (!exists) {
+          const candVerts = parent.verts.map(v => hReflect(v, n));
+          const tile2 = buildTileObject(candCenter, candVerts, 2);
+          layer2.push(tile2);
+          allTessellationTiles.push(tile2);
+        }
+      }
+    }
+
+    // Layer 3: Reflect across edges of Layer 2 (56 new tiles, total 85)
+    for (const parent of layer2) {
+      for (let i = 0; i < P_GON; i++) {
+        const v1 = parent.verts[i];
+        const v2 = parent.verts[(i + 1) % P_GON];
+        const n = hCross(v1, v2);
+        if (!n) continue;
+        const candCenter = hReflect(parent.center, n);
+
+        let exists = false;
+        for (const t of allTessellationTiles) {
+          const dot = hDot(candCenter, t.center);
+          if (dot > 0.999 && Math.acosh(Math.max(1.0, dot)) < 0.20) {
+            exists = true;
+            break;
+          }
+        }
+        if (!exists) {
+          const candVerts = parent.verts.map(v => hReflect(v, n));
+          const tile3 = buildTileObject(candCenter, candVerts, 3);
+          allTessellationTiles.push(tile3);
+        }
+      }
+    }
+  }
+
+  // 4. Motion State
+  let isPlaying = true;
+  let motionSpeed = 0.7;
+  let motionTime = 0.0;
+  let manualOffset = { y: 0, z: 0 };
+
+  function getMotionTransform() {
+    const distY = Math.sin(motionTime * 0.45) * 0.75 + manualOffset.y;
+    const distZ = Math.cos(motionTime * 0.35) * 0.60 + manualOffset.z;
+    const spin = motionTime * 0.06;
+    return { distY, distZ, spin };
+  }
+
+  function applyTransformToPt(pt, T) {
+    let p = rotateYZ(pt, T.spin);
+    p = boostXY(p, T.distY);
+    const ch = Math.cosh(T.distZ), sh = Math.sinh(T.distZ);
+    return h2Pt(ch * p.x + sh * p.z, p.y, sh * p.x + ch * p.z);
+  }
+
+  // 5. 2D Projections Math
+  let currentProjection = 'poincare';
+  let perspectiveDist = 1.0;
+
+  function projectToModel(pt) {
+    const x = pt.x, y = pt.y, z = pt.z;
+
+    switch (currentProjection) {
+      case 'gans':
+        return { u: y, v: z, valid: true };
+
+      case 'klein':
+        return { u: y / x, v: z / x, valid: true };
+
+      case 'poincare':
+        return { u: y / (1.0 + x), v: z / (1.0 + x), valid: true };
+
+      case 'perspective': {
+        const d = perspectiveDist;
+        const denom = d + x;
+        if (denom <= 0.001) return { u: 0, v: 0, valid: false };
+        return { u: y / denom, v: z / denom, valid: true };
+      }
+
+      case 'hyperpolar': {
+        const alpha = Math.acosh(Math.max(1.0, x));
+        const theta = Math.atan2(z, y);
+        return { u: alpha * Math.cos(theta), v: alpha * Math.sin(theta), valid: true };
+      }
+
+      case 'hyperbolical': {
+        const gamma = Math.asinh(y);
+        const beta = 0.5 * Math.log(Math.max(1e-6, (x + z) / Math.max(1e-6, x - z)));
+        return { u: gamma, v: beta, valid: true };
+      }
+
+      case 'halfspace': {
+        const denom = Math.max(0.001, x - y);
+        const u = z / denom;
+        const v = 1.0 / denom;
+        return { u, v, valid: v > 0 };
+      }
+
+      case 'horospherical': {
+        const denom = Math.max(0.001, x - y);
+        const u = z / denom;
+        const v = Math.log2(denom);
+        return { u, v: -v * 0.8, valid: true };
+      }
+
+      default:
+        return { u: y / (1.0 + x), v: z / (1.0 + x), valid: true };
+    }
+  }
+
+  function getModelParams() {
+    const cx = W * 0.5;
+    const cy = H * 0.48; // Centered cleanly in open viewport
+
+    switch (currentProjection) {
+      case 'gans':
+        return { cx, cy, scale: Math.min(W, H) * 0.20, hasDisk: false, hasLine: false };
+      case 'klein':
+        return { cx, cy, scale: Math.min(W, H) * 0.33, hasDisk: true, hasLine: false };
+      case 'poincare':
+        return { cx, cy, scale: Math.min(W, H) * 0.35, hasDisk: true, hasLine: false };
+      case 'perspective': {
+        return { cx, cy, scale: Math.min(W, H) * 0.35, hasDisk: true, hasLine: false };
+      }
+      case 'hyperpolar':
+        return { cx, cy, scale: Math.min(W, H) * 0.18, hasDisk: false, hasLine: false };
+      case 'hyperbolical':
+        return { cx, cy, scale: Math.min(W, H) * 0.20, hasDisk: false, hasLine: false };
+      case 'halfspace':
+        return { cx, cy: H * 0.65, scale: Math.min(W, H) * 0.22, hasDisk: false, hasLine: true };
+      case 'horospherical':
+        return { cx, cy: H * 0.48, scale: Math.min(W, H) * 0.22, hasDisk: false, hasLine: false };
+      default:
+        return { cx, cy, scale: Math.min(W, H) * 0.35, hasDisk: true, hasLine: false };
+    }
+  }
+
+  // 6. Render 2D Frame
+  function render2D() {
+    if (currentProjection === '3drays') return;
+
+    ctx.clearRect(0, 0, W, H);
+    const { cx, cy, scale, hasDisk, hasLine } = getModelParams();
+    const showBoundary = true;
+    const showFill = true;
+    const showGrid = true;
+
+    // Background Grid
+    if (showGrid) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.lineWidth = 1;
+
+      if (hasDisk) {
+        for (let r = 0.25; r < 1.0; r += 0.25) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(cx - scale * 1.15, cy); ctx.lineTo(cx + scale * 1.15, cy);
+        ctx.moveTo(cx, cy - scale * 1.15); ctx.lineTo(cx, cy + scale * 1.15);
+        ctx.stroke();
+      } else if (hasLine) {
+        for (let u = -4; u <= 4; u += 0.5) {
+          const sx = cx + u * scale;
+          ctx.beginPath();
+          ctx.moveTo(sx, 0); ctx.lineTo(sx, cy);
+          ctx.stroke();
+        }
+      } else {
+        for (let d = -4; d <= 4; d += 1) {
+          ctx.beginPath();
+          ctx.moveTo(cx + d * scale, 0); ctx.lineTo(cx + d * scale, H);
+          ctx.moveTo(0, cy + d * scale); ctx.lineTo(W, cy + d * scale);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Boundary Horizon
+    if (showBoundary) {
+      ctx.save();
+      if (hasDisk) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, scale, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.025)';
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.5)';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        ctx.font = '600 10.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.textAlign = 'center';
+        ctx.fillText('Horizon S¹ (u² + v² = 1)', cx, cy + scale + 16);
+      } else if (hasLine) {
+        const baselineY = cy;
+        ctx.beginPath();
+        ctx.moveTo(0, baselineY); ctx.lineTo(W, baselineY);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.shadowColor = 'rgba(244, 63, 94, 0.6)';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.font = '600 10.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.75)';
+        ctx.textAlign = 'left';
+        ctx.fillText('Boundary Horizon v = 0', 30, baselineY + 16);
+      }
+      ctx.restore();
+    }
+
+    // Render Tiles: Limited by visibleTilesCount (1, 8, or 29)
+    const motionT = getMotionTransform();
+    const tilesToDraw = allTessellationTiles.slice(0, visibleTilesCount);
+
+    for (let tile of tilesToDraw) {
+      const projectedLoops = [];
+
+      for (let arc of tile.edgeCurves) {
+        const loopPts = [];
+        for (let pt of arc) {
+          const transformedPt = applyTransformToPt(pt, motionT);
+          const p2d = projectToModel(transformedPt);
+          if (p2d.valid) {
+            const sx = cx + p2d.u * scale;
+            const sy = cy - p2d.v * scale;
+            loopPts.push({ x: sx, y: sy });
+          }
+        }
+        if (loopPts.length > 0) projectedLoops.push(loopPts);
+      }
+
+      if (projectedLoops.length === 0) continue;
+
+      let strokeColor = '#38bdf8';
+      let fillColor = 'rgba(56, 189, 248, 0.12)';
+      let shadowColor = 'rgba(56, 189, 248, 0.35)';
+
+      if (tile.layer === 0) {
+        strokeColor = '#4dffc3';
+        fillColor = 'rgba(77, 255, 195, 0.18)';
+        shadowColor = 'rgba(77, 255, 195, 0.45)';
+      } else if (tile.layer === 1) {
+        strokeColor = '#38bdf8';
+        fillColor = 'rgba(56, 189, 248, 0.10)';
+        shadowColor = 'rgba(56, 189, 248, 0.3)';
+      } else {
+        strokeColor = '#818cf8';
+        fillColor = 'rgba(129, 140, 248, 0.06)';
+        shadowColor = 'rgba(129, 140, 248, 0.2)';
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      let first = true;
+      for (let edge of projectedLoops) {
+        for (let pt of edge) {
+          if (first) {
+            ctx.moveTo(pt.x, pt.y);
+            first = false;
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+        }
+      }
+      ctx.closePath();
+
+      if (showFill) {
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = (tile.layer === 0) ? 2.0 : 1.3;
+      ctx.shadowColor = shadowColor;
+      ctx.shadowBlur = (tile.layer === 0) ? 8 : 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Tile center marker
+      const centerTrans = applyTransformToPt(tile.center, motionT);
+      const center2d = projectToModel(centerTrans);
+      if (center2d.valid) {
+        const csx = cx + center2d.u * scale;
+        const csy = cy - center2d.v * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(csx, csy, (tile.layer === 0) ? 3.0 : 2.0, 0, Math.PI * 2);
+        ctx.fillStyle = strokeColor;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 7. 3D Ray Construction on Hyperboloid (Three.js)
+  let scene3D, camera3D, renderer3D, controls3D;
+  let rayModelMode = 'poincare'; // 'gans', 'klein', 'poincare', 'perspective'
+  let hypMesh3D, screenMesh3D, focalSphere3D, raysGroup3D, shape3DLine, screenProjLine;
+
+  function init3DScene() {
+    const container3D = document.getElementById('webgl-canvas');
+    scene3D = new THREE.Scene();
+
+    camera3D = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
+    camera3D.position.set(-3.2, 2.5, 4.6);
+
+    renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer3D.setSize(W, H);
+    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container3D.appendChild(renderer3D.domElement);
+
+    controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+    controls3D.enableDamping = true;
+    controls3D.dampingFactor = 0.05;
+    controls3D.target.set(0.6, 0, 0);
+
+    // Hyperboloid Surface x^2 - y^2 - z^2 = 1
+    const maxR = 2.0;
+    const radialSegs = 64;
+    const heightSegs = 40;
+    const hypGeom = new THREE.BufferGeometry();
+    const verts = [], uvs = [], indices = [];
+
+    for (let i = 0; i <= heightSegs; i++) {
+      const r = (i / heightSegs) * maxR;
+      const x = Math.cosh(r);
+      const rad = Math.sinh(r);
+      for (let j = 0; j <= radialSegs; j++) {
+        const phi = (j / radialSegs) * Math.PI * 2;
+        verts.push(x, rad * Math.cos(phi), rad * Math.sin(phi));
+        uvs.push(j / radialSegs, i / heightSegs);
+      }
+    }
+    for (let i = 0; i < heightSegs; i++) {
+      for (let j = 0; j < radialSegs; j++) {
+        const a = i * (radialSegs + 1) + j;
+        const b = (i + 1) * (radialSegs + 1) + j;
+        const c = (i + 1) * (radialSegs + 1) + (j + 1);
+        const d = i * (radialSegs + 1) + (j + 1);
+        indices.push(a, b, d);
+        indices.push(b, c, d);
+      }
+    }
+    hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    hypGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    hypGeom.setIndex(indices);
+    hypGeom.computeVertexNormals();
+
+    const hypMat = new THREE.MeshPhongMaterial({
+      color: 0x2563eb,
+      emissive: 0x1d4ed8,
+      specular: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.55,
+      shininess: 35
+    });
+    hypMesh3D = new THREE.Mesh(hypGeom, hypMat);
+    scene3D.add(hypMesh3D);
+
+    // Coordinate Rings on Hyperboloid
+    for (let k = 1; k <= 4; k++) {
+      const rVal = (k / 4) * maxR;
+      const ch = Math.cosh(rVal), sh = Math.sinh(rVal);
+      const ringPts = [];
+      for (let j = 0; j <= 64; j++) {
+        const phi = (j / 64) * Math.PI * 2;
+        ringPts.push(new THREE.Vector3(ch, sh * Math.cos(phi), sh * Math.sin(phi)));
+      }
+      const ringGeom = new THREE.BufferGeometry().setFromPoints(ringPts);
+      const ringMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.2 });
+      scene3D.add(new THREE.Line(ringGeom, ringMat));
+    }
+
+    // Projection Screen Plane: Semi-transparent and never occludes geometry behind or in front
+    const screenGeom = new THREE.PlaneGeometry(3.8, 3.8);
+    const screenMat = new THREE.MeshBasicMaterial({
+      color: 0x0f172a,
+      transparent: true,
+      opacity: 0.25,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    screenMesh3D = new THREE.Mesh(screenGeom, screenMat);
+    screenMesh3D.rotation.y = Math.PI / 2; // Perpendicular to X-axis
+    screenMesh3D.renderOrder = 0;
+    scene3D.add(screenMesh3D);
+
+    // Screen Boundary Border
+    const screenWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(screenGeom),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5, depthWrite: false })
+    );
+    screenWire.renderOrder = 1;
+    screenMesh3D.add(screenWire);
+
+    // Horizon Boundary Circle on Screen (for Klein, Poincaré, and General Perspective: Radius R = 1)
+    const boundaryCirclePts = [];
+    for (let j = 0; j <= 96; j++) {
+      const phi = (j / 96) * Math.PI * 2;
+      boundaryCirclePts.push(new THREE.Vector3(0, Math.cos(phi), Math.sin(phi)));
+    }
+    const boundaryCircleGeom = new THREE.BufferGeometry().setFromPoints(boundaryCirclePts);
+    const boundaryCircleMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.85,
+      linewidth: 2,
+      depthWrite: false
+    });
+    boundaryCircle3D = new THREE.Line(boundaryCircleGeom, boundaryCircleMat);
+    boundaryCircle3D.renderOrder = 2;
+    scene3D.add(boundaryCircle3D);
+
+    // Focal Point Sphere
+    focalSphere3D = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, depthWrite: false })
+    );
+    focalSphere3D.renderOrder = 3;
+    scene3D.add(focalSphere3D);
+
+    // Ray Lines Group
+    raysGroup3D = new THREE.Group();
+    raysGroup3D.renderOrder = 2;
+    scene3D.add(raysGroup3D);
+
+    // 3D Shape on Hyperboloid Line
+    shape3DLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4dffc3, linewidth: 2.5, depthWrite: false }));
+    shape3DLine.renderOrder = 3;
+    scene3D.add(shape3DLine);
+
+    // Projected Shape on Screen Line
+    screenProjLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf43f5e, linewidth: 2.5, depthWrite: false }));
+    screenProjLine.renderOrder = 3;
+    scene3D.add(screenProjLine);
+
+    // Lighting
+    scene3D.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(5, 5, 5);
+    scene3D.add(dirLight);
+
+    update3DSetup();
+  }
+
+  function update3DSetup() {
+    if (!scene3D) return;
+
+    let focalX = -1.0;
+    let screenX = 0.0;
+    let isParallel = false;
+    let hasBoundary = true;
+
+    if (rayModelMode === 'poincare') {
+      focalX = -1.0;
+      screenX = 0.0;
+      hasBoundary = true;
+    } else if (rayModelMode === 'klein') {
+      focalX = 0.0;
+      screenX = 1.0;
+      hasBoundary = true;
+    } else if (rayModelMode === 'gans') {
+      screenX = 0.0;
+      isParallel = true;
+      hasBoundary = false;
+    } else if (rayModelMode === 'perspective') {
+      focalX = -perspectiveDist;
+      screenX = 1.0 - perspectiveDist; // Screen moves along with changing d like in Part 1!
+      hasBoundary = true;
+    }
+
+    // Update Screen Mesh and Boundary Circle positions
+    screenMesh3D.position.set(screenX, 0, 0);
+    if (boundaryCircle3D) {
+      boundaryCircle3D.visible = hasBoundary;
+      boundaryCircle3D.position.set(screenX, 0, 0);
+    }
+
+    // Update Focal Sphere
+    if (isParallel) {
+      focalSphere3D.visible = false;
+    } else {
+      focalSphere3D.visible = true;
+      focalSphere3D.position.set(focalX, 0, 0);
+    }
+  }
+
+  function render3DFrame() {
+    if (currentProjection !== '3drays' || !scene3D) return;
+
+    controls3D.update();
+
+    let focalX = -1.0;
+    let screenX = 0.0;
+    let isParallel = false;
+    let hasBoundary = true;
+
+    if (rayModelMode === 'poincare') {
+      focalX = -1.0; screenX = 0.0; hasBoundary = true;
+    } else if (rayModelMode === 'klein') {
+      focalX = 0.0; screenX = 1.0; hasBoundary = true;
+    } else if (rayModelMode === 'gans') {
+      screenX = 0.0; isParallel = true; hasBoundary = false;
+    } else if (rayModelMode === 'perspective') {
+      focalX = -perspectiveDist;
+      screenX = 1.0 - perspectiveDist; // Screen moves with changing d!
+      hasBoundary = true;
+    }
+
+    screenMesh3D.position.set(screenX, 0, 0);
+    if (boundaryCircle3D) {
+      boundaryCircle3D.visible = hasBoundary;
+      boundaryCircle3D.position.set(screenX, 0, 0);
+    }
+
+    // Get current transformed central heptagon vertices on hyperboloid
+    const motionT = getMotionTransform();
+    const baseTile = allTessellationTiles[0];
+    const hypPts = [];
+    const screenPts = [];
+
+    // Clear old ray lines
+    while (raysGroup3D.children.length > 0) {
+      raysGroup3D.remove(raysGroup3D.children[0]);
+    }
+
+    for (let v of baseTile.verts) {
+      const p = applyTransformToPt(v, motionT);
+      hypPts.push(new THREE.Vector3(p.x, p.y, p.z));
+
+      // Calculate intersection with screen plane x = screenX
+      let sx, sy, sz;
+      if (isParallel) {
+        // Orthogonal projection parallel to X-axis
+        sx = screenX;
+        sy = p.y;
+        sz = p.z;
+
+        // Draw ray passing through screen and continuing transparently to hyperbola point
+        const preRayGeom = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(screenX - 0.45, p.y, p.z),
+          new THREE.Vector3(screenX, p.y, p.z)
+        ]);
+        const preRay = new THREE.Line(preRayGeom, new THREE.LineBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false
+        }));
+        preRay.renderOrder = 2;
+        raysGroup3D.add(preRay);
+
+        const contGeom = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(screenX, p.y, p.z),
+          new THREE.Vector3(p.x, p.y, p.z)
+        ]);
+        const contLine = new THREE.Line(contGeom, new THREE.LineBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false
+        }));
+        contLine.renderOrder = 2;
+        raysGroup3D.add(contLine);
+      } else {
+        // Central projection from focal point (focalX, 0, 0) through (p.x, p.y, p.z)
+        const dx = p.x - focalX;
+        const dy = p.y;
+        const dz = p.z;
+        if (Math.abs(dx) > 1e-4) {
+          const t = (screenX - focalX) / dx;
+          sx = screenX;
+          sy = t * dy;
+          sz = t * dz;
+
+          // 1. Ray from focal point to projected point on screen
+          const focalToScreenGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(focalX, 0, 0),
+            new THREE.Vector3(sx, sy, sz)
+          ]);
+          const focalToScreenLine = new THREE.Line(focalToScreenGeom, new THREE.LineBasicMaterial({
+            color: 0xfbbf24,
+            transparent: true,
+            opacity: 0.65,
+            depthWrite: false
+          }));
+          focalToScreenLine.renderOrder = 2;
+          raysGroup3D.add(focalToScreenLine);
+
+          // 2. USER REQUIREMENT: Continue ray transparently until reaching points on hyperbola
+          const screenToHypGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(sx, sy, sz),
+            new THREE.Vector3(p.x, p.y, p.z)
+          ]);
+          const screenToHypLine = new THREE.Line(screenToHypGeom, new THREE.LineBasicMaterial({
+            color: 0xfbbf24,
+            transparent: true,
+            opacity: 0.26,
+            depthWrite: false
+          }));
+          screenToHypLine.renderOrder = 2;
+          raysGroup3D.add(screenToHypLine);
+        }
+      }
+
+      screenPts.push(new THREE.Vector3(sx, sy, sz));
+    }
+
+    // Close loop for 3D lines
+    if (hypPts.length > 0) {
+      hypPts.push(hypPts[0].clone());
+      shape3DLine.geometry.setFromPoints(hypPts);
+    }
+    if (screenPts.length > 0) {
+      screenPts.push(screenPts[0].clone());
+      screenProjLine.geometry.setFromPoints(screenPts);
+    }
+
+    renderer3D.render(scene3D, camera3D);
+  }
+
+  // 8. Mode & Tab Switching
+  function setProjection(model) {
+    currentProjection = model;
+
+    // Highlight active tab
+    const tabs = ['gans', 'klein', 'poincare', 'perspective', 'hyperpolar', 'hyperbolical', 'halfspace', 'horospherical', '3drays'];
+    tabs.forEach(t => {
+      const el = document.getElementById('tab-' + t);
+      if (el) el.classList.toggle('btn-active', t === model);
+    });
+
+    const perspCtrl = document.getElementById('perspective-ctrl');
+    const raysSubCtrl = document.getElementById('rays-submodel-ctrl');
+
+    if (model === '3drays') {
+      canvas2D.style.display = 'none';
+      canvas3DWrap.style.display = 'block';
+      raysSubCtrl.style.display = 'flex';
+      perspCtrl.style.display = (rayModelMode === 'perspective') ? 'flex' : 'none';
+
+      if (!scene3D) init3DScene();
+      update3DSetup();
+    } else {
+      canvas2D.style.display = 'block';
+      canvas3DWrap.style.display = 'none';
+      raysSubCtrl.style.display = 'none';
+      perspCtrl.style.display = (model === 'perspective') ? 'flex' : 'none';
+    }
+
+    updateInfoCard();
+    render2D();
+  }
+
+  function setRayModel(sub) {
+    rayModelMode = sub;
+    ['poincare', 'klein', 'gans', 'perspective'].forEach(m => {
+      document.getElementById('btn-ray-' + m).classList.toggle('btn-active', m === sub);
+    });
+
+    document.getElementById('perspective-ctrl').style.display = (sub === 'perspective') ? 'flex' : 'none';
+    update3DSetup();
+    updateInfoCard();
+  }
+
+  function setShapesMode(n) {
+    visibleTilesCount = n;
+    document.getElementById('btn-shapes-1').classList.toggle('btn-active', n === 1);
+    document.getElementById('btn-shapes-8').classList.toggle('btn-active', n === 8);
+    document.getElementById('btn-shapes-29').classList.toggle('btn-active', n === 29);
+    document.getElementById('btn-shapes-85').classList.toggle('btn-active', n === 85);
+    render2D();
+  }
+
+  function updateInfoCard() {
+    const infoCard = document.getElementById('info-card');
+    const cardTitle = document.getElementById('card-title');
+    const cardBadge = document.getElementById('card-badge');
+
+    if (currentProjection === '3drays') {
+      if (infoCard) infoCard.style.display = 'none';
+      return;
+    }
+    if (infoCard) infoCard.style.display = '';
+
+    switch (currentProjection) {
+      case 'gans':
+        cardTitle.textContent = 'GANS ORTHOGRAPHIC';
+        cardBadge.textContent = 'Orthogonal Model';
+        cardBadge.style.color = '#38bdf8';
+        cardBadge.style.background = 'rgba(56, 189, 248, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = ({\\color{#fbbf24}y}, {\\color{#f43f5e}z})');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = (\\sqrt{1 + {\\color{#4dffc3}u}^2 + {\\color{#4dffc3}v}^2}, \\; {\\color{#4dffc3}u}, \\; {\\color{#4dffc3}v})');
+        break;
+
+      case 'klein':
+        cardTitle.textContent = 'BELTRAMI-KLEIN';
+        cardBadge.textContent = 'Gnomonic Model';
+        cardBadge.style.color = '#fbbf24';
+        cardBadge.style.background = 'rgba(251, 191, 36, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\left(\\frac{{\\color{#fbbf24}y}}{{\\color{#38bdf8}x}}, \\; \\frac{{\\color{#f43f5e}z}}{{\\color{#38bdf8}x}}\\right)');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\frac{(1, \\; {\\color{#4dffc3}u}, \\; {\\color{#4dffc3}v})}{\\|(1, \\; {\\color{#4dffc3}u}, \\; {\\color{#4dffc3}v})\\|_H}');
+        break;
+
+      case 'poincare':
+        cardTitle.textContent = 'POINCARÉ DISC';
+        cardBadge.textContent = 'Conformal Model';
+        cardBadge.style.color = '#4dffc3';
+        cardBadge.style.background = 'rgba(77, 255, 195, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\left(\\frac{{\\color{#fbbf24}y}}{1 + {\\color{#38bdf8}x}}, \\; \\frac{{\\color{#f43f5e}z}}{1 + {\\color{#38bdf8}x}}\\right)');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; {\\color{#38bdf8}x} = \\frac{1 + {\\color{#4dffc3}u}^2 + {\\color{#4dffc3}v}^2}{1 - {\\color{#4dffc3}u}^2 - {\\color{#4dffc3}v}^2}, \\; ({\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\frac{2({\\color{#4dffc3}u}, {\\color{#4dffc3}v})}{1 - {\\color{#4dffc3}u}^2 - {\\color{#4dffc3}v}^2}');
+        break;
+
+      case 'perspective': {
+        const dStr = perspectiveDist.toFixed(2);
+        cardTitle.textContent = 'GENERAL PERSPECTIVE';
+        cardBadge.textContent = `d = ${dStr}`;
+        cardBadge.style.color = '#c084fc';
+        cardBadge.style.background = 'rgba(192, 132, 252, 0.18)';
+        renderLatex('tex-project', `{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\left(\\frac{{\\color{#fbbf24}y}}{{\\color{#38bdf8}x} + ${dStr}}, \\; \\frac{{\\color{#f43f5e}z}}{{\\color{#38bdf8}x} + ${dStr}}\\right)`);
+        renderLatex('tex-reproject', `{\\bf Reproject:}\\; {\\color{#38bdf8}x} = \\frac{${dStr} r^2 + \\sqrt{1 - r^2 + ${dStr}^2 r^2}}{1 - r^2}, \\; ({\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = ({\\color{#38bdf8}x} + ${dStr})({\\color{#4dffc3}u}, {\\color{#4dffc3}v})`);
+        break;
+      }
+
+      case 'hyperpolar':
+        cardTitle.textContent = 'HYPERPOLAR GEODESIC';
+        cardBadge.textContent = 'Equidistant Model';
+        cardBadge.style.color = '#38bdf8';
+        cardBadge.style.background = 'rgba(56, 189, 248, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\operatorname{Hyperpolar}({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z})');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\operatorname{Hyperpolar}^{-1}({\\color{#4dffc3}u}, {\\color{#4dffc3}v})');
+        break;
+
+      case 'hyperbolical':
+        cardTitle.textContent = 'HYPERBOLICAL GRID';
+        cardBadge.textContent = 'Dual Boost Model';
+        cardBadge.style.color = '#fbbf24';
+        cardBadge.style.background = 'rgba(251, 191, 36, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\operatorname{Hyperbolical}({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z})');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\operatorname{Hyperbolical}^{-1}({\\color{#4dffc3}u}, {\\color{#4dffc3}v})');
+        break;
+
+      case 'halfspace':
+        cardTitle.textContent = 'POINCARÉ HALF-SPACE';
+        cardBadge.textContent = 'Upper Half-Plane';
+        cardBadge.style.color = '#f43f5e';
+        cardBadge.style.background = 'rgba(244, 63, 94, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\operatorname{SphereInvert}(\\operatorname{Poincar\\acute{e}}({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}), \\; p_{\\partial}), \\;\\; p_{\\partial} \\in \\partial\\mathbb{D}');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\operatorname{Poincar\\acute{e}}^{-1}(\\operatorname{SphereInvert}^{-1}(({\\color{#4dffc3}u}, {\\color{#4dffc3}v}), \\; p_{\\partial}))');
+        break;
+
+      case 'horospherical':
+        cardTitle.textContent = 'HOROSPHERICAL MODEL';
+        cardBadge.textContent = 'Parabolic Model';
+        cardBadge.style.color = '#c084fc';
+        cardBadge.style.background = 'rgba(192, 132, 252, 0.18)';
+        renderLatex('tex-project', '{\\bf Project:}\\; ({\\color{#4dffc3}u}, {\\color{#4dffc3}v}) = \\operatorname{LogHalfSpace}(\\operatorname{HalfSpace}({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}))');
+        renderLatex('tex-reproject', '{\\bf Reproject:}\\; ({\\color{#38bdf8}x}, {\\color{#fbbf24}y}, {\\color{#f43f5e}z}) = \\operatorname{HalfSpace}^{-1}({\\color{#4dffc3}u}, \\; 2^{\\color{#4dffc3}v})');
+        break;
+    }
+  }
+
+  // Interactive controls
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ? 
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate' : 
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused';
+  }
+
+  function onSpeedInput() {
+    motionSpeed = parseFloat(document.getElementById('slider-speed').value);
+    document.getElementById('val-speed').textContent = motionSpeed.toFixed(1) + 'x';
+  }
+
+  function onDistanceInput() {
+    perspectiveDist = parseFloat(document.getElementById('slider-d').value);
+    document.getElementById('val-d').textContent = perspectiveDist.toFixed(2);
+    updateInfoCard();
+    if (currentProjection === '3drays') {
+      update3DSetup();
+    } else {
+      render2D();
+    }
+  }
+
+  function resetMotion() {
+    motionTime = 0.0;
+    manualOffset = { y: 0, z: 0 };
+    render2D();
+  }
+
+  // Mouse Dragging in 2D View to Steer / Pan in Hyperbolic Space
+  let isDragging2D = false;
+  let dragStart = { x: 0, y: 0 };
+
+  canvas2D.addEventListener('mousedown', e => {
+    isDragging2D = true;
+    dragStart = { x: e.clientX, y: e.clientY };
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!isDragging2D || currentProjection === '3drays') return;
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    dragStart = { x: e.clientX, y: e.clientY };
+
+    manualOffset.y += dx * 0.005;
+    manualOffset.z -= dy * 0.005;
+    render2D();
+  });
+
+  window.addEventListener('mouseup', () => { isDragging2D = false; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key >= '1' && e.key <= '9') {
+      const tabs = ['gans', 'klein', 'poincare', 'perspective', 'hyperpolar', 'hyperbolical', 'halfspace', 'horospherical', '3drays'];
+      setProjection(tabs[parseInt(e.key) - 1]);
+    } else if (e.key.toLowerCase() === 'r') {
+      resetMotion();
+    }
+  });
+
+  // Animation Loop
+  let lastTimestamp = performance.now();
+  function animateLoop(now) {
+    requestAnimationFrame(animateLoop);
+    const dt = (now - lastTimestamp) * 0.001;
+    lastTimestamp = now;
+
+    if (isPlaying) {
+      motionTime += dt * motionSpeed;
+      if (currentProjection === '3drays') {
+        render3DFrame();
+      } else {
+        render2D();
+      }
+    } else if (currentProjection === '3drays') {
+      render3DFrame();
+    }
+  }
+
+  // Initial Execution
+  buildTessellation();
+  resizeCanvases();
+  setProjection('poincare');
+  requestAnimationFrame(animateLoop);
+</script>
+
+</body>
+</html>

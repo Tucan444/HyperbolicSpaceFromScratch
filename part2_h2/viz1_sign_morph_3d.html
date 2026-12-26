@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Metric Morph: Sphere to Hyperboloid — H²</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      text-shadow: none;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+
+    /* Top-Right Minimal Formula Pill */
+    #formula-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 18px;
+      box-shadow: none;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #math-eq {
+      font-size: 16px;
+      color: var(--text-primary);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 10px 20px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-label {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 140px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .val-readout {
+      min-width: 46px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-euclidean);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <div id="header-overlay">
+      <h1 class="title">Sphere to Hyperboloid Morph</h1>
+    </div>
+
+    <div id="formula-card">
+      <span id="stage-badge" style="font-size:12px; font-weight:700; font-family: var(--font-mono); color:var(--math-euclidean);">Sphere S²</span>
+      <div id="math-eq"></div>
+    </div>
+
+    <div id="controls">
+      <div class="ctrl-group">
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Play
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="slider-wrap">
+        <span class="slider-label">Parameter k:</span>
+        <input type="range" id="slider-k" min="-1.0" max="1.0" step="0.01" value="1.0">
+        <span class="val-readout" id="readout-k">+1.00</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-group">
+        <button class="btn" onclick="setK(1.0)">[1] Sphere</button>
+        <button class="btn" onclick="setK(0.0)">[2] Boundary</button>
+        <button class="btn" onclick="setK(-1.0)">[3] Hyperboloid H²</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 3D Scene Initialization
+  const container = document.getElementById('webgl-canvas');
+  const w = container.clientWidth || 1280;
+  const h = container.clientHeight || 720;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+  camera.position.set(3.8, 3.2, 3.2);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(0, 0, 0);
+
+  window.addEventListener('resize', () => {
+    const nw = container.clientWidth;
+    const nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+
+  // Lighting
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+  scene.add(ambLight);
+
+  const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.2);
+  dirLight1.position.set(5, 8, 5);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0xf43f5e, 0.8);
+  dirLight2.position.set(-5, -6, -4);
+  scene.add(dirLight2);
+
+  // Coordinate Axes
+  const axisMatX = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 });
+  const axisMatYZ = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2 });
+  
+  function createAxisLine(p1, p2, mat) {
+    const g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    return new THREE.Line(g, mat);
+  }
+  scene.add(createAxisLine(new THREE.Vector3(-3.5, 0, 0), new THREE.Vector3(3.5, 0, 0), axisMatX));
+  scene.add(createAxisLine(new THREE.Vector3(0, -3.5, 0), new THREE.Vector3(0, 3.5, 0), axisMatYZ));
+  scene.add(createAxisLine(new THREE.Vector3(0, 0, -3.5), new THREE.Vector3(0, 0, 3.5), axisMatYZ));
+
+  // Asymptotic Light Cone: x^2 - (y^2 + z^2) = 0  =>  r = |x|
+  const coneGroup = new THREE.Group();
+  scene.add(coneGroup);
+
+  const coneLines = [];
+  for (let xVal of [-2.4, -1.8, -1.2, 1.2, 1.8, 2.4]) {
+    const pts = [];
+    const r = Math.abs(xVal);
+    for (let j = 0; j <= 64; j++) {
+      const phi = (j / 64) * Math.PI * 2;
+      pts.push(new THREE.Vector3(xVal, r * Math.cos(phi), r * Math.sin(phi)));
+    }
+    const cg = new THREE.BufferGeometry().setFromPoints(pts);
+    const cm = new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 0.1, gapSize: 0.08, transparent: true, opacity: 0.35 });
+    const cl = new THREE.Line(cg, cm);
+    cl.computeLineDistances();
+    coneGroup.add(cl);
+  }
+  // Light cone generator rays
+  for (let a = 0; a < 8; a++) {
+    const phi = (a / 8) * Math.PI * 2;
+    const rayPts = [
+      new THREE.Vector3(-2.6, 2.6 * Math.cos(phi), 2.6 * Math.sin(phi)),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(2.6, 2.6 * Math.cos(phi), 2.6 * Math.sin(phi))
+    ];
+    const rg = new THREE.BufferGeometry().setFromPoints(rayPts);
+    const rm = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.25 });
+    coneGroup.add(new THREE.Line(rg, rm));
+  }
+
+  // Dynamic Morphing Surface: x^2 + k(y^2 + z^2) = 1
+  // We construct two meshes:
+  // For k >= 0: single closed surface (ellipsoid)
+  // For k < 0: two separated sheets (+x and -x)
+  const uSteps = 48;
+  const vSteps = 64;
+
+  const morphGeom = new THREE.BufferGeometry();
+  const maxVerts = (uSteps + 1) * (vSteps + 1) * 2;
+  const posArray = new Float32Array(maxVerts * 3);
+  const indexArray = [];
+
+  // Indices for two grid sheets (sheet 0 and sheet 1)
+  function buildIndices() {
+    indexArray.length = 0;
+    const sheetVerts = (uSteps + 1) * (vSteps + 1);
+    for (let s = 0; s < 2; s++) {
+      const offset = s * sheetVerts;
+      for (let i = 0; i < uSteps; i++) {
+        for (let j = 0; j < vSteps; j++) {
+          const a = offset + i * (vSteps + 1) + j;
+          const b = offset + (i + 1) * (vSteps + 1) + j;
+          const c = offset + (i + 1) * (vSteps + 1) + (j + 1);
+          const d = offset + i * (vSteps + 1) + (j + 1);
+          indexArray.push(a, b, d);
+          indexArray.push(b, c, d);
+        }
+      }
+    }
+  }
+  buildIndices();
+
+  morphGeom.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+  morphGeom.setIndex(indexArray);
+
+  const morphMat = new THREE.MeshPhongMaterial({
+    color: 0x38bdf8,
+    emissive: 0x071b3b,
+    specular: 0x93c5fd,
+    shininess: 40,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const morphMesh = new THREE.Mesh(morphGeom, morphMat);
+  scene.add(morphMesh);
+
+  // Surface wireframe rings (latitude circles)
+  const wireGroup = new THREE.Group();
+  scene.add(wireGroup);
+
+  const ringLines = [];
+  for (let i = 0; i < 18; i++) {
+    const pts = [];
+    for (let j = 0; j <= 64; j++) pts.push(new THREE.Vector3());
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
+    const l = new THREE.Line(g, m);
+    ringLines.push(l);
+    wireGroup.add(l);
+  }
+
+  // Update Geometry based on current parameter k
+  let currentK = 1.0;
+  let isPlaying = true;
+  let animDir = -1;
+
+  function updateSurface(k) {
+    currentK = k;
+    const sheetVerts = (uSteps + 1) * (vSteps + 1);
+
+    if (k >= 0.005) {
+      // Ellipsoid: x in [-1, 1], r_yz = sqrt((1 - x^2) / k)
+      const invSqrtK = 1.0 / Math.sqrt(k);
+      let pIdx = 0;
+
+      // Sheet 0: Full ellipsoid (using u in [-pi/2, pi/2])
+      for (let i = 0; i <= uSteps; i++) {
+        const u = -Math.PI / 2 + (i / uSteps) * Math.PI;
+        const x = Math.sin(u);
+        const r = Math.cos(u) * Math.min(invSqrtK, 4.0); // clamp for visual safety near 0
+
+        for (let j = 0; j <= vSteps; j++) {
+          const v = (j / vSteps) * Math.PI * 2;
+          const y = r * Math.cos(v);
+          const z = r * Math.sin(v);
+          posArray[pIdx++] = x;
+          posArray[pIdx++] = y;
+          posArray[pIdx++] = z;
+        }
+      }
+
+      // Sheet 1: degenerate to center point (invisible)
+      for (let i = 0; i <= uSteps; i++) {
+        for (let j = 0; j <= vSteps; j++) {
+          posArray[pIdx++] = 0;
+          posArray[pIdx++] = 0;
+          posArray[pIdx++] = 0;
+        }
+      }
+
+      // Wire rings on ellipsoid
+      for (let idx = 0; idx < ringLines.length; idx++) {
+        const u = -Math.PI / 2 + ((idx + 1) / (ringLines.length + 1)) * Math.PI;
+        const x = Math.sin(u);
+        const r = Math.cos(u) * Math.min(invSqrtK, 4.0);
+        const pos = ringLines[idx].geometry.attributes.position.array;
+        for (let j = 0; j <= 64; j++) {
+          const phi = (j / 64) * Math.PI * 2;
+          pos[j * 3] = x;
+          pos[j * 3 + 1] = r * Math.cos(phi);
+          pos[j * 3 + 2] = r * Math.sin(phi);
+        }
+        ringLines[idx].geometry.attributes.position.needsUpdate = true;
+        ringLines[idx].visible = true;
+      }
+
+      // Colors: Cyan for Elliptic
+      morphMat.color.setHex(0x38bdf8);
+      morphMat.emissive.setHex(0x071b3b);
+      for (let l of ringLines) l.material.color.setHex(0x38bdf8);
+
+    } else if (Math.abs(k) < 0.005) {
+      // k ~ 0: Flat boundary slabs at x = -1 and x = 1
+      let pIdx = 0;
+      const slabR = 2.8;
+
+      // Sheet 0 at x = +1
+      for (let i = 0; i <= uSteps; i++) {
+        const r = (i / uSteps) * slabR;
+        for (let j = 0; j <= vSteps; j++) {
+          const phi = (j / vSteps) * Math.PI * 2;
+          posArray[pIdx++] = 1.0;
+          posArray[pIdx++] = r * Math.cos(phi);
+          posArray[pIdx++] = r * Math.sin(phi);
+        }
+      }
+
+      // Sheet 1 at x = -1
+      for (let i = 0; i <= uSteps; i++) {
+        const r = (i / uSteps) * slabR;
+        for (let j = 0; j <= vSteps; j++) {
+          const phi = (j / vSteps) * Math.PI * 2;
+          posArray[pIdx++] = -1.0;
+          posArray[pIdx++] = r * Math.cos(phi);
+          posArray[pIdx++] = r * Math.sin(phi);
+        }
+      }
+
+      // Wire rings
+      for (let idx = 0; idx < ringLines.length; idx++) {
+        const isRight = (idx >= ringLines.length / 2);
+        const xVal = isRight ? 1.0 : -1.0;
+        const r = ((idx % (ringLines.length / 2)) + 1) / (ringLines.length / 2) * slabR;
+        const pos = ringLines[idx].geometry.attributes.position.array;
+        for (let j = 0; j <= 64; j++) {
+          const phi = (j / 64) * Math.PI * 2;
+          pos[j * 3] = xVal;
+          pos[j * 3 + 1] = r * Math.cos(phi);
+          pos[j * 3 + 2] = r * Math.sin(phi);
+        }
+        ringLines[idx].geometry.attributes.position.needsUpdate = true;
+        ringLines[idx].visible = true;
+      }
+
+      // Colors: Amber for Degenerate Boundary
+      morphMat.color.setHex(0xfbbf24);
+      morphMat.emissive.setHex(0x2e1a05);
+      for (let l of ringLines) l.material.color.setHex(0xfbbf24);
+
+    } else {
+      // k < -0.005: Two-sheeted Hyperboloid
+      // x^2 - m(y^2 + z^2) = 1  =>  r = sqrt(x^2 - 1) / sqrt(m)
+      const m = -k;
+      const invSqrtM = 1.0 / Math.sqrt(m);
+      const maxU = 1.5; // cosh(1.5) ~ 2.35
+      let pIdx = 0;
+
+      // Sheet 0 (+x sheet)
+      for (let i = 0; i <= uSteps; i++) {
+        const u = (i / uSteps) * maxU;
+        const x = Math.cosh(u);
+        const r = Math.sinh(u) * invSqrtM;
+        for (let j = 0; j <= vSteps; j++) {
+          const phi = (j / vSteps) * Math.PI * 2;
+          posArray[pIdx++] = x;
+          posArray[pIdx++] = r * Math.cos(phi);
+          posArray[pIdx++] = r * Math.sin(phi);
+        }
+      }
+
+      // Sheet 1 (-x sheet)
+      for (let i = 0; i <= uSteps; i++) {
+        const u = (i / uSteps) * maxU;
+        const x = -Math.cosh(u);
+        const r = Math.sinh(u) * invSqrtM;
+        for (let j = 0; j <= vSteps; j++) {
+          const phi = (j / vSteps) * Math.PI * 2;
+          posArray[pIdx++] = x;
+          posArray[pIdx++] = r * Math.cos(phi);
+          posArray[pIdx++] = r * Math.sin(phi);
+        }
+      }
+
+      // Wire rings on both sheets
+      const halfRings = ringLines.length / 2;
+      for (let idx = 0; idx < ringLines.length; idx++) {
+        const isRight = (idx < halfRings);
+        const ringI = (idx % halfRings) + 1;
+        const u = (ringI / (halfRings + 1)) * maxU;
+        const x = (isRight ? 1 : -1) * Math.cosh(u);
+        const r = Math.sinh(u) * invSqrtM;
+        const pos = ringLines[idx].geometry.attributes.position.array;
+        for (let j = 0; j <= 64; j++) {
+          const phi = (j / 64) * Math.PI * 2;
+          pos[j * 3] = x;
+          pos[j * 3 + 1] = r * Math.cos(phi);
+          pos[j * 3 + 2] = r * Math.sin(phi);
+        }
+        ringLines[idx].geometry.attributes.position.needsUpdate = true;
+        ringLines[idx].visible = true;
+      }
+
+      // Colors: Rose/Violet for Hyperbolic
+      morphMat.color.setHex(0xf43f5e);
+      morphMat.emissive.setHex(0x380515);
+      for (let l of ringLines) l.material.color.setHex(0xf43f5e);
+    }
+
+    morphGeom.attributes.position.needsUpdate = true;
+    morphGeom.computeVertexNormals();
+
+    updateMathCard(k);
+    updateConeVisibility();
+  }
+
+  function updateMathCard(k) {
+    const slider = document.getElementById('slider-k');
+    const readout = document.getElementById('readout-k');
+    const stageBadge = document.getElementById('stage-badge');
+    const mathEq = document.getElementById('math-eq');
+
+    slider.value = k;
+    readout.textContent = (k >= 0 ? '+' : '') + k.toFixed(2);
+
+    let kStr = k.toFixed(2);
+
+    if (k > 0.05) {
+      stageBadge.textContent = 'Sphere / Ellipsoid';
+      stageBadge.style.color = '#38bdf8';
+      katex.render(`x^2 + ${kStr}\\,(y^2 + z^2) = 1`, mathEq);
+    } else if (k < -0.05) {
+      stageBadge.textContent = 'Two-Sheeted H²';
+      stageBadge.style.color = '#f43f5e';
+      katex.render(`x^2 - ${Math.abs(k).toFixed(2)}\\,(y^2 + z^2) = 1`, mathEq);
+    } else {
+      stageBadge.textContent = 'Flat Boundary (x = ±1)';
+      stageBadge.style.color = '#fbbf24';
+      katex.render(`x^2 = 1 \\implies x = \\pm 1`, mathEq);
+    }
+  }
+
+  function updateConeVisibility() {
+    coneGroup.visible = (currentK < -0.05);
+  }
+
+  function setK(val) {
+    isPlaying = false;
+    document.getElementById('btn-play').classList.remove('btn-active');
+    document.getElementById('btn-play').innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Play`;
+    updateSurface(val);
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ? 
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause` :
+      `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Play`;
+  }
+
+  document.getElementById('slider-k').addEventListener('input', (e) => {
+    setK(parseFloat(e.target.value));
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') {
+      setK(1.0);
+    } else if (e.key === '2') {
+      setK(0.0);
+    } else if (e.key === '3') {
+      setK(-1.0);
+    }
+  });
+
+  // Initial State
+  updateSurface(1.0);
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    if (isPlaying) {
+      let nextK = currentK + 0.007 * animDir;
+      if (nextK < -1.0) {
+        nextK = -1.0;
+        animDir = 1;
+      } else if (nextK > 1.0) {
+        nextK = 1.0;
+        animDir = -1;
+      }
+      updateSurface(nextK);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Triangles: Angles, Incircle & Trigonometry — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 720px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 25px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Top Right Floating HUD Stats Cards */
+    #hud-panel {
+      position: absolute;
+      top: 20px;
+      right: 26px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      min-width: 250px;
+    }
+    .hud-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 8px 14px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hud-card-header {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-card-body {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hud-card-val {
+      font-size: 16px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+    .hud-card-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    /* Tab Overlay Views (Trig & Paradox) */
+    .tab-overlay-view {
+      position: absolute;
+      top: 112px;
+      left: 26px;
+      right: 26px;
+      bottom: 78px;
+      z-index: 15;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 22px 28px;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      box-shadow: none;
+    }
+    .tab-overlay-view.active {
+      display: flex;
+    }
+
+    /* Math Cards Grid in Tab 2 */
+    .trig-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 10px;
+    }
+    .trig-card {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      border: 1px solid var(--border-default);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .trig-card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--math-euclidean);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .trig-card-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-euclidean) 15%, transparent);
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+    }
+    .proof-math-block {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+      margin: 4px 0;
+      text-align: center;
+      border: 1px solid var(--border-subtle);
+      font-size: 14px;
+    }
+
+    /* Paradox Tab Styles */
+    .paradox-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      margin-top: 10px;
+      align-items: start;
+    }
+    .paradox-card {
+      background: var(--surface-glass);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      border: 1px solid var(--border-default);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .paradox-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      margin-top: 6px;
+    }
+    .paradox-table th {
+      background: var(--surface-card);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .paradox-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .paradox-table tr:hover td {
+      background: color-mix(in srgb, var(--math-euclidean) 8%, transparent);
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 6px 16px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 5px 14px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-card);
+    }
+    .tab-btn.active {
+      color: var(--math-euclidean);
+      background: color-mix(in srgb, var(--math-euclidean) 12%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      box-shadow: none;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn.active-toggle {
+      background: color-mix(in srgb, var(--math-dual) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-dual) 50%, transparent);
+      color: var(--math-hyperbolic);
+    }
+    .btn.active-cyan {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .btn.active-purple {
+      background: color-mix(in srgb, var(--math-complex) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-complex) 50%, transparent);
+      color: var(--math-complex);
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="main-canvas"></canvas>
+
+    <!-- Header Overlay -->
+    <div id="header-overlay">
+      <div class="badge">Chapter 2: ℍ² • Hyperbolic Triangles</div>
+      <h1>Hyperbolic Triangles & Trigonometry</h1>
+    </div>
+
+    <!-- HUD Stats Panel (Tab 1) -->
+    <div id="hud-panel">
+      <!-- Angle Sum Card -->
+      <div class="hud-card">
+        <div class="hud-card-header">
+          <span>Angle Sum (Σ = α + β + γ)</span>
+        </div>
+        <div class="hud-card-body">
+          <span class="hud-card-val" id="hud-angle-sum" style="color:var(--math-null);">112.5°</span>
+        </div>
+      </div>
+
+      <!-- Area Defect Card -->
+      <div class="hud-card">
+        <div class="hud-card-header">
+          <span>Hyperbolic Area (π − Σ)</span>
+        </div>
+        <div class="hud-card-body">
+          <span class="hud-card-val" id="hud-area-val" style="color:var(--math-euclidean);">1.178</span>
+        </div>
+      </div>
+
+      <!-- Incircle Card -->
+      <div class="hud-card">
+        <div class="hud-card-header">
+          <span style="color:var(--math-dual);">Inscribed Circle</span>
+        </div>
+        <div class="hud-card-body">
+          <span class="hud-card-val" id="hud-inradius-val" style="color:var(--math-dual);">0.412</span>
+        </div>
+      </div>
+
+      <!-- Circumcircle Card -->
+      <div class="hud-card">
+        <div class="hud-card-header">
+          <span style="color:var(--math-euclidean);">Circumscribed Circle</span>
+          <span id="hud-circum-status-badge" style="color:var(--math-euclidean); font-family: var(--font-mono);">Exists</span>
+        </div>
+        <div class="hud-card-body">
+          <span class="hud-card-val" id="hud-circum-val" style="color:var(--math-euclidean); font-size:13.5px;">R = 0.941</span>
+        </div>
+      </div>
+
+      <!-- Sides Length Card -->
+      <div class="hud-card">
+        <div class="hud-card-header">
+          <span>Side Lengths</span>
+        </div>
+        <div class="hud-card-body" style="font-family: var(--font-mono); font-size:12px; color:var(--text-secondary);">
+          <span>a = <span id="hud-side-a" style="color:var(--math-spacelike);">1.42</span></span>
+          <span>b = <span id="hud-side-b" style="color:var(--math-dual);">1.58</span></span>
+          <span>c = <span id="hud-side-c" style="color:var(--math-euclidean);">1.85</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2 Overlay: Hyperbolic Trigonometry -->
+    <div id="tab-view-trig" class="tab-overlay-view">
+      <div style="font-size: 16px; font-weight: 700; color: var(--math-euclidean); margin-bottom: 4px;">
+        Hyperbolic Trigonometric Laws & The Pythagorean Theorem
+      </div>
+
+      <div class="trig-grid">
+        <!-- Pythagorean Theorem -->
+        <div class="trig-card">
+          <div class="trig-card-title">
+            <span>Hyperbolic Pythagoras</span>
+            <span class="trig-card-badge" id="badge-pythag-gamma"></span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-secondary);">For any right-angled triangle with hypotenuse <span id="lbl-hyp-c"></span>:</div>
+          <div class="proof-math-block" id="math-pythagoras"></div>
+        </div>
+
+        <!-- Law of Sines -->
+        <div class="trig-card">
+          <div class="trig-card-title">
+            <span>Hyperbolic Law of Sines</span>
+            <span class="trig-card-badge">All Triangles</span>
+          </div>
+          <div class="proof-math-block" id="math-law-sines"></div>
+        </div>
+
+        <!-- Law of Cosines I -->
+        <div class="trig-card">
+          <div class="trig-card-title">
+            <span>Law of Cosines I (Sides)</span>
+            <span class="trig-card-badge">Sides to Angle</span>
+          </div>
+          <div class="proof-math-block" id="math-law-cos-sides"></div>
+        </div>
+
+        <!-- Law of Cosines II -->
+        <div class="trig-card">
+          <div class="trig-card-title">
+            <span>Law of Cosines II (Angles)</span>
+            <span class="trig-card-badge">Unique to H²</span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-secondary);">Angles uniquely determine the side lengths:</div>
+          <div class="proof-math-block" id="math-law-cos-angles"></div>
+        </div>
+
+        <!-- Gauss-Bonnet Area Defect -->
+        <div class="trig-card">
+          <div class="trig-card-title">
+            <span>Gauss-Bonnet Area Defect</span>
+            <span class="trig-card-badge">Area Formula</span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-secondary);">Area is strictly proportional to the angular defect from 180°:</div>
+          <div class="proof-math-block" id="math-gauss-bonnet"></div>
+          <div style="font-size: 11.5px; color: var(--text-muted); line-height: 1.45;">
+            • Maximum possible area of any triangle is <span id="lbl-max-area-pi"></span>.
+          </div>
+        </div>
+
+        <!-- Inradius Formula -->
+      </div>
+    </div>
+
+    <!-- Tab 3 Overlay: Circumcircle Paradox -->
+    <div id="tab-view-circum" class="tab-overlay-view">
+      <div style="font-size: 16px; font-weight: 700; color: var(--math-null); margin-bottom: 4px;">
+        The Incircle vs. Circumcircle Paradox in H²
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
+        Why does every hyperbolic triangle have an <strong>inscribed circle</strong>, while a <strong>circumscribed circle</strong> often does not exist?
+      </p>
+
+      <div class="paradox-grid">
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="paradox-card" style="border-left: 3px solid var(--math-dual);">
+            <div style="font-size: 14px; font-weight: 700; color: var(--math-dual);">1. The Inscribed Circle Always Exists</div>
+            <div style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
+              The internal angle rays originate at the vertices and enter the interior of the triangle. Because the interior is a convex region in H², they <strong>must intersect at a unique common point I (incenter)</strong>. The distance from I to all three geodesic edges is equal to <span id="lbl-pdx-rin" style="color:var(--math-dual);"></span>.
+            </div>
+          </div>
+
+          <div class="paradox-card" style="border-left: 3px solid var(--math-euclidean);">
+            <div style="font-size: 14px; font-weight: 700; color: var(--math-euclidean);">2. Why Circumcircles Can Fail in ℍ²</div>
+            <div style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
+              In Euclidean geometry, perpendicular bisectors must cross unless parallel. But in hyperbolic geometry, lines can be <strong>ultraparallel</strong> (diverging away from each other):
+              <div id="math-circum-cases" style="margin: 8px 0; text-align: center;"></div>
+              • <strong>Bisectors meet inside ℍ²:</strong> Center is inside the disk → <strong>True Circumcircle</strong>.<br>
+              • <strong>Bisectors parallel (meet at ∂𝔻):</strong> Radius is infinite → <strong>Horocycle</strong>.<br>
+              • <strong>Bisectors ultraparallel (diverge):</strong> Curve exits the disk → <strong>Equidistant Hypercycle (No Circumcircle!)</strong>.
+            </div>
+          </div>
+        </div>
+
+        <div class="paradox-card">
+          <div style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Euclidean vs. Hyperbolic Triangles</div>
+          <table class="paradox-table">
+            <thead>
+              <tr>
+                <th>Property</th>
+                <th>Flat Euclidean (E²)</th>
+                <th>Hyperbolic (H²)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Angle Sum (Σ)</td>
+                <td>Exactly 180° (π)</td>
+                <td style="color:var(--math-null);font-weight:700;">Always &lt; 180°</td>
+              </tr>
+              <tr>
+                <td>Similar Triangles</td>
+                <td>Infinite scales (AAA)</td>
+                <td style="color:var(--math-euclidean);font-weight:700;">None (AAA = Congruence)</td>
+              </tr>
+              <tr>
+                <td>Incircle</td>
+                <td>Always exists</td>
+                <td style="color:var(--math-dual);font-weight:700;">Always exists</td>
+              </tr>
+              <tr>
+                <td>Circumcircle</td>
+                <td>Always exists</td>
+                <td style="color:var(--math-spacelike);font-weight:700;">Only if Σ is large enough!</td>
+              </tr>
+              <tr>
+                <td>Max Area</td>
+                <td>Unbounded (∞)</td>
+                <td style="color:var(--math-euclidean);font-weight:700;">Strictly π ≈ 3.14159</td>
+              </tr>
+              <tr>
+                <td>Pythagoras (γ=90°)</td>
+                <td>c² = a² + b²</td>
+                <td style="color:var(--math-complex);font-weight:700;">cosh c = cosh a · cosh b</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
+            Try the <strong>"No Circumcircle"</strong> preset in Tab 1 to see the perpendicular bisectors diverge into ultraparallel lines!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Bottom Controls Panel -->
+    <div id="controls-panel">
+      <!-- Row 1: Tab Selectors -->
+      <div class="tabs-row">
+        <button class="tab-btn active" id="tab-btn-geom" onclick="switchTab('geom')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 22 22 22"></polygon></svg>
+          Interactive Triangle & Circles
+        </button>
+        <button class="tab-btn" id="tab-btn-trig" onclick="switchTab('trig')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          Hyperbolic Trigonometry
+        </button>
+      </div>
+
+      <!-- Row 2: Tooling & Presets -->
+      <div class="tools-row" id="tools-row">
+        <span style="font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase;">Presets:</span>
+        <button class="btn" onclick="loadPreset('equilateral')">Equilateral</button>
+        <button class="btn" onclick="loadPreset('rightAngled')">Right-Angled (90°)</button>
+        <button class="btn" onclick="loadPreset('noCircumcircle')">No Circumcircle</button>
+
+        <div class="divider"></div>
+
+        <button class="btn active-cyan" id="btn-circumcircle" onclick="toggleCircumcircle()">Circumcircle: ON</button>
+        <button class="btn" id="btn-motion" onclick="toggleMotion()">Auto Motion: OFF (Space)</button>
+        <button class="btn" onclick="resetTriangle()">Reset</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // Canvas & Environment Setup
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+
+  let dpr = window.devicePixelRatio || 1;
+  let canvasW = 0, canvasH = 0;
+  let diskCx = 0, diskCy = 0, diskRadius = 0;
+
+  // State
+  let activeTab = 'geom';
+  let showIncircle = true;
+  let showCircumcircle = true;
+  let isAutoMotion = false;
+  let animTime = 0;
+
+  // Triangle Vertices in Poincare Disk coordinates (u, v) with u^2 + v^2 < 1
+  let vertices = [
+    { id: 'A', u: -0.38, v: -0.28, baseU: -0.38, baseV: -0.28, phase: 0.0, speed: 0.7 },
+    { id: 'B', u: 0.42,  v: -0.25, baseU: 0.42,  baseV: -0.25, phase: 2.1, speed: 0.6 },
+    { id: 'C', u: 0.05,  v: 0.48,  baseU: 0.05,  baseV: 0.48,  phase: 4.3, speed: 0.8 }
+  ];
+
+  // Dragging interaction
+  let draggingIdx = -1;
+  let hoveredIdx = -1;
+
+  // Geometrical calculations cache
+  let geomState = {
+    sides: { a: 0, b: 0, c: 0 },
+    angles: { alpha: 0, beta: 0, gamma: 0 },
+    angleSumDeg: 0,
+    area: 0,
+    inradius: 0,
+    incenterDisk: { u: 0, v: 0 },
+    inEuclidCircle: { cx: 0, cy: 0, r: 0 },
+    circumState: 'none', // 'circle', 'horocycle', 'hypercycle'
+    circumcenterDisk: { u: 0, v: 0 },
+    circumradius: 0,
+    circumEuclidCircle: { cx: 0, cy: 0, r: 0 },
+    cosSum: 0
+  };
+
+  // Convert Poincare Disk (u, v) to Hyperboloid coordinates [x0, x1, x2]
+  function diskToHyperboloid(u, v) {
+    const r2 = u * u + v * v;
+    const denom = Math.max(1e-7, 1 - r2);
+    return [
+      (1 + r2) / denom,
+      (2 * u) / denom,
+      (2 * v) / denom
+    ];
+  }
+
+  // Convert Hyperboloid coordinates [x0, x1, x2] to Poincare Disk (u, v)
+  function hyperboloidToDisk(x0, x1, x2) {
+    const denom = Math.max(1e-7, 1 + x0);
+    return { u: x1 / denom, v: x2 / denom };
+  }
+
+  // Hyperbolic Inner Product: <X, Y>_H = -x0*y0 + x1*y1 + x2*y2
+  function dotH(X, Y) {
+    return -X[0] * Y[0] + X[1] * Y[1] + X[2] * Y[2];
+  }
+
+  // Lorentz Cross Product: V1 x_L V2
+  function crossL(A, B) {
+    return [
+      -(A[1] * B[2] - A[2] * B[1]),
+      A[2] * B[0] - A[0] * B[2],
+      A[0] * B[1] - A[1] * B[0]
+    ];
+  }
+
+  // Hyperbolic distance between two Poincare disk points
+  function distH(p1, p2) {
+    const X = diskToHyperboloid(p1.u, p1.v);
+    const Y = diskToHyperboloid(p2.u, p2.v);
+    const val = Math.max(1.0, -dotH(X, Y));
+    return Math.acosh(val);
+  }
+
+  // Convert a hyperbolic circle (centerDisk, rH) to Euclidean circle in Poincare Disk
+  function hyperbolicCircleToEuclidean(centerDisk, rH) {
+    const u = centerDisk.u, v = centerDisk.v;
+    const d0 = Math.hypot(u, v);
+    if (d0 < 1e-8) {
+      const Reuc = Math.tanh(rH / 2);
+      return { cx: 0, cy: 0, r: Reuc };
+    }
+    const dCenter = 2 * Math.atanh(Math.min(0.9999, d0));
+    const dNear = dCenter - rH;
+    const dFar = dCenter + rH;
+    const rhoNear = Math.tanh(dNear / 2);
+    const rhoFar = Math.tanh(dFar / 2);
+    const Reuc = (rhoFar - rhoNear) / 2;
+    const distEuclidCenter = (rhoFar + rhoNear) / 2;
+    const scale = distEuclidCenter / d0;
+    return { cx: u * scale, cy: v * scale, r: Math.abs(Reuc) };
+  }
+
+  // Full calculation of triangle geometry
+  function computeGeometry() {
+    const A_hyp = diskToHyperboloid(vertices[0].u, vertices[0].v);
+    const B_hyp = diskToHyperboloid(vertices[1].u, vertices[1].v);
+    const C_hyp = diskToHyperboloid(vertices[2].u, vertices[2].v);
+
+    // Side lengths: a = d(B,C), b = d(A,C), c = d(A,B)
+    const a = Math.acosh(Math.max(1.0, -dotH(B_hyp, C_hyp)));
+    const b = Math.acosh(Math.max(1.0, -dotH(A_hyp, C_hyp)));
+    const c = Math.acosh(Math.max(1.0, -dotH(A_hyp, B_hyp)));
+    geomState.sides = { a, b, c };
+
+    // Angles using Hyperbolic Law of Cosines I:
+    // cos(alpha) = (cosh b cosh c - cosh a) / (sinh b sinh c)
+    function calcAngle(sideOpp, sideAdj1, sideAdj2) {
+      const num = Math.cosh(sideAdj1) * Math.cosh(sideAdj2) - Math.cosh(sideOpp);
+      const den = Math.sinh(sideAdj1) * Math.sinh(sideAdj2);
+      if (den < 1e-8) return Math.PI / 3;
+      const cosVal = Math.max(-1.0, Math.min(1.0, num / den));
+      return Math.acos(cosVal);
+    }
+
+    const alpha = calcAngle(a, b, c);
+    const beta = calcAngle(b, a, c);
+    const gamma = calcAngle(c, a, b);
+    geomState.angles = { alpha, beta, gamma };
+
+    const angleSum = alpha + beta + gamma;
+    geomState.angleSumDeg = (angleSum * 180 / Math.PI);
+    geomState.area = Math.max(0, Math.PI - angleSum);
+
+    // Inradius and Incenter:
+    // Semiperimeter s = (a + b + c) / 2
+    const s = (a + b + c) / 2;
+    const tanhRinSq = (Math.sinh(s - a) * Math.sinh(s - b) * Math.sinh(s - c)) / Math.max(1e-8, Math.sinh(s));
+    const tanhRin = Math.sqrt(Math.max(0, tanhRinSq));
+    const rIn = Math.atanh(Math.min(0.9999, tanhRin));
+    geomState.inradius = rIn;
+
+    // Incenter in hyperboloid model: linear combination weighted by sinh(a), sinh(b), sinh(c)
+    const sa = Math.sinh(a), sb = Math.sinh(b), sc = Math.sinh(c);
+    const I_unnorm = [
+      sa * A_hyp[0] + sb * B_hyp[0] + sc * C_hyp[0],
+      sa * A_hyp[1] + sb * B_hyp[1] + sc * C_hyp[1],
+      sa * A_hyp[2] + sb * B_hyp[2] + sc * C_hyp[2]
+    ];
+    const normI_sq = -dotH(I_unnorm, I_unnorm);
+    if (normI_sq > 1e-8) {
+      const normI = Math.sqrt(normI_sq);
+      const I_hyp = [I_unnorm[0] / normI, I_unnorm[1] / normI, I_unnorm[2] / normI];
+      geomState.incenterDisk = hyperboloidToDisk(I_hyp[0], I_hyp[1], I_hyp[2]);
+      geomState.inEuclidCircle = hyperbolicCircleToEuclidean(geomState.incenterDisk, rIn);
+    }
+
+    // Circumscribed Circle via 3 vertices in Poincare Disk:
+    const pA = vertices[0], pB = vertices[1], pC = vertices[2];
+    const D = 2 * (pA.u * (pB.v - pC.v) + pB.u * (pC.v - pA.v) + pC.u * (pA.v - pB.v));
+    geomState.cosSum = Math.cos(alpha) + Math.cos(beta) + Math.cos(gamma);
+
+    if (Math.abs(D) > 1e-7) {
+      const sqA = pA.u * pA.u + pA.v * pA.v;
+      const sqB = pB.u * pB.u + pB.v * pB.v;
+      const sqC = pC.u * pC.u + pC.v * pC.v;
+
+      const ecx = (sqA * (pB.v - pC.v) + sqB * (pC.v - pA.v) + sqC * (pA.v - pB.v)) / D;
+      const ecy = (sqA * (pC.u - pB.u) + sqB * (pA.u - pC.u) + sqC * (pB.u - pA.u)) / D;
+      const er = Math.hypot(pA.u - ecx, pA.v - ecy);
+
+      geomState.circumEuclidCircle = { cx: ecx, cy: ecy, r: er };
+
+      const dCenter = Math.hypot(ecx, ecy);
+      const dMax = dCenter + er;
+
+      if (dMax < 0.999) {
+        // Circle is strictly inside Poincaré disk -> True Hyperbolic Circle!
+        geomState.circumState = 'circle';
+
+        // Compute hyperbolic center and radius:
+        const rhoNear = Math.max(-0.999, dCenter - er);
+        const rhoFar = Math.min(0.999, dCenter + er);
+        const dNear = 2 * Math.atanh(rhoNear);
+        const dFar = 2 * Math.atanh(rhoFar);
+
+        const rH = (dFar - dNear) / 2;
+        const dCenterH = (dNear + dFar) / 2;
+        const rhoO = Math.tanh(dCenterH / 2);
+
+        if (dCenter > 1e-8) {
+          geomState.circumcenterDisk = {
+            u: rhoO * (ecx / dCenter),
+            v: rhoO * (ecy / dCenter)
+          };
+        } else {
+          geomState.circumcenterDisk = { u: 0, v: 0 };
+        }
+        geomState.circumradius = rH;
+      } else if (Math.abs(dMax - 1.0) <= 0.005) {
+        geomState.circumState = 'horocycle';
+        geomState.circumradius = Infinity;
+      } else {
+        geomState.circumState = 'none';
+        geomState.circumradius = 0;
+      }
+    } else {
+      geomState.circumState = 'none';
+      geomState.circumradius = 0;
+    }
+
+    updateHUD();
+  }
+
+  // Update Top Right HUD values
+  function updateHUD() {
+    const { angleSumDeg, area, inradius, circumState, circumradius, sides, cosSum } = geomState;
+    document.getElementById('hud-angle-sum').textContent = angleSumDeg.toFixed(1) + '°';
+    document.getElementById('hud-area-val').textContent = area.toFixed(3);
+
+    document.getElementById('hud-inradius-val').textContent = inradius.toFixed(3);
+
+    const circumBadge = document.getElementById('hud-circum-status-badge');
+    const circumVal = document.getElementById('hud-circum-val');
+
+    if (circumState === 'circle') {
+      circumBadge.textContent = 'Exists';
+      circumBadge.style.color = '#38bdf8';
+      circumVal.textContent = 'R = ' + circumradius.toFixed(3);
+      circumVal.style.color = '#38bdf8';
+    } else if (circumState === 'horocycle') {
+      circumBadge.textContent = 'Horocycle';
+      circumBadge.style.color = '#fbbf24';
+      circumVal.textContent = 'Radius = ∞';
+      circumVal.style.color = '#fbbf24';
+    } else {
+      circumBadge.textContent = 'Does Not Exist';
+      circumBadge.style.color = '#f43f5e';
+      circumVal.textContent = 'No Circumcircle';
+      circumVal.style.color = '#f43f5e';
+    }
+
+    document.getElementById('hud-side-a').textContent = sides.a.toFixed(2);
+    document.getElementById('hud-side-b').textContent = sides.b.toFixed(2);
+    document.getElementById('hud-side-c').textContent = sides.c.toFixed(2);
+  }
+
+  // Sample points along hyperbolic geodesic in Poincare Disk
+  function getGeodesicPoints(p1, p2, numPoints = 30) {
+    const x1 = p1.u, y1 = p1.v;
+    const x2 = p2.u, y2 = p2.v;
+    const cross = x1 * y2 - x2 * y1;
+
+    // If points are nearly collinear with origin, straight line
+    if (Math.abs(cross) < 1e-5) {
+      const pts = [];
+      for (let i = 0; i <= numPoints; i++) {
+        const t = i / numPoints;
+        pts.push({ u: x1 + t * (x2 - x1), v: y1 + t * (y2 - y1) });
+      }
+      return pts;
+    }
+
+    // Otherwise, circle orthogonal to unit circle passing through p1, p2 and inversion of p1
+    const d1sq = x1 * x1 + y1 * y1;
+    const invX = x1 / d1sq, invY = y1 / d1sq;
+    const D = 2 * (x1 * (y2 - invY) + x2 * (invY - y1) + invX * (y1 - y2));
+    if (Math.abs(D) < 1e-6) {
+      const pts = [];
+      for (let i = 0; i <= numPoints; i++) {
+        const t = i / numPoints;
+        pts.push({ u: x1 + t * (x2 - x1), v: y1 + t * (y2 - y1) });
+      }
+      return pts;
+    }
+
+    const p1Sq = x1 * x1 + y1 * y1;
+    const p2Sq = x2 * x2 + y2 * y2;
+    const invSq = invX * invX + invY * invY;
+
+    const ox = (p1Sq * (y2 - invY) + p2Sq * (invY - y1) + invSq * (y1 - y2)) / D;
+    const oy = (p1Sq * (invX - x2) + p2Sq * (x1 - invX) + invSq * (x2 - x1)) / D;
+    const radius = Math.hypot(x1 - ox, y1 - oy);
+
+    let ang1 = Math.atan2(y1 - oy, x1 - ox);
+    let ang2 = Math.atan2(y2 - oy, x2 - ox);
+
+    let diff = ang2 - ang1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+
+    // Check if the short arc is inside the unit disk
+    const midAng = ang1 + diff / 2;
+    const midX = ox + radius * Math.cos(midAng);
+    const midY = oy + radius * Math.sin(midAng);
+
+    if (midX * midX + midY * midY > 1.0001) {
+      // Reflex arc
+      if (diff > 0) diff -= 2 * Math.PI;
+      else diff += 2 * Math.PI;
+    }
+
+    const pts = [];
+    for (let i = 0; i <= numPoints; i++) {
+      const t = i / numPoints;
+      const a = ang1 + t * diff;
+      pts.push({
+        u: ox + radius * Math.cos(a),
+        v: oy + radius * Math.sin(a)
+      });
+    }
+    return pts;
+  }
+
+  // Draw full geodesic line spanning to boundary
+  function drawInfiniteGeodesic(ctx, p1, p2, color, isDashed = false) {
+    const x1 = p1.u, y1 = p1.v;
+    const x2 = p2.u, y2 = p2.v;
+    const cross = x1 * y2 - x2 * y1;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5 * dpr;
+    if (isDashed) ctx.setLineDash([4 * dpr, 4 * dpr]);
+
+    if (Math.abs(cross) < 1e-5) {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 1e-5) { ctx.restore(); return; }
+      const dx = (x2 - x1) / len, dy = (y2 - y1) / len;
+      ctx.beginPath();
+      ctx.moveTo(diskCx - dx * diskRadius, diskCy - dy * diskRadius);
+      ctx.lineTo(diskCx + dx * diskRadius, diskCy + dy * diskRadius);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const d1sq = x1 * x1 + y1 * y1;
+    const invX = x1 / d1sq, invY = y1 / d1sq;
+    const D = 2 * (x1 * (y2 - invY) + x2 * (invY - y1) + invX * (y1 - y2));
+    if (Math.abs(D) < 1e-6) { ctx.restore(); return; }
+
+    const p1Sq = x1 * x1 + y1 * y1;
+    const p2Sq = x2 * x2 + y2 * y2;
+    const invSq = invX * invX + invY * invY;
+
+    const ox = (p1Sq * (y2 - invY) + p2Sq * (invY - y1) + invSq * (y1 - y2)) / D;
+    const oy = (p1Sq * (invX - x2) + p2Sq * (x1 - invX) + invSq * (x2 - x1)) / D;
+    const radius = Math.hypot(x1 - ox, y1 - oy);
+
+    // Intersect circle (ox, oy, radius) with unit circle (0, 0, 1)
+    const dO = Math.hypot(ox, oy);
+    if (dO < 1e-6) { ctx.restore(); return; }
+    // Chord distance: x = (dO^2 + 1 - radius^2) / (2 * dO)
+    const chordDist = (dO * dO + 1 - radius * radius) / (2 * dO);
+    if (Math.abs(chordDist) > 1.0) { ctx.restore(); return; }
+    const hChord = Math.sqrt(Math.max(0, 1 - chordDist * chordDist));
+    const ux = ox / dO, uy = oy / dO;
+    const px = -uy, py = ux;
+
+    const int1 = { u: ux * chordDist + px * hChord, v: uy * chordDist + py * hChord };
+    const int2 = { u: ux * chordDist - px * hChord, v: uy * chordDist - py * hChord };
+
+    const pts = getGeodesicPoints(int1, int2, 35);
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const cx = diskCx + p.u * diskRadius;
+      const cy = diskCy + p.v * diskRadius;
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw angle arc sector at vertex
+  function drawAngleArc(ctx, vertex, pNext, pPrev, angleRad, label, color) {
+    const ptsNext = getGeodesicPoints(vertex, pNext, 12);
+    const ptsPrev = getGeodesicPoints(vertex, pPrev, 12);
+
+    const vNext = { u: ptsNext[1].u - vertex.u, v: ptsNext[1].v - vertex.v };
+    const vPrev = { u: ptsPrev[1].u - vertex.u, v: ptsPrev[1].v - vertex.v };
+
+    let angNext = Math.atan2(vNext.v, vNext.u);
+    let angPrev = Math.atan2(vPrev.v, vPrev.u);
+
+    let diff = angNext - angPrev;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+
+    const vx = diskCx + vertex.u * diskRadius;
+    const vy = diskCy + vertex.v * diskRadius;
+    const arcR = 24 * dpr;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(vx, vy);
+    ctx.arc(vx, vy, arcR, angPrev, angPrev + diff, diff < 0);
+    ctx.closePath();
+    ctx.fillStyle = color.replace('1)', '0.18)');
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8 * dpr;
+    ctx.stroke();
+
+    // Label position along bisector
+    const bisectAng = angPrev + diff / 2;
+    const labelR = arcR + 16 * dpr;
+    const lx = vx + Math.cos(bisectAng) * labelR;
+    const ly = vy + Math.sin(bisectAng) * labelR;
+
+    ctx.fillStyle = color;
+    ctx.font = `600 ${11.5 * dpr}px 'JetBrains Mono', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${label}=${(angleRad * 180 / Math.PI).toFixed(0)}°`, lx, ly);
+
+    ctx.restore();
+  }
+
+  // Main Render Loop
+  function render() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    // Draw Subtle Background Ambient Glow
+    const bgGrad = ctx.createRadialGradient(diskCx, diskCy, diskRadius * 0.1, diskCx, diskCy, diskRadius * 1.3);
+    bgGrad.addColorStop(0, 'rgba(30, 58, 138, 0.14)');
+    bgGrad.addColorStop(0.7, 'rgba(15, 23, 42, 0.05)');
+    bgGrad.addColorStop(1, 'rgba(3, 7, 18, 0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // 1. Draw Poincaré Disk Background & Boundary
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(diskCx, diskCy, diskRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(10, 18, 36, 0.65)';
+    ctx.fill();
+
+    // Boundary circle glow
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 18 * dpr;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2.5 * dpr;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle Boundary Ticks
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1 * dpr;
+    for (let i = 0; i < 36; i++) {
+      const th = (i * 10) * Math.PI / 180;
+      const rInner = diskRadius - 4 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(diskCx + Math.cos(th) * rInner, diskCy + Math.sin(th) * rInner);
+      ctx.lineTo(diskCx + Math.cos(th) * diskRadius, diskCy + Math.sin(th) * diskRadius);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Sample geodesic points for the three edges
+    const ptsAB = getGeodesicPoints(vertices[0], vertices[1], 28);
+    const ptsBC = getGeodesicPoints(vertices[1], vertices[2], 28);
+    const ptsCA = getGeodesicPoints(vertices[2], vertices[0], 28);
+
+    // 2. Fill Hyperbolic Triangle
+    ctx.save();
+    ctx.beginPath();
+    ptsAB.forEach((p, i) => {
+      const x = diskCx + p.u * diskRadius, y = diskCy + p.v * diskRadius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ptsBC.slice(1).forEach(p => ctx.lineTo(diskCx + p.u * diskRadius, diskCy + p.v * diskRadius));
+    ptsCA.slice(1).forEach(p => ctx.lineTo(diskCx + p.u * diskRadius, diskCy + p.v * diskRadius));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Inscribed Circle (Incircle)
+    if (showIncircle && geomState.inEuclidCircle.r > 0) {
+      const { cx: icx, cy: icy, r: ir } = geomState.inEuclidCircle;
+      const eCx = diskCx + icx * diskRadius;
+      const eCy = diskCy + icy * diskRadius;
+      const eR = ir * diskRadius;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(eCx, eCy, eR, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2 * dpr;
+      ctx.stroke();
+
+      // Incenter point
+      ctx.beginPath();
+      ctx.arc(eCx, eCy, 4.5 * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = '#4ade80';
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.fill();
+
+      ctx.fillStyle = '#4dffc3';
+      ctx.font = `700 ${11 * dpr}px 'JetBrains Mono', monospace`;
+      ctx.textAlign = 'left';
+      ctx.fillText('I (Incenter)', eCx + 7 * dpr, eCy - 7 * dpr);
+      ctx.restore();
+    }
+
+    // 4. Circumcircle (if exists and enabled)
+    if (showCircumcircle) {
+      if (geomState.circumState === 'circle') {
+        const { cx: ocx, cy: ocy, r: orad } = geomState.circumEuclidCircle;
+        const eCx = diskCx + ocx * diskRadius;
+        const eCy = diskCy + ocy * diskRadius;
+        const eR = orad * diskRadius;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(eCx, eCy, eR, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2 * dpr;
+        ctx.setLineDash([6 * dpr, 4 * dpr]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // True Hyperbolic Circumcenter point O
+        const oDisk = geomState.circumcenterDisk;
+        const ox = diskCx + oDisk.u * diskRadius;
+        const oy = diskCy + oDisk.v * diskRadius;
+
+        ctx.beginPath();
+        ctx.arc(ox, oy, 4.5 * dpr, 0, 2 * Math.PI);
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 8 * dpr;
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `700 ${11 * dpr}px 'JetBrains Mono', monospace`;
+        ctx.textAlign = 'left';
+        ctx.fillText('O (Circumcenter)', ox + 7 * dpr, oy - 7 * dpr);
+        ctx.restore();
+      } else {
+        // Draw the equidistant hypercycle arc through the vertices (clipped inside the disk)
+        const { cx: ocx, cy: ocy, r: orad } = geomState.circumEuclidCircle;
+        if (orad > 0 && Math.abs(orad) < 100) {
+          ctx.save();
+          // Clip to Poincaré disk interior
+          ctx.beginPath();
+          ctx.arc(diskCx, diskCy, diskRadius - 1 * dpr, 0, 2 * Math.PI);
+          ctx.clip();
+
+          ctx.beginPath();
+          ctx.arc(diskCx + ocx * diskRadius, diskCy + ocy * diskRadius, orad * diskRadius, 0, 2 * Math.PI);
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+          ctx.lineWidth = 2 * dpr;
+          ctx.setLineDash([5 * dpr, 5 * dpr]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 6. Draw Geodesic Edges
+    function drawEdge(pts, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.8 * dpr;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = diskCx + p.u * diskRadius, y = diskCy + p.v * diskRadius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawEdge(ptsAB, '#38bdf8'); // edge c
+    drawEdge(ptsBC, '#f43f5e'); // edge a
+    drawEdge(ptsCA, '#4ade80'); // edge b
+
+    // 7. Side Midpoint Labels (a, b, c)
+    function drawEdgeLabel(pts, text, color) {
+      const midIdx = Math.floor(pts.length / 2);
+      const mid = pts[midIdx];
+      const mx = diskCx + mid.u * diskRadius;
+      const my = diskCy + mid.v * diskRadius;
+
+      ctx.save();
+      ctx.font = `700 ${12 * dpr}px 'JetBrains Mono', monospace`;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Label pill
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(mx - 10 * dpr, my - 9 * dpr, 20 * dpr, 18 * dpr, 4 * dpr);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1 * dpr;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillText(text, mx, my);
+      ctx.restore();
+    }
+
+    drawEdgeLabel(ptsBC, 'a', '#f43f5e');
+    drawEdgeLabel(ptsCA, 'b', '#4ade80');
+    drawEdgeLabel(ptsAB, 'c', '#38bdf8');
+
+    // 8. Draw Angle Sectors & Labels at Vertices
+    drawAngleArc(ctx, vertices[0], vertices[1], vertices[2], geomState.angles.alpha, 'α', 'rgba(245, 158, 11, 1)');
+    drawAngleArc(ctx, vertices[1], vertices[2], vertices[0], geomState.angles.beta, 'β', 'rgba(168, 85, 247, 1)');
+    drawAngleArc(ctx, vertices[2], vertices[0], vertices[1], geomState.angles.gamma, 'γ', 'rgba(56, 189, 248, 1)');
+
+    // 9. Draw Vertices (A, B, C)
+    vertices.forEach((v, idx) => {
+      const vx = diskCx + v.u * diskRadius;
+      const vy = diskCy + v.v * diskRadius;
+      const isHovered = (hoveredIdx === idx || draggingIdx === idx);
+
+      ctx.save();
+      // Outer glow ring
+      ctx.beginPath();
+      ctx.arc(vx, vy, (isHovered ? 13 : 9) * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = isHovered ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.15)';
+      ctx.fill();
+
+      // Solid vertex dot
+      ctx.beginPath();
+      ctx.arc(vx, vy, (isHovered ? 6.5 : 5) * dpr, 0, 2 * Math.PI);
+      ctx.fillStyle = isHovered ? '#38bdf8' : '#ffffff';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10 * dpr;
+      ctx.fill();
+
+      // Vertex Label
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `800 ${14 * dpr}px 'Inter', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      // Place label outwards from origin
+      const angleFromOrigin = Math.atan2(v.v, v.u);
+      const labelDist = 20 * dpr;
+      const lx = vx + Math.cos(angleFromOrigin) * labelDist;
+      const ly = vy + Math.sin(angleFromOrigin) * labelDist + 4 * dpr;
+      ctx.fillText(v.id, lx, ly);
+
+      ctx.restore();
+    });
+  }
+
+  // Animation Loop for Auto Motion
+  function animate() {
+    if (isAutoMotion && draggingIdx === -1) {
+      animTime += 0.018;
+      vertices.forEach(v => {
+        const du = 0.07 * Math.sin(animTime * v.speed + v.phase);
+        const dv = 0.07 * Math.cos(animTime * v.speed * 0.9 + v.phase);
+        v.u = v.baseU + du;
+        v.v = v.baseV + dv;
+        // Clamp to unit disk
+        const len = Math.hypot(v.u, v.v);
+        if (len > 0.92) {
+          v.u = (v.u / len) * 0.92;
+          v.v = (v.v / len) * 0.92;
+        }
+      });
+      computeGeometry();
+      render();
+    }
+    requestAnimationFrame(animate);
+  }
+
+  // Tab Switching
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-overlay-view').forEach(view => view.classList.remove('active'));
+
+    const btn = document.getElementById(`tab-btn-${tab}`);
+    if (btn) btn.classList.add('active');
+
+    const toolsRow = document.getElementById('tools-row');
+    const hudPanel = document.getElementById('hud-panel');
+
+    if (tab === 'geom') {
+      toolsRow.style.display = 'flex';
+      if (hudPanel) hudPanel.style.display = 'flex';
+    } else {
+      toolsRow.style.display = 'none';
+      if (hudPanel) hudPanel.style.display = 'none';
+      const view = document.getElementById(`tab-view-${tab}`);
+      if (view) view.classList.add('active');
+    }
+    render();
+  }
+
+  // Toggles
+  function toggleCircumcircle() {
+    showCircumcircle = !showCircumcircle;
+    const btn = document.getElementById('btn-circumcircle');
+    btn.classList.toggle('active-cyan', showCircumcircle);
+    btn.textContent = `Circumcircle: ${showCircumcircle ? 'ON' : 'OFF'}`;
+    render();
+  }
+
+  function toggleMotion() {
+    isAutoMotion = !isAutoMotion;
+    const btn = document.getElementById('btn-motion');
+    if (btn) {
+      btn.classList.toggle('active-toggle', isAutoMotion);
+      btn.textContent = `Auto Motion: ${isAutoMotion ? 'ON' : 'OFF'} (Space)`;
+    }
+  }
+
+  function resetTriangle() {
+    loadPreset('equilateral');
+  }
+
+  // Presets
+  function loadPreset(name) {
+    if (name === 'equilateral') {
+      const r = 0.52;
+      vertices[0].u = r * Math.cos(-Math.PI / 2);
+      vertices[0].v = r * Math.sin(-Math.PI / 2);
+      vertices[1].u = r * Math.cos(-Math.PI / 2 + 2 * Math.PI / 3);
+      vertices[1].v = r * Math.sin(-Math.PI / 2 + 2 * Math.PI / 3);
+      vertices[2].u = r * Math.cos(-Math.PI / 2 + 4 * Math.PI / 3);
+      vertices[2].v = r * Math.sin(-Math.PI / 2 + 4 * Math.PI / 3);
+    } else if (name === 'rightAngled') {
+      // Vertex A at origin (0, 0) gives a true 90 degree angle between straight radial geodesics!
+      vertices[0].u = 0.0;
+      vertices[0].v = 0.0;
+      vertices[1].u = 0.65;
+      vertices[1].v = 0.0;
+      vertices[2].u = 0.0;
+      vertices[2].v = 0.65;
+    } else if (name === 'noCircumcircle') {
+      // Points arranged so perpendicular bisectors are ultraparallel (dMax > 1, no circumcircle in ℍ²)
+      vertices[0].u = -0.60;
+      vertices[0].v = -0.30;
+      vertices[1].u = 0.60;
+      vertices[1].v = -0.30;
+      vertices[2].u = 0.0;
+      vertices[2].v = 0.10;
+    } else if (name === 'nearIdeal') {
+      const r = 0.91;
+      vertices[0].u = r * Math.cos(-Math.PI / 2);
+      vertices[0].v = r * Math.sin(-Math.PI / 2);
+      vertices[1].u = r * Math.cos(-Math.PI / 2 + 2 * Math.PI / 3);
+      vertices[1].v = r * Math.sin(-Math.PI / 2 + 2 * Math.PI / 3);
+      vertices[2].u = r * Math.cos(-Math.PI / 2 + 4 * Math.PI / 3);
+      vertices[2].v = r * Math.sin(-Math.PI / 2 + 4 * Math.PI / 3);
+    }
+
+    vertices.forEach(v => {
+      v.baseU = v.u;
+      v.baseV = v.v;
+    });
+
+    computeGeometry();
+    render();
+  }
+
+  // Mouse & Pointer Interaction
+  function getDiskCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = (e.clientX - rect.left) * dpr;
+    const clientY = (e.clientY - rect.top) * dpr;
+    const u = (clientX - diskCx) / diskRadius;
+    const v = (clientY - diskCy) / diskRadius;
+    return { u, v, clientX, clientY };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const { clientX, clientY } = getDiskCoords(e);
+    for (let i = 0; i < vertices.length; i++) {
+      const vx = diskCx + vertices[i].u * diskRadius;
+      const vy = diskCy + vertices[i].v * diskRadius;
+      if (Math.hypot(clientX - vx, clientY - vy) < 22 * dpr) {
+        draggingIdx = i;
+        canvas.setPointerCapture(e.pointerId);
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    const { u, v, clientX, clientY } = getDiskCoords(e);
+
+    if (draggingIdx !== -1) {
+      // Clamp to unit disk
+      const len = Math.hypot(u, v);
+      if (len < 0.96) {
+        vertices[draggingIdx].u = u;
+        vertices[draggingIdx].v = v;
+      } else {
+        vertices[draggingIdx].u = (u / len) * 0.955;
+        vertices[draggingIdx].v = (v / len) * 0.955;
+      }
+      vertices[draggingIdx].baseU = vertices[draggingIdx].u;
+      vertices[draggingIdx].baseV = vertices[draggingIdx].v;
+
+      computeGeometry();
+      render();
+      return;
+    }
+
+    // Check hover
+    let hovered = -1;
+    for (let i = 0; i < vertices.length; i++) {
+      const vx = diskCx + vertices[i].u * diskRadius;
+      const vy = diskCy + vertices[i].v * diskRadius;
+      if (Math.hypot(clientX - vx, clientY - vy) < 22 * dpr) {
+        hovered = i;
+        break;
+      }
+    }
+    if (hovered !== hoveredIdx) {
+      hoveredIdx = hovered;
+      canvas.style.cursor = (hovered !== -1) ? 'grab' : 'crosshair';
+      render();
+    }
+  });
+
+  function stopDrag(e) {
+    if (draggingIdx !== -1) {
+      draggingIdx = -1;
+      try { canvas.releasePointerCapture(e.pointerId); } catch(err) {}
+      render();
+    }
+  }
+
+  canvas.addEventListener('pointerup', stopDrag);
+  canvas.addEventListener('pointercancel', stopDrag);
+
+  // Resize Canvas
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    canvasW = rect.width * dpr;
+    canvasH = rect.height * dpr;
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+
+    diskCx = canvasW * 0.5;
+    diskCy = canvasH * 0.49;
+    diskRadius = canvasH * 0.35;
+  }
+
+  // Spacebar always toggles Auto Motion
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32) {
+      e.preventDefault();
+      toggleMotion();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    render();
+  });
+
+  // Render KaTeX Math Blocks
+  function renderAllMath() {
+    // HUD symbols
+
+    // Pythagorean Theorem
+    katex.render("\\cosh c = \\cosh a \\cdot \\cosh b", document.getElementById('math-pythagoras'), { displayMode: true, throwOnError: false });
+    katex.render("\\gamma = 90^\\circ", document.getElementById('badge-pythag-gamma'), { throwOnError: false });
+    katex.render("c", document.getElementById('lbl-hyp-c'), { throwOnError: false });
+
+    // Law of Sines
+    katex.render("\\frac{\\sin \\alpha}{\\sinh a} = \\frac{\\sin \\beta}{\\sinh b} = \\frac{\\sin \\gamma}{\\sinh c}", document.getElementById('math-law-sines'), { displayMode: true, throwOnError: false });
+
+    // Law of Cosines I
+    katex.render("\\cosh c = \\cosh a \\cosh b - \\sinh a \\sinh b \\cos \\gamma", document.getElementById('math-law-cos-sides'), { displayMode: true, throwOnError: false });
+
+    // Law of Cosines II
+    katex.render("\\cos \\gamma = -\\cos \\alpha \\cos \\beta + \\sin \\alpha \\sin \\beta \\cosh c", document.getElementById('math-law-cos-angles'), { displayMode: true, throwOnError: false });
+
+    // Gauss-Bonnet Area Defect
+    katex.render("\\operatorname{Area}(\\triangle ABC) = \\pi - (\\alpha + \\beta + \\gamma)", document.getElementById('math-gauss-bonnet'), { displayMode: true, throwOnError: false });
+    katex.render("\\pi \\approx 3.14159", document.getElementById('lbl-max-area-pi'), { throwOnError: false });
+
+    // Inradius Formula
+    katex.render("r_{\\text{in}}", document.getElementById('lbl-pdx-rin'), { throwOnError: false });
+
+    // Circumcircle condition formula
+    katex.render("\\cos \\alpha + \\cos \\beta + \\cos \\gamma \\;\\begin{cases} > 1 & \\text{Circumcircle in } \\mathbb{H}^2 \\\\ = 1 & \\text{Horocycle at } \\partial\\mathbb{D} \\\\ < 1 & \\text{Hypercycle / Divergent} \\end{cases}", document.getElementById('math-circum-cases'), { displayMode: true, throwOnError: false });
+  }
+
+  // Initialization
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    loadPreset('equilateral');
+    renderAllMath();
+    switchTab('geom');
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

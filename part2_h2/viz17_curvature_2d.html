@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>2D Curvature — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #webgl-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 640px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-shadow: none;
+    }
+
+    /* Top Right Light Metrics Card */
+    #metrics-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      pointer-events: none;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+      border-radius: var(--radius-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      min-width: 210px;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .metric-label {
+      color: var(--text-dim);
+    }
+    .metric-val {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 12px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .checkbox-wrap input {
+      cursor: pointer;
+    }
+
+    /* Curvature Color Legend in Top Center */
+    #curvature-legend {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    /* Matches createTorusMesh() vertex curvature colormap */
+    .legend-gradient {
+      width: 130px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+      background: linear-gradient(to right, #f5405e 0%, #fad94d 50%, #38bdf8 100%);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Chapter 2 • 2D Surface Curvature</div>
+      <h1 class="title" id="main-title">2D Curvature</h1>
+    </div>
+
+    <!-- Curvature Legend Bar -->
+    <div id="curvature-legend">
+      <span style="color:var(--math-spacelike);">K &lt; 0 (Hyperbolic)</span>
+      <div class="legend-gradient"></div>
+      <span style="color:var(--math-euclidean);">K &gt; 0 (Elliptic)</span>
+    </div>
+
+    <!-- Top Right Light Metrics Card -->
+    <div id="metrics-card">
+      <div class="metric-row">
+        <span class="metric-label">Circle 1 (κ₁):</span>
+        <span class="metric-val" id="hud-k1" style="color:var(--math-hyperbolic);">+1.00</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">Circle 2 (κ₂):</span>
+        <span class="metric-val" id="hud-k2" style="color:var(--math-null);">+0.29</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">Gaussian K = κ₁·κ₂:</span>
+        <span class="metric-val" id="hud-k" style="color:var(--math-euclidean);">+0.29</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">Circle Alignment:</span>
+        <span class="metric-val" id="hud-type" style="color:var(--math-euclidean);">Same Side (K &gt; 0)</span>
+      </div>
+    </div>
+
+    <!-- Unified Bottom Floating Controls Panel -->
+    <div id="controls-panel">
+      <!-- Row 1: Tabs -->
+      <div class="tabs-row">
+        <button class="btn-tab btn-active" id="tab-torus" onclick="setMode('torus')">[1] Torus Curvature & Circle Alignment</button>
+        <button class="btn-tab" id="tab-surfaces" onclick="setMode('surfaces')">[2] Constant Curvature: Sphere, Plane, Hyperbolic</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+<script>
+  // 1. Scene & Renderer Setup
+  const canvas = document.getElementById('webgl-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.shadowMap.enabled = false;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100);
+  camera.position.set(0, 4.8, 8.5);
+
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxDistance = 20;
+  controls.minDistance = 3.0;
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+  scene.add(ambientLight);
+  const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+  dirLight1.position.set(5, 8, 5);
+  scene.add(dirLight1);
+  const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.4);
+  dirLight2.position.set(-5, -3, -4);
+  scene.add(dirLight2);
+  const dirLight3 = new THREE.DirectionalLight(0xf43f5e, 0.45);
+  dirLight3.position.set(6, -4, 4);
+  scene.add(dirLight3);
+
+  // Application State
+  let currentMode = 'torus'; // 'torus' | 'surfaces'
+  let isSpinning = true;
+  let showCircles = true;
+  let showNormal = true;
+  let showWire = false;
+
+  // Groups
+  const torusGroup = new THREE.Group();
+  const surfacesGroup = new THREE.Group();
+  scene.add(torusGroup);
+  scene.add(surfacesGroup);
+  surfacesGroup.visible = false;
+
+  // 2. Build Torus with Gaussian Curvature Coloring
+  // Major radius R = 2.2, minor tube radius r = 0.9
+  const R_TORUS = 2.2;
+  const r_TUBE = 0.9;
+  const torusSegU = 96; // around main ring
+  const torusSegV = 64; // around tube
+
+  let torusMesh;
+  function createTorusMesh() {
+    const geom = new THREE.TorusGeometry(R_TORUS, r_TUBE, torusSegV, torusSegU);
+    geom.computeVertexNormals();
+
+    const pos = geom.attributes.position;
+    const count = pos.count;
+    const colors = new Float32Array(count * 3);
+
+    // Color vertices according to Gaussian curvature K:
+    // K = cos(v) / (r * (R + r*cos(v)))
+    // When cos(v) > 0: K > 0 (Cyan/Blue, positive elliptic)
+    // When cos(v) == 0: K = 0 (Yellow/White, parabolic crown)
+    // When cos(v) < 0: K < 0 (Crimson/Rose, negative hyperbolic saddle)
+    for (let i = 0; i < count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+
+      // Distance in xy-plane from center
+      const dXY = Math.sqrt(x * x + y * y);
+      // Poloidal angle v: cos(v) = (dXY - R) / r
+      const cosV = Math.max(-1.0, Math.min(1.0, (dXY - R_TORUS) / r_TUBE));
+      const denom = r_TUBE * (R_TORUS + r_TUBE * cosV);
+      const K = cosV / Math.max(0.001, denom);
+
+      // Map K to color:
+      // K ranges from -0.75 (inner throat) to +0.33 (outer equator)
+      let rCol, gCol, bCol;
+      if (K > 0.02) {
+        // Positive: Yellow -> Cyan -> Deep Sky Blue
+        const t = Math.min(1.0, K / 0.32);
+        rCol = THREE.MathUtils.lerp(0.98, 0.22, t);
+        gCol = THREE.MathUtils.lerp(0.85, 0.74, t);
+        bCol = THREE.MathUtils.lerp(0.30, 0.97, t);
+      } else if (K < -0.02) {
+        // Negative: Yellow -> Orange -> Crimson
+        const t = Math.min(1.0, -K / 0.75);
+        rCol = THREE.MathUtils.lerp(0.98, 0.96, t);
+        gCol = THREE.MathUtils.lerp(0.85, 0.25, t);
+        bCol = THREE.MathUtils.lerp(0.30, 0.37, t);
+      } else {
+        // Near zero: Warm Yellow / Neutral Parabolic Crown
+        rCol = 0.98; gCol = 0.85; bCol = 0.30;
+      }
+
+      colors[i * 3 + 0] = rCol;
+      colors[i * 3 + 1] = gCol;
+      colors[i * 3 + 2] = bCol;
+    }
+
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.35,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+
+    torusMesh = new THREE.Mesh(geom, mat);
+    // Orient torus horizontally (flat on XZ plane, revolution axis Y)
+    torusMesh.rotation.x = Math.PI * 0.5;
+    torusGroup.add(torusMesh);
+  }
+  createTorusMesh();
+
+  // Curvature Visualizers at Hovered Point
+  const pointMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  torusGroup.add(pointMarker);
+
+  // Normal Vector Arrow
+  const normalArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.6, 0xffffff, 0.12, 0.08);
+  torusGroup.add(normalArrow);
+
+  // Circle 1: Meridian (Tube Cross-Section)
+  const circle1Geom = new THREE.BufferGeometry();
+  const circle1Mat = new THREE.LineBasicMaterial({ color: 0x4dffc3, linewidth: 2.5 });
+  const circle1Line = new THREE.LineLoop(circle1Geom, circle1Mat);
+  torusGroup.add(circle1Line);
+
+  // Circle 2: Profile / Parallel Circle
+  const circle2Geom = new THREE.BufferGeometry();
+  const circle2Mat = new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 2.5 });
+  const circle2Line = new THREE.LineLoop(circle2Geom, circle2Mat);
+  torusGroup.add(circle2Line);
+
+  // Default active point on outer equator
+  updateCurvatureAtAngle(0.0, 0.0);
+
+  // 3. Build The 3 Constant Curvature Surfaces (Tab 2)
+  let sphereMesh, planeMesh, hypMesh;
+  let sphereTriLine, planeTriLine, crochetTriGroup, crochetStitchesGroup;
+
+  function createConstantCurvatureSurfaces() {
+    // 1. Sphere on Left (K = +1)
+    const sphereGroup = new THREE.Group();
+    sphereGroup.position.set(-3.2, 0, 0);
+
+    const sGeom = new THREE.SphereGeometry(1.2, 40, 40);
+    const sMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.28,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.88
+    });
+    sphereMesh = new THREE.Mesh(sGeom, sMat);
+    sphereGroup.add(sphereMesh);
+
+    // Geodesic Triangle on Sphere (Angles sum > 180°, spherical excess)
+    const triPts = [];
+    const tP1 = new THREE.Vector3(0, 1.215, 0); // North pole
+    const tP2 = new THREE.Vector3(1.215, 0, 0); // Equator 0
+    const tP3 = new THREE.Vector3(0, 0, 1.215); // Equator 90
+    for (let i = 0; i <= 24; i++) triPts.push(new THREE.Vector3().copy(tP1).lerp(tP2, i / 24).normalize().multiplyScalar(1.22));
+    for (let i = 0; i <= 24; i++) triPts.push(new THREE.Vector3().copy(tP2).lerp(tP3, i / 24).normalize().multiplyScalar(1.22));
+    for (let i = 0; i <= 24; i++) triPts.push(new THREE.Vector3().copy(tP3).lerp(tP1, i / 24).normalize().multiplyScalar(1.22));
+    const triGeom = new THREE.BufferGeometry().setFromPoints(triPts);
+    sphereTriLine = new THREE.Line(triGeom, new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 2.5 }));
+    sphereGroup.add(sphereTriLine);
+
+    // Knot markers at spherical triangle vertices
+    [tP1, tP2, tP3].forEach(pt => {
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      knot.position.copy(pt).multiplyScalar(1.01);
+      sphereGroup.add(knot);
+    });
+
+    surfacesGroup.add(sphereGroup);
+
+    // 2. Euclidean Plane in Center (K = 0)
+    const planeGroup = new THREE.Group();
+    planeGroup.position.set(0, 0, 0);
+
+    const pGeom = new THREE.PlaneGeometry(2.4, 2.4, 20, 20);
+    const pMat = new THREE.MeshStandardMaterial({
+      color: 0x4dffc3,
+      roughness: 0.35,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.86
+    });
+    planeMesh = new THREE.Mesh(pGeom, pMat);
+    planeMesh.rotation.x = -Math.PI * 0.35;
+    planeGroup.add(planeMesh);
+
+    // Triangle on flat plane (Angles sum = 180°)
+    const flatPts = [
+      new THREE.Vector3(0, 0.75, 0.015),
+      new THREE.Vector3(-0.75, -0.65, 0.015),
+      new THREE.Vector3(0.75, -0.65, 0.015),
+      new THREE.Vector3(0, 0.75, 0.015)
+    ];
+    const flatGeom = new THREE.BufferGeometry().setFromPoints(flatPts);
+    planeTriLine = new THREE.Line(flatGeom, new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 2.5 }));
+    planeMesh.add(planeTriLine);
+
+    // Knot markers at flat vertices
+    flatPts.slice(0, 3).forEach(pt => {
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      knot.position.copy(pt);
+      planeMesh.add(knot);
+    });
+
+    surfacesGroup.add(planeGroup);
+
+    // 3. Authentic Hyperbolic Crochet (Daina Taimina model, K = -1)
+    const hypGroup = new THREE.Group();
+    hypGroup.position.set(3.2, 0, 0);
+
+    // Parametric evaluation of the buckled crocheted hyperbolic plane
+    // Intrinsic metric: ds^2 = dr^2 + sinh^2(r) dtheta^2
+    // Circumference C(r) = 2*pi*sinh(r) grows exponentially.
+    // In Euclidean R^3, excess perimeter forces multi-harmonic cascading buckling (Audoly-Boudaoud cascade)
+    function evalCrochet(r, theta) {
+      // 1. Primary 3-fold saddle wave
+      const w1 = Math.max(0, r - 0.20);
+      const A1 = 0.52 * Math.pow(w1, 1.4);
+      const wave1 = A1 * Math.sin(3.0 * theta);
+
+      // 2. Secondary 9-fold cascade ripples
+      const w2 = Math.max(0, r - 0.60);
+      const A2 = 0.26 * Math.pow(w2, 1.8);
+      const wave2 = A2 * Math.sin(9.0 * theta + 0.45 * Math.sin(3.0 * theta));
+
+      // 3. Tertiary 27-fold edge ruffles (curling flutes at rim)
+      const w3 = Math.max(0, r - 1.05);
+      const A3 = 0.13 * Math.pow(w3, 2.2);
+      const wave3 = A3 * Math.sin(27.0 * theta);
+
+      const Y = wave1 + wave2 + wave3;
+
+      // In-plane radial contraction & fluting to conserve radial arc length
+      const deltaRho = -0.22 * (Y * Y) / (r + 0.35) + 0.15 * A1 * Math.cos(3.0 * theta) + 0.05 * A2 * Math.cos(9.0 * theta);
+      const rho = Math.max(0.015, r + deltaRho);
+
+      const X = rho * Math.cos(theta);
+      const Z = rho * Math.sin(theta);
+      return new THREE.Vector3(X, Y, Z);
+    }
+
+    // Normal vector via finite differences
+    function evalCrochetNormal(r, theta) {
+      const eps = 0.01;
+      const pR1 = evalCrochet(Math.max(0.02, r - eps), theta);
+      const pR2 = evalCrochet(r + eps, theta);
+      const dR = new THREE.Vector3().subVectors(pR2, pR1);
+
+      const pT1 = evalCrochet(r, theta - eps);
+      const pT2 = evalCrochet(r, theta + eps);
+      const dT = new THREE.Vector3().subVectors(pT2, pT1);
+
+      return new THREE.Vector3().crossVectors(dR, dT).normalize();
+    }
+
+    const rMin = 0.03;
+    const rMax = 1.65;
+    const uSteps = 70;
+    const vSteps = 240;
+
+    const hypGeom = new THREE.BufferGeometry();
+    const hVertices = [];
+    const hIndices = [];
+
+    for (let i = 0; i <= uSteps; i++) {
+      const u = i / uSteps;
+      const r = rMin + u * (rMax - rMin);
+      for (let j = 0; j <= vSteps; j++) {
+        const theta = (2.0 * Math.PI * j) / vSteps;
+        const pt = evalCrochet(r, theta);
+        hVertices.push(pt.x, pt.y, pt.z);
+      }
+    }
+
+    for (let i = 0; i < uSteps; i++) {
+      for (let j = 0; j < vSteps; j++) {
+        const a = i * (vSteps + 1) + j;
+        const b = (i + 1) * (vSteps + 1) + j;
+        const c = (i + 1) * (vSteps + 1) + (j + 1);
+        const d = i * (vSteps + 1) + (j + 1);
+        hIndices.push(a, b, d);
+        hIndices.push(b, c, d);
+      }
+    }
+
+    hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(hVertices, 3));
+    hypGeom.setIndex(hIndices);
+    hypGeom.computeVertexNormals();
+
+    // Vibrant coral/rose yarn material with soft fibrous sheen
+    const hypMat = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      roughness: 0.62,
+      metalness: 0.06,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.94
+    });
+    hypMesh = new THREE.Mesh(hypGeom, hypMat);
+    hypMesh.rotation.x = -Math.PI * 0.35;
+    hypMesh.position.y = 0.0;
+    hypGroup.add(hypMesh);
+
+    // Group for Crochet Stitch Features (Concentric rounds & radial ribs)
+    crochetStitchesGroup = new THREE.Group();
+    crochetStitchesGroup.rotation.x = -Math.PI * 0.35;
+
+    // 1. Visible Concentric Crochet Rounds (Rows of Stitches)
+    const numRounds = 22;
+    for (let k = 1; k <= numRounds; k++) {
+      const rK = rMin + (k / numRounds) * (rMax - rMin);
+      const ringPts = [];
+      const ringSteps = 160;
+      for (let j = 0; j <= ringSteps; j++) {
+        const theta = (2.0 * Math.PI * j) / ringSteps;
+        const pt = evalCrochet(rK, theta);
+        const norm = evalCrochetNormal(rK, theta);
+        ringPts.push(pt.addScaledVector(norm, 0.008));
+      }
+      const ringGeom = new THREE.BufferGeometry().setFromPoints(ringPts);
+      const ringMat = new THREE.LineBasicMaterial({
+        color: 0xffccd5,
+        transparent: true,
+        opacity: 0.42,
+        linewidth: 1.2
+      });
+      crochetStitchesGroup.add(new THREE.LineLoop(ringGeom, ringMat));
+    }
+
+    // 2. Radial Stitch Ribs (transverse stitch chains)
+    const numRibs = 24;
+    for (let j = 0; j < numRibs; j++) {
+      const theta = (2.0 * Math.PI * j) / numRibs;
+      const ribPts = [];
+      const radSteps = 45;
+      for (let i = 0; i <= radSteps; i++) {
+        const r = rMin + (i / radSteps) * (rMax - rMin);
+        const pt = evalCrochet(r, theta);
+        const norm = evalCrochetNormal(r, theta);
+        ribPts.push(pt.addScaledVector(norm, 0.008));
+      }
+      const ribGeom = new THREE.BufferGeometry().setFromPoints(ribPts);
+      const ribMat = new THREE.LineBasicMaterial({
+        color: 0xffccd5,
+        transparent: true,
+        opacity: 0.28,
+        linewidth: 1.0
+      });
+      crochetStitchesGroup.add(new THREE.Line(ribGeom, ribMat));
+    }
+    hypGroup.add(crochetStitchesGroup);
+
+    // 3. Embroidered Hyperbolic Geodesic Triangle on the Crochet Surface
+    crochetTriGroup = new THREE.Group();
+    crochetTriGroup.rotation.x = -Math.PI * 0.35;
+
+    // 3 vertices forming an upright hyperbolic triangle:
+    // Top vertex vA at theta = pi/2; bottom-left vB at theta = pi/2 + 2pi/3; bottom-right vC at theta = pi/2 + 4pi/3
+    const vA = { r: 1.10, theta: Math.PI * 0.5 };
+    const vB = { r: 1.10, theta: Math.PI * 0.5 + (2.0 * Math.PI / 3.0) };
+    const vC = { r: 1.10, theta: Math.PI * 0.5 + (4.0 * Math.PI / 3.0) };
+
+    // Convert polar (r, theta) on H^2 to Beltrami-Klein coordinates (u_K, v_K)
+    // where geodesics (shortest paths) are literal Euclidean straight lines!
+    function toKlein(v) {
+      const rhoK = Math.tanh(v.r);
+      return {
+        u: rhoK * Math.cos(v.theta),
+        v: rhoK * Math.sin(v.theta)
+      };
+    }
+
+    function fromKlein(kPt) {
+      const rhoK = Math.sqrt(kPt.u * kPt.u + kPt.v * kPt.v);
+      const theta = Math.atan2(kPt.v, kPt.u);
+      // Clamp rhoK strictly < 1
+      const safeRho = Math.min(0.985, rhoK);
+      const r = 0.5 * Math.log((1.0 + safeRho) / (1.0 - safeRho));
+      return { r, theta };
+    }
+
+    // Build true geodesic path on hyperbolic surface by interpolating straight line in Klein model
+    function buildGeodesicSurfaceArc(p1, p2, steps = 40) {
+      const k1 = toKlein(p1);
+      const k2 = toKlein(p2);
+      const pts = [];
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const kInterp = {
+          u: (1.0 - t) * k1.u + t * k2.u,
+          v: (1.0 - t) * k1.v + t * k2.v
+        };
+        const surfCoords = fromKlein(kInterp);
+        const pt = evalCrochet(surfCoords.r, surfCoords.theta);
+        const norm = evalCrochetNormal(surfCoords.r, surfCoords.theta);
+        pts.push(pt.addScaledVector(norm, 0.022)); // elevated slightly above yarn mesh
+      }
+      return pts;
+    }
+
+    const cTriPts = [
+      ...buildGeodesicSurfaceArc(vA, vB),
+      ...buildGeodesicSurfaceArc(vB, vC),
+      ...buildGeodesicSurfaceArc(vC, vA)
+    ];
+    const cTriGeom = new THREE.BufferGeometry().setFromPoints(cTriPts);
+    const cTriLine = new THREE.Line(cTriGeom, new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 2.8 }));
+    crochetTriGroup.add(cTriLine);
+
+    // Golden knot markers at triangle vertices
+    [vA, vB, vC].forEach(v => {
+      const pt = evalCrochet(v.r, v.theta);
+      const norm = evalCrochetNormal(v.r, v.theta);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      knot.position.copy(pt).addScaledVector(norm, 0.025);
+      crochetTriGroup.add(knot);
+    });
+    hypGroup.add(crochetTriGroup);
+
+    surfacesGroup.add(hypGroup);
+  }
+  createConstantCurvatureSurfaces();
+
+  // 4. Update Curvature Circles on Torus
+  // In our coordinates: torus in XZ plane, revolving around Y axis.
+  // Major circle radius R_TORUS in XZ plane, minor radius r_TUBE.
+  // u = toroidal angle in XZ plane (around Y axis)
+  // v = poloidal angle (around tube, 0 = outer equator, pi = inner equator)
+  function updateCurvatureAtAngle(u, v) {
+    const cosV = Math.cos(v);
+    const sinV = Math.sin(v);
+    const cosU = Math.cos(u);
+    const sinU = Math.sin(u);
+
+    // Position P on Torus:
+    const px = (R_TORUS + r_TUBE * cosV) * cosU;
+    const py = r_TUBE * sinV;
+    const pz = (R_TORUS + r_TUBE * cosV) * sinU;
+    const P = new THREE.Vector3(px, py, pz);
+    pointMarker.position.copy(P);
+
+    // Normal vector N at P (pointing outward):
+    const nx = cosV * cosU;
+    const ny = sinV;
+    const nz = cosV * sinU;
+    const N = new THREE.Vector3(nx, ny, nz).normalize();
+    normalArrow.position.copy(P);
+    normalArrow.setDirection(N);
+
+    // 1. Meridian Circle (Circle 1):
+    // Radius r1 = r_TUBE, center on the tube axis circle
+    const c1x = R_TORUS * cosU;
+    const c1y = 0.0;
+    const c1z = R_TORUS * sinU;
+    const C1 = new THREE.Vector3(c1x, c1y, c1z);
+
+    const c1Pts = [];
+    const nPts = 64;
+    // Basis for meridian plane: eU = (cosU, 0, sinU) and eY = (0, 1, 0)
+    const eU = new THREE.Vector3(cosU, 0, sinU);
+    const eY = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i <= nPts; i++) {
+      const phi = (2.0 * Math.PI * i) / nPts;
+      const pt = new THREE.Vector3()
+        .copy(C1)
+        .addScaledVector(eU, r_TUBE * Math.cos(phi))
+        .addScaledVector(eY, r_TUBE * Math.sin(phi));
+      c1Pts.push(pt);
+    }
+    circle1Geom.setFromPoints(c1Pts);
+
+    // Principal curvature 1:
+    const k1 = 1.0 / r_TUBE;
+
+    // 2. Profile Circle (Circle 2):
+    // Curvature k2 = cosV / (R_TORUS + r_TUBE * cosV)
+    const denom2 = R_TORUS + r_TUBE * cosV;
+    const k2 = cosV / denom2;
+    const K = k1 * k2;
+
+    // Center of Circle 2 C2 = P - N / k2 (along normal line):
+    // When cosV != 0: radius R2 = 1 / |k2| = denom2 / |cosV|
+    // Normal line intersects the central Y-axis!
+    // The center of curvature C2 lies on the central Y-axis at (0, py - N.y * (denom2 / cosV), 0)!
+    const c2Pts = [];
+    if (Math.abs(cosV) > 0.04) {
+      const r2 = Math.min(10.0, denom2 / Math.abs(cosV));
+      // C2 position:
+      const C2 = new THREE.Vector3().copy(P).addScaledVector(N, -1.0 / k2);
+
+      // Normal to the circle plane is the tangent along meridian: eMerid = (-sinV*cosU, cosV, -sinV*sinU)
+      const eMerid = new THREE.Vector3(-sinV * cosU, cosV, -sinV * sinU).normalize();
+      // In-plane basis: vector from C2 to P
+      const u2 = new THREE.Vector3().subVectors(P, C2).normalize();
+      // Orthogonal vector in circle plane:
+      const v2 = new THREE.Vector3().crossVectors(eMerid, u2).normalize();
+
+      for (let i = 0; i <= nPts; i++) {
+        const phi = (2.0 * Math.PI * i) / nPts;
+        const pt = new THREE.Vector3()
+          .copy(C2)
+          .addScaledVector(u2, r2 * Math.cos(phi))
+          .addScaledVector(v2, r2 * Math.sin(phi));
+        c2Pts.push(pt);
+      }
+    } else {
+      // Near crown: k2 -> 0, circle becomes a straight line tangent!
+      const eTan = new THREE.Vector3(-sinU, 0, cosU);
+      c2Pts.push(new THREE.Vector3().copy(P).addScaledVector(eTan, -2.5));
+      c2Pts.push(new THREE.Vector3().copy(P).addScaledVector(eTan, 2.5));
+    }
+    circle2Geom.setFromPoints(c2Pts);
+
+    // Update Metrics HUD
+    document.getElementById('hud-k1').textContent = `+${k1.toFixed(2)}`;
+    document.getElementById('hud-k2').textContent = (k2 >= 0 ? '+' : '') + k2.toFixed(2);
+    document.getElementById('hud-k').textContent = (K >= 0 ? '+' : '') + K.toFixed(2);
+
+    const typeEl = document.getElementById('hud-type');
+    if (K > 0.03) {
+      typeEl.textContent = 'Same Side: K > 0 (Elliptic)';
+      typeEl.style.color = '#38bdf8';
+    } else if (K < -0.03) {
+      typeEl.textContent = 'Opposite Sides: K < 0 (Hyperbolic)';
+      typeEl.style.color = '#f43f5e';
+    } else {
+      typeEl.textContent = 'Flat in 1 Dir: K = 0 (Parabolic)';
+      typeEl.style.color = '#fbbf24';
+    }
+  }
+
+  // 5. Mouse Interaction on Torus
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+
+  function onPointerMove(e) {
+    if (currentMode !== 'torus') return;
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObject(torusMesh);
+    if (intersects.length > 0) {
+      const hit = intersects[0].point;
+      // Invert to find (u, v):
+      const u = Math.atan2(hit.z, hit.x);
+      const dXY = Math.sqrt(hit.x * hit.x + hit.z * hit.z);
+      const v = Math.atan2(hit.y, dXY - R_TORUS);
+      updateCurvatureAtAngle(u, v);
+    }
+  }
+  canvas.addEventListener('mousemove', onPointerMove);
+
+  // 6. UI Actions & Mode Switcher
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('tab-torus').classList.toggle('btn-active', mode === 'torus');
+    document.getElementById('tab-surfaces').classList.toggle('btn-active', mode === 'surfaces');
+
+    const badge = document.getElementById('type-badge');
+    const title = document.getElementById('main-title');
+    const legend = document.getElementById('curvature-legend');
+    const metrics = document.getElementById('metrics-card');
+
+    if (mode === 'torus') {
+      torusGroup.visible = true;
+      surfacesGroup.visible = false;
+      legend.style.display = 'flex';
+      metrics.style.display = 'flex';
+      camera.position.set(0, 4.8, 8.5);
+      controls.target.set(0, 0, 0);
+
+      badge.textContent = 'Chapter 2 • 2D Surface Curvature';
+      title.textContent = '2D Curvature';
+    } else {
+      torusGroup.visible = false;
+      surfacesGroup.visible = true;
+      legend.style.display = 'none';
+      metrics.style.display = 'none';
+      camera.position.set(0, 1.8, 8.5);
+      controls.target.set(0, 0, 0);
+
+      badge.textContent = 'Chapter 2 • The 3 Constant Curvatures';
+      title.textContent = 'Uniform Spaces: Positive, Zero, and Negative';
+    }
+  }
+
+  function resizeRenderer() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    renderer.setSize(rect.width, rect.height);
+    camera.aspect = rect.width / rect.height;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resizeRenderer);
+
+  // 7. Animation Loop
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = (now - lastTime) * 0.001;
+    lastTime = now;
+
+    if (isSpinning) {
+      if (currentMode === 'torus') {
+        torusMesh.rotation.z += dt * 0.18;
+      } else {
+        surfacesGroup.children.forEach(g => {
+          g.rotation.y += dt * 0.22;
+        });
+      }
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  // Initial call
+  resizeRenderer();
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>

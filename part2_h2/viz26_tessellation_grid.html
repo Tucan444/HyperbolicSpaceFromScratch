@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tessellation Phase Grid & Boundary Line — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Left Grid Area */
+    #grid-container {
+      position: relative;
+      flex: 1;
+      height: 100%;
+    }
+    #grid-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 20px;
+      left: 26px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 520px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-dual) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-dual) 35%, transparent);
+      color: var(--math-dual);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-dual);
+      box-shadow: none;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    p.subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Right Inspector & Preview Panel */
+    #inspector-panel {
+      width: 320px;
+      height: 100%;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 12px;
+      z-index: 10;
+      box-shadow: none;
+    }
+
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+    }
+    .inspector-symbol {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+      text-shadow: none;
+    }
+    .geom-type-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+    }
+    .geom-type-spherical {
+      background: color-mix(in srgb, var(--math-null) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 40%, transparent);
+      color: var(--math-null);
+    }
+    .geom-type-euclidean {
+      background: color-mix(in srgb, var(--math-dual) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-dual) 40%, transparent);
+      color: var(--math-dual);
+    }
+    .geom-type-hyperbolic {
+      background: color-mix(in srgb, var(--math-complex) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-complex) 40%, transparent);
+      color: var(--math-complex);
+    }
+
+    /* Mini Preview Canvas */
+    #preview-container {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: none;
+    }
+    #preview-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .info-group {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+    }
+    .info-row span.val {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .math-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Preset Quick-Jumps */
+    .quick-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: auto;
+    }
+    .btn-quick {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 4px 8px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-quick:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+
+    /* Top Right Grid Legend */
+    #grid-legend {
+      position: absolute;
+      top: 24px;
+      right: 26px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      z-index: 10;
+      box-shadow: none;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-xs);
+    }
+    .dot-spherical { background: var(--math-null); box-shadow: none; }
+    .dot-euclidean { background: var(--math-dual); box-shadow: none; }
+    .dot-hyperbolic { background: var(--math-complex); box-shadow: none; }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Left Interactive Phase Grid Area -->
+    <div id="grid-container">
+      <canvas id="grid-canvas"></canvas>
+
+      <!-- Top Left Header -->
+      <div id="header-overlay">
+        <div class="badge">Tessellation Phase Diagram</div>
+        <h1>Phase Grid: {p, q} Tilings</h1>
+      </div>
+
+      <!-- Bottom Legend -->
+      <div id="grid-legend">
+        <div class="legend-item">
+          <div class="legend-dot dot-spherical"></div>
+          <span>Spherical: (p-2)(q-2) &lt; 4</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot dot-euclidean"></div>
+          <span>Euclidean: (p-2)(q-2) = 4</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot dot-hyperbolic"></div>
+          <span>Hyperbolic: (p-2)(q-2) &gt; 4</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Inspector & Preview Panel -->
+    <div id="inspector-panel">
+      <div class="inspector-header">
+        <div>
+          <div class="inspector-symbol" id="inspect-symbol">{4, 4}</div>
+          <div id="inspect-name" style="font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 2px;">Square Tiling</div>
+        </div>
+        <div class="geom-type-badge geom-type-euclidean" id="inspect-type">Euclidean</div>
+      </div>
+
+      <!-- Live Mini Preview -->
+      <div id="preview-container">
+        <canvas id="preview-canvas"></canvas>
+      </div>
+
+      <div class="info-group">
+        <div class="info-row">
+          <span>Face sides (p):</span>
+          <span class="val" id="val-p">4</span>
+        </div>
+        <div class="info-row">
+          <span>Vertex meeting (q):</span>
+          <span class="val" id="val-q">4</span>
+        </div>
+        <div class="info-row">
+          <span>(p - 2)(q - 2):</span>
+          <span class="val" id="val-prod">4</span>
+        </div>
+        <div class="info-row">
+          <span>Curvature K:</span>
+          <span class="val" id="val-curv">0 (Flat)</span>
+        </div>
+      </div>
+
+      <div class="math-card" id="math-condition-card"></div>
+
+      <!-- Quick Preset Buttons -->
+      <div style="font-size: 11px; color: var(--text-dim); font-weight: 700; text-transform: uppercase; margin-top: 6px;">Presets:</div>
+      <div class="quick-presets">
+        <button class="btn-quick" onclick="selectCell(3, 3)">{3, 3}</button>
+        <button class="btn-quick" onclick="selectCell(4, 3)">{4, 3}</button>
+        <button class="btn-quick" onclick="selectCell(3, 4)">{3, 4}</button>
+        <button class="btn-quick" onclick="selectCell(5, 3)">{5, 3}</button>
+        <button class="btn-quick" onclick="selectCell(3, 5)">{3, 5}</button>
+        <button class="btn-quick" onclick="selectCell(4, 4)">{4, 4}</button>
+        <button class="btn-quick" onclick="selectCell(3, 6)">{3, 6}</button>
+        <button class="btn-quick" onclick="selectCell(6, 3)">{6, 3}</button>
+        <button class="btn-quick" onclick="selectCell(3, 7)">{3, 7}</button>
+        <button class="btn-quick" onclick="selectCell(4, 5)">{4, 5}</button>
+        <button class="btn-quick" onclick="selectCell(5, 4)">{5, 4}</button>
+        <button class="btn-quick" onclick="selectCell(6, 4)">{6, 4}</button>
+        <button class="btn-quick" onclick="selectCell(7, 3)">{7, 3}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // Grid Canvas setup
+  const gridCanvas = document.getElementById('grid-canvas');
+  const gridCtx = gridCanvas.getContext('2d');
+  const previewCanvas = document.getElementById('preview-canvas');
+  const prevCtx = previewCanvas.getContext('2d');
+
+  let dpr = window.devicePixelRatio || 1;
+  let gridW = 0, gridH = 0;
+  let prevW = 0, prevH = 0;
+
+  // Coordinate ranges: p = 2.4 to 9.6, q = 2.4 to 9.6
+  const P_MIN = 2.4, P_MAX = 9.6;
+  const Q_MIN = 2.4, Q_MAX = 9.6;
+
+  // Selected State
+  let selectedP = 4;
+  let selectedQ = 4;
+  let hoveredP = null;
+  let hoveredQ = null;
+
+  // Animation pulse
+  let pulseTime = 0;
+
+  function toScreenX(p) {
+    const marginL = 80 * dpr;
+    const marginR = 40 * dpr;
+    const plotW = gridW - marginL - marginR;
+    return marginL + ((p - P_MIN) / (P_MAX - P_MIN)) * plotW;
+  }
+
+  function toScreenY(q) {
+    const marginT = 90 * dpr;
+    const marginB = 70 * dpr;
+    const plotH = gridH - marginT - marginB;
+    return (gridH - marginB) - ((q - Q_MIN) / (Q_MAX - Q_MIN)) * plotH;
+  }
+
+  function fromScreenX(sx) {
+    const marginL = 80 * dpr;
+    const marginR = 40 * dpr;
+    const plotW = gridW - marginL - marginR;
+    return P_MIN + ((sx - marginL) / plotW) * (P_MAX - P_MIN);
+  }
+
+  function fromScreenY(sy) {
+    const marginT = 90 * dpr;
+    const marginB = 70 * dpr;
+    const plotH = gridH - marginT - marginB;
+    return Q_MIN + (((gridH - marginB) - sy) / plotH) * (Q_MAX - Q_MIN);
+  }
+
+  // Draw Phase Grid
+  function renderGrid() {
+    gridCtx.clearRect(0, 0, gridW, gridH);
+
+    // 1. Shaded Regions
+    // Spherical region (below the hyperbola (p-2)(q-2) = 4)
+    gridCtx.save();
+    gridCtx.beginPath();
+    gridCtx.moveTo(toScreenX(P_MIN), toScreenY(Q_MIN));
+    gridCtx.lineTo(toScreenX(P_MAX), toScreenY(Q_MIN));
+
+    // Trace boundary line from P_MAX down to P_MIN
+    const steps = 100;
+    for (let i = steps; i >= 0; i--) {
+      const p = P_MIN + (i / steps) * (P_MAX - P_MIN);
+      const q = 2 + 4 / (p - 2);
+      const clampedQ = Math.max(Q_MIN, Math.min(Q_MAX, q));
+      gridCtx.lineTo(toScreenX(p), toScreenY(clampedQ));
+    }
+    gridCtx.closePath();
+    gridCtx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+    gridCtx.fill();
+
+    // Hyperbolic region (above the hyperbola)
+    gridCtx.beginPath();
+    gridCtx.moveTo(toScreenX(P_MIN), toScreenY(Q_MAX));
+    gridCtx.lineTo(toScreenX(P_MAX), toScreenY(Q_MAX));
+
+    for (let i = steps; i >= 0; i--) {
+      const p = P_MIN + (i / steps) * (P_MAX - P_MIN);
+      const q = 2 + 4 / (p - 2);
+      const clampedQ = Math.max(Q_MIN, Math.min(Q_MAX, q));
+      gridCtx.lineTo(toScreenX(p), toScreenY(clampedQ));
+    }
+    gridCtx.closePath();
+    gridCtx.fillStyle = 'rgba(168, 85, 247, 0.07)';
+    gridCtx.fill();
+    gridCtx.restore();
+
+    // 2. Axes & Coordinate Grid Lines
+    gridCtx.save();
+    gridCtx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    gridCtx.lineWidth = 1 * dpr;
+
+    for (let p = 3; p <= 9; p++) {
+      const sx = toScreenX(p);
+      gridCtx.beginPath();
+      gridCtx.moveTo(sx, toScreenY(Q_MIN));
+      gridCtx.lineTo(sx, toScreenY(Q_MAX));
+      gridCtx.stroke();
+
+      // Label p
+      gridCtx.fillStyle = '#64748b';
+      gridCtx.font = `600 ${12 * dpr}px 'JetBrains Mono', monospace`;
+      gridCtx.textAlign = 'center';
+      gridCtx.fillText(`p = ${p}`, sx, toScreenY(Q_MIN) + 24 * dpr);
+    }
+
+    for (let q = 3; q <= 9; q++) {
+      const sy = toScreenY(q);
+      gridCtx.beginPath();
+      gridCtx.moveTo(toScreenX(P_MIN), sy);
+      gridCtx.lineTo(toScreenX(P_MAX), sy);
+      gridCtx.stroke();
+
+      // Label q
+      gridCtx.fillStyle = '#64748b';
+      gridCtx.font = `600 ${12 * dpr}px 'JetBrains Mono', monospace`;
+      gridCtx.textAlign = 'right';
+      gridCtx.fillText(`q = ${q}`, toScreenX(P_MIN) - 16 * dpr, sy + 4 * dpr);
+    }
+
+    // Axis titles
+    gridCtx.fillStyle = '#94a3b8';
+    gridCtx.font = `700 ${12 * dpr}px 'Inter', sans-serif`;
+    gridCtx.textAlign = 'center';
+    gridCtx.fillText('Face Sides (p) →', (toScreenX(P_MIN) + toScreenX(P_MAX)) / 2, toScreenY(Q_MIN) + 48 * dpr);
+
+    gridCtx.save();
+    gridCtx.translate(toScreenX(P_MIN) - 52 * dpr, (toScreenY(Q_MIN) + toScreenY(Q_MAX)) / 2);
+    gridCtx.rotate(-Math.PI / 2);
+    gridCtx.fillText('Faces per Vertex (q) →', 0, 0);
+    gridCtx.restore();
+
+    gridCtx.restore();
+
+    // 3. The Boundary Hyperbola (p-2)(q-2) = 4
+    gridCtx.save();
+    gridCtx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 200; i++) {
+      const p = P_MIN + (i / 200) * (P_MAX - P_MIN);
+      const q = 2 + 4 / (p - 2);
+      if (q >= Q_MIN && q <= Q_MAX) {
+        const sx = toScreenX(p);
+        const sy = toScreenY(q);
+        if (!started) {
+          gridCtx.moveTo(sx, sy);
+          started = true;
+        } else {
+          gridCtx.lineTo(sx, sy);
+        }
+      }
+    }
+    gridCtx.strokeStyle = '#4ade80';
+    gridCtx.lineWidth = 3.5 * dpr;
+    gridCtx.shadowColor = '#4ade80';
+    gridCtx.shadowBlur = 16 * dpr;
+    gridCtx.stroke();
+
+    // Boundary Curve Label
+    gridCtx.restore();
+
+    // 4. Grid Points (p, q for p, q in 3..9)
+    for (let p = 3; p <= 9; p++) {
+      for (let q = 3; q <= 9; q++) {
+        const sx = toScreenX(p);
+        const sy = toScreenY(q);
+        const prod = (p - 2) * (q - 2);
+
+        const isSelected = (p === selectedP && q === selectedQ);
+        const isHovered = (p === hoveredP && q === hoveredQ);
+
+        let col = '#c084fc'; // Hyperbolic
+        let radius = 5 * dpr;
+
+        if (prod < 4) {
+          col = '#fbbf24'; // Spherical
+          radius = 6 * dpr;
+        } else if (prod === 4) {
+          col = '#4ade80'; // Euclidean
+          radius = 7 * dpr;
+        }
+
+        // Selected pulsing ring
+        if (isSelected) {
+          gridCtx.save();
+          const pulseR = radius + (4 + Math.sin(pulseTime * 5) * 3) * dpr;
+          gridCtx.beginPath();
+          gridCtx.arc(sx, sy, pulseR, 0, 2 * Math.PI);
+          gridCtx.strokeStyle = col;
+          gridCtx.lineWidth = 2 * dpr;
+          gridCtx.shadowColor = col;
+          gridCtx.shadowBlur = 12 * dpr;
+          gridCtx.stroke();
+          gridCtx.restore();
+        }
+
+        // Node circle
+        gridCtx.save();
+        gridCtx.beginPath();
+        gridCtx.arc(sx, sy, isHovered ? radius * 1.3 : radius, 0, 2 * Math.PI);
+        gridCtx.fillStyle = col;
+        gridCtx.shadowColor = col;
+        gridCtx.shadowBlur = (isSelected || isHovered ? 16 : 6) * dpr;
+        gridCtx.fill();
+
+        // Label for point
+        gridCtx.fillStyle = (isSelected || isHovered) ? '#ffffff' : '#94a3b8';
+        gridCtx.font = `600 ${(isSelected || isHovered ? 11 : 9.5) * dpr}px 'JetBrains Mono', monospace`;
+        gridCtx.textAlign = 'center';
+        gridCtx.fillText(`{${p},${q}}`, sx, sy - (radius + 6 * dpr));
+        gridCtx.restore();
+      }
+    }
+  }
+
+  // Draw Live Preview
+  function renderPreview() {
+    prevCtx.clearRect(0, 0, prevW, prevH);
+    const cx = prevW / 2;
+    const cy = prevH / 2;
+    const prod = (selectedP - 2) * (selectedQ - 2);
+
+    if (prod === 4) {
+      // Euclidean tiling preview
+      renderEuclideanPreview(selectedP, selectedQ, cx, cy);
+    } else if (prod < 4) {
+      // Spherical solid preview
+      renderSphericalPreview(selectedP, selectedQ, cx, cy);
+    } else {
+      // Hyperbolic Poincaré disk preview
+      renderHyperbolicPreview(selectedP, selectedQ, cx, cy);
+    }
+  }
+
+  function renderEuclideanPreview(p, q, cx, cy) {
+    prevCtx.save();
+    const R = prevW * 0.18;
+    if (p === 4) {
+      // Squares
+      const s = R * 1.3;
+      for (let i = -2; i <= 2; i++) {
+        for (let j = -2; j <= 2; j++) {
+          prevCtx.strokeStyle = (i === 0 && j === 0) ? '#4ade80' : 'rgba(16, 185, 129, 0.4)';
+          prevCtx.lineWidth = (i === 0 && j === 0) ? 2 * dpr : 1 * dpr;
+          prevCtx.fillStyle = (i === 0 && j === 0) ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.08)';
+          prevCtx.strokeRect(cx + i * s - s / 2, cy + j * s - s / 2, s, s);
+          prevCtx.fillRect(cx + i * s - s / 2, cy + j * s - s / 2, s, s);
+        }
+      }
+    } else if (p === 3) {
+      // Triangles (full gapless up + down tiling matching {4,4} and {6,3})
+      const s = R * 1.4;
+      const h = s * Math.sqrt(3) / 2;
+      for (let r = -3; r <= 3; r++) {
+        for (let c = -3; c <= 3; c++) {
+          const offset = (Math.abs(r) % 2) * (s / 2);
+          const x0 = cx + c * s + offset;
+          const y0 = cy + r * h;
+          const isCenter = (r === 0 && c === 0);
+
+          // Upward triangle
+          prevCtx.beginPath();
+          prevCtx.moveTo(x0, y0 + h / 2);
+          prevCtx.lineTo(x0 + s, y0 + h / 2);
+          prevCtx.lineTo(x0 + s / 2, y0 - h / 2);
+          prevCtx.closePath();
+          prevCtx.fillStyle = isCenter ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.08)';
+          prevCtx.fill();
+          prevCtx.strokeStyle = isCenter ? '#4ade80' : 'rgba(16, 185, 129, 0.4)';
+          prevCtx.lineWidth = (isCenter ? 2 : 1) * dpr;
+          prevCtx.stroke();
+
+          // Downward triangle
+          prevCtx.beginPath();
+          prevCtx.moveTo(x0 + s / 2, y0 - h / 2);
+          prevCtx.lineTo(x0 + s, y0 + h / 2);
+          prevCtx.lineTo(x0 + 1.5 * s, y0 - h / 2);
+          prevCtx.closePath();
+          prevCtx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+          prevCtx.fill();
+          prevCtx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+          prevCtx.lineWidth = 1 * dpr;
+          prevCtx.stroke();
+        }
+      }
+      // Re-stroke center upward triangle on top so its highlight isn't overwritten
+      prevCtx.beginPath();
+      prevCtx.moveTo(cx, cy + h / 2);
+      prevCtx.lineTo(cx + s, cy + h / 2);
+      prevCtx.lineTo(cx + s / 2, cy - h / 2);
+      prevCtx.closePath();
+      prevCtx.strokeStyle = '#4ade80';
+      prevCtx.lineWidth = 2 * dpr;
+      prevCtx.stroke();
+    } else if (p === 6) {
+      // Hexagons
+      const w = Math.sqrt(3) * R;
+      for (let r = -2; r <= 2; r++) {
+        for (let c = -2; c <= 2; c++) {
+          const hx = cx + c * w + (r % 2) * (w / 2);
+          const hy = cy + r * (1.5 * R);
+          prevCtx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const ang = (Math.PI / 180) * (60 * k - 30);
+            const px = hx + R * Math.cos(ang);
+            const py = hy + R * Math.sin(ang);
+            if (k === 0) prevCtx.moveTo(px, py);
+            else prevCtx.lineTo(px, py);
+          }
+          prevCtx.closePath();
+          prevCtx.strokeStyle = (r === 0 && c === 0) ? '#4ade80' : 'rgba(16, 185, 129, 0.35)';
+          prevCtx.fillStyle = (r === 0 && c === 0) ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.06)';
+          prevCtx.fill();
+          prevCtx.stroke();
+        }
+      }
+    }
+    prevCtx.restore();
+  }
+
+  // 3D Platonic Solid Models for Spherical Preview
+  function norm3(v) {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  }
+
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const invPhi = 1 / phi;
+
+  // Icosahedron {3, 5}
+  const icoRawVerts = [
+    [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
+    [ 0, -1,  phi], [ 0,  1,  phi], [ 0, -1, -phi], [ 0,  1, -phi],
+    [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1]
+  ].map(norm3);
+
+  const icoRawFaces = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9],  [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4],  [3, 4, 2],  [3, 2, 6],  [3, 6, 8],  [3, 8, 9],
+    [4, 9, 5],  [2, 4, 11], [6, 2, 10], [8, 6, 7],  [9, 8, 1]
+  ];
+
+  // Dodecahedron {5, 3} (Dual of Icosahedron)
+  const dodecaRawVerts = icoRawFaces.map(f => {
+    const a = icoRawVerts[f[0]], b = icoRawVerts[f[1]], c = icoRawVerts[f[2]];
+    return norm3([a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]]);
+  });
+
+  const dodecaRawFaces = icoRawVerts.map((center, icoVIdx) => {
+    const neighbors = [];
+    icoRawFaces.forEach((f, fIdx) => {
+      if (f.includes(icoVIdx)) neighbors.push(fIdx);
+    });
+    const up = Math.abs(center[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let ux = center[1] * up[2] - center[2] * up[1];
+    let uy = center[2] * up[0] - center[0] * up[2];
+    let uz = center[0] * up[1] - center[1] * up[0];
+    const uLen = Math.hypot(ux, uy, uz) || 1;
+    ux /= uLen; uy /= uLen; uz /= uLen;
+    const vx = center[1] * uz - center[2] * uy;
+    const vy = center[2] * ux - center[0] * uz;
+    const vz = center[0] * uy - center[1] * ux;
+
+    neighbors.sort((f1, f2) => {
+      const p1 = dodecaRawVerts[f1];
+      const p2 = dodecaRawVerts[f2];
+      const a1 = Math.atan2((p1[0]-center[0])*vx + (p1[1]-center[1])*vy + (p1[2]-center[2])*vz, (p1[0]-center[0])*ux + (p1[1]-center[1])*uy + (p1[2]-center[2])*uz);
+      const a2 = Math.atan2((p2[0]-center[0])*vx + (p2[1]-center[1])*vy + (p2[2]-center[2])*vz, (p2[0]-center[0])*ux + (p2[1]-center[1])*uy + (p2[2]-center[2])*uz);
+      return a1 - a2;
+    });
+    return neighbors;
+  });
+
+  const PLATONIC_MODELS = {
+    '3,3': {
+      name: 'Tetrahedron',
+      verts: [
+        [1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]
+      ].map(norm3),
+      faces: [
+        [0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]
+      ]
+    },
+    '4,3': {
+      name: 'Cube',
+      verts: [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1],  [1, -1, 1],  [1, 1, 1],  [-1, 1, 1]
+      ].map(norm3),
+      faces: [
+        [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
+        [1, 5, 6, 2], [4, 5, 1, 0], [3, 2, 6, 7]
+      ]
+    },
+    '3,4': {
+      name: 'Octahedron',
+      verts: [
+        [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]
+      ],
+      faces: [
+        [0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2],
+        [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]
+      ]
+    },
+    '5,3': {
+      name: 'Dodecahedron',
+      verts: dodecaRawVerts,
+      faces: dodecaRawFaces
+    },
+    '3,5': {
+      name: 'Icosahedron',
+      verts: icoRawVerts,
+      faces: icoRawFaces
+    }
+  };
+
+  function renderSphericalPreview(p, q, cx, cy) {
+    prevCtx.save();
+    const R = prevW * 0.38;
+
+    // Glowing Sphere outline
+    prevCtx.beginPath();
+    prevCtx.arc(cx, cy, R, 0, 2 * Math.PI);
+    prevCtx.fillStyle = 'rgba(10, 18, 38, 0.85)';
+    prevCtx.fill();
+    prevCtx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    prevCtx.lineWidth = 1.5 * dpr;
+    prevCtx.stroke();
+
+    const key = `${p},${q}`;
+    const model = PLATONIC_MODELS[key];
+    if (!model) {
+      prevCtx.restore();
+      return;
+    }
+
+    const rotY = pulseTime * 0.65;
+    const rotX = pulseTime * 0.38;
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+    // Rotate and perspective-project vertices
+    const projectedVerts = model.verts.map(v => {
+      const x1 = v[0] * cosY + v[2] * sinY;
+      const z1 = -v[0] * sinY + v[2] * cosY;
+      const y2 = v[1] * cosX - z1 * sinX;
+      const z2 = v[1] * sinX + z1 * cosX;
+      const scale = (R * 0.78) / (2.2 - z2 * 0.55);
+      return {
+        sx: cx + x1 * scale,
+        sy: cy - y2 * scale,
+        z: z2,
+        rx: x1, ry: y2, rz: z2
+      };
+    });
+
+    // Face depth sorting (Painter's algorithm)
+    const sortedFaces = model.faces.map(faceIndices => {
+      const pts = faceIndices.map(idx => projectedVerts[idx]);
+      let avgZ = 0;
+      let centerRx = 0, centerRy = 0, centerRz = 0;
+      pts.forEach(pt => {
+        avgZ += pt.z;
+        centerRx += pt.rx;
+        centerRy += pt.ry;
+        centerRz += pt.rz;
+      });
+      avgZ /= pts.length;
+      centerRx /= pts.length;
+      centerRy /= pts.length;
+      centerRz /= pts.length;
+
+      // Normal from cross product of first two edges
+      const p0 = pts[0], p1 = pts[1], p2 = pts[2];
+      const ax = p1.rx - p0.rx, ay = p1.ry - p0.ry, az = p1.rz - p0.rz;
+      const bx = p2.rx - p0.rx, by = p2.ry - p0.ry, bz = p2.rz - p0.rz;
+      let nx = ay * bz - az * by;
+      let ny = az * bx - ax * bz;
+      let nz = ax * by - ay * bx;
+
+      // Ensure normal points away from polyhedron origin (centerRx, centerRy, centerRz)
+      if (nx * centerRx + ny * centerRy + nz * centerRz < 0) {
+        nx = -nx; ny = -ny; nz = -nz;
+      }
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      nx /= nLen; ny /= nLen; nz /= nLen;
+
+      return {
+        pts: pts,
+        avgZ: avgZ,
+        nz: nz,
+        normal: [nx, ny, nz],
+        indices: faceIndices
+      };
+    });
+
+    // Painter's algorithm: draw farthest faces first (smaller avgZ), nearest last (larger avgZ)
+    sortedFaces.sort((a, b) => a.avgZ - b.avgZ);
+
+    const lx = 0.5, ly = 0.7, lz = 0.5;
+    const lLen = Math.hypot(lx, ly, lz);
+
+    const visibleVertIndices = new Set();
+
+    // Render 3D solid faces
+    sortedFaces.forEach(face => {
+      face.indices.forEach(idx => visibleVertIndices.add(idx));
+
+      const norm = face.normal;
+      const dotL = Math.max(0, (norm[0] * lx + norm[1] * ly + norm[2] * lz) / lLen);
+      const intensity = 0.25 + 0.65 * dotL;
+
+      prevCtx.beginPath();
+      face.pts.forEach((pt, i) => {
+        if (i === 0) prevCtx.moveTo(pt.sx, pt.sy);
+        else prevCtx.lineTo(pt.sx, pt.sy);
+      });
+      prevCtx.closePath();
+
+      prevCtx.fillStyle = `rgba(245, 158, 11, ${0.18 + 0.45 * intensity})`;
+      prevCtx.fill();
+
+      prevCtx.strokeStyle = `rgba(251, 191, 36, ${0.4 + 0.55 * intensity})`;
+      prevCtx.lineWidth = 1.8 * dpr;
+      prevCtx.stroke();
+    });
+
+    // Luminous vertex beads on visible faces with smooth depth fade
+    projectedVerts.forEach((pt, idx) => {
+      if (visibleVertIndices.has(idx)) {
+        prevCtx.beginPath();
+        const beadR = (3.2 + Math.max(-0.8, pt.z) * 1.5) * dpr;
+        prevCtx.arc(pt.sx, pt.sy, Math.max(2, beadR), 0, 2 * Math.PI);
+        prevCtx.fillStyle = '#fbbf24';
+        prevCtx.shadowColor = '#fbbf24';
+        prevCtx.shadowBlur = 8 * dpr;
+        prevCtx.fill();
+        prevCtx.shadowBlur = 0;
+      }
+    });
+
+    prevCtx.restore();
+  }
+
+  function hDotPreview(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hCrossPreview(a, b) {
+    const nx = a.y * b.z - a.z * b.y;
+    const ny = -(a.z * b.x - a.x * b.z);
+    const nz = -(a.x * b.y - a.y * b.x);
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return null;
+    const inv = 1.0 / Math.sqrt(normSq);
+    return { x: nx * inv, y: ny * inv, z: nz * inv };
+  }
+
+  function hReflectPreview(pt, n) {
+    const d = hDotPreview(pt, n);
+    return { x: pt.x + 2.0 * d * n.x, y: pt.y + 2.0 * d * n.y, z: pt.z + 2.0 * d * n.z };
+  }
+
+  function tracePreviewGeodesicArc(ctx, A, B, centerPx, R_disk) {
+    const x1 = A.u, y1 = A.v, x2 = B.u, y2 = B.v;
+    const cross = x1 * y2 - y1 * x2;
+    const normA2 = x1 * x1 + y1 * y1;
+    if (Math.abs(cross) < 1e-5 || normA2 < 1e-6) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const x3 = x1 / normA2, y3 = y1 / normA2;
+    const D = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+    if (Math.abs(D) < 1e-7) {
+      ctx.lineTo(centerPx.x + x2 * R_disk, centerPx.y - y2 * R_disk);
+      return;
+    }
+    const sq1 = x1 * x1 + y1 * y1, sq2 = x2 * x2 + y2 * y2, sq3 = x3 * x3 + y3 * y3;
+    const ccx = (sq1 * (y2 - y3) + sq2 * (y3 - y1) + sq3 * (y1 - y2)) / D;
+    const ccy = (sq1 * (x3 - x2) + sq2 * (x1 - x3) + sq3 * (x2 - x1)) / D;
+    const r = Math.hypot(x1 - ccx, y1 - ccy);
+    const canvasCx = centerPx.x + ccx * R_disk;
+    const canvasCy = centerPx.y - ccy * R_disk;
+    const a1 = Math.atan2((centerPx.y - y1 * R_disk) - canvasCy, (centerPx.x + x1 * R_disk) - canvasCx);
+    const a2 = Math.atan2((centerPx.y - y2 * R_disk) - canvasCy, (centerPx.x + x2 * R_disk) - canvasCx);
+    let diff = a2 - a1;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    ctx.arc(canvasCx, canvasCy, r * R_disk, a1, a2, diff < 0);
+  }
+
+  function renderHyperbolicPreview(p, q, cx, cy) {
+    prevCtx.save();
+    const R_disk = prevW * 0.42;
+    const centerPx = { x: cx, y: cy };
+
+    // Boundary unit circle
+    prevCtx.beginPath();
+    prevCtx.arc(cx, cy, R_disk, 0, 2 * Math.PI);
+    prevCtx.fillStyle = 'rgba(10, 18, 38, 0.9)';
+    prevCtx.fill();
+    prevCtx.strokeStyle = '#c084fc';
+    prevCtx.lineWidth = 2 * dpr;
+    prevCtx.stroke();
+
+    prevCtx.clip();
+
+    // Build 2 layers of actual hyperbolic {p, q} tiling
+    const alpha = Math.PI / p;
+    const beta = Math.PI / q;
+    const coshR = (1.0 / Math.tan(alpha)) / Math.tan(beta);
+    if (coshR > 1.0) {
+      const R_h = Math.acosh(coshR);
+      const sinhR = Math.sinh(R_h);
+      const centralVerts = [];
+      for (let k = 0; k < p; k++) {
+        const ang = (2 * Math.PI * k) / p;
+        centralVerts.push({ x: coshR, y: sinhR * Math.cos(ang), z: sinhR * Math.sin(ang) });
+      }
+      const centerKey = (c) => `${Math.round(c.x * 200)},${Math.round(c.y * 200)},${Math.round(c.z * 200)}`;
+      const rootTile = { center: { x: 1, y: 0, z: 0 }, verts: centralVerts, depth: 0 };
+      const tiles = [rootTile];
+      const visited = new Set([centerKey(rootTile.center)]);
+      let layer = [rootTile];
+      const maxLayers = (p === 3) ? 6 : (p <= 5 ? 4 : 3);
+      const MAX_TILES = 1200;
+
+      for (let d = 1; d <= maxLayers && tiles.length < MAX_TILES; d++) {
+        const nextLayer = [];
+        for (const tile of layer) {
+          if (tiles.length >= MAX_TILES) break;
+          for (let i = 0; i < tile.verts.length; i++) {
+            const normal = hCrossPreview(tile.verts[i], tile.verts[(i + 1) % tile.verts.length]);
+            if (!normal) continue;
+            const newCenter = hReflectPreview(tile.center, normal);
+            const key = centerKey(newCenter);
+            if (!visited.has(key)) {
+              visited.add(key);
+              const newTile = {
+                center: newCenter,
+                verts: tile.verts.map(v => hReflectPreview(v, normal)),
+                depth: d
+              };
+              tiles.push(newTile);
+              nextLayer.push(newTile);
+              if (tiles.length >= MAX_TILES) break;
+            }
+          }
+        }
+        layer = nextLayer;
+      }
+
+      const layerFills = [
+        'rgba(192, 132, 252, 0.36)',
+        'rgba(56, 189, 248, 0.24)',
+        'rgba(77, 255, 195, 0.16)',
+        'rgba(192, 132, 252, 0.14)',
+        'rgba(56, 189, 248, 0.10)',
+        'rgba(77, 255, 195, 0.08)',
+        'rgba(192, 132, 252, 0.06)'
+      ];
+      const layerStrokes = [
+        'rgba(192, 132, 252, 0.92)',
+        'rgba(56, 189, 248, 0.72)',
+        'rgba(77, 255, 195, 0.50)',
+        'rgba(192, 132, 252, 0.42)',
+        'rgba(56, 189, 248, 0.34)',
+        'rgba(77, 255, 195, 0.26)',
+        'rgba(192, 132, 252, 0.20)'
+      ];
+
+      for (const tile of tiles) {
+        const diskVerts = tile.verts.map(v => ({ u: v.y / (1.0 + v.x), v: v.z / (1.0 + v.x) }));
+        prevCtx.beginPath();
+        prevCtx.moveTo(centerPx.x + diskVerts[0].u * R_disk, centerPx.y - diskVerts[0].v * R_disk);
+        for (let i = 0; i < diskVerts.length; i++) {
+          tracePreviewGeodesicArc(prevCtx, diskVerts[i], diskVerts[(i + 1) % diskVerts.length], centerPx, R_disk);
+        }
+        prevCtx.closePath();
+        prevCtx.fillStyle = layerFills[tile.depth] || layerFills[2];
+        prevCtx.fill();
+        prevCtx.strokeStyle = layerStrokes[tile.depth] || layerStrokes[2];
+        prevCtx.lineWidth = (tile.depth === 0 ? 1.8 : 1.1) * dpr;
+        prevCtx.stroke();
+      }
+    }
+    prevCtx.restore();
+  }
+
+  function selectCell(p, q) {
+    selectedP = p;
+    selectedQ = q;
+    updateInspector();
+    renderGrid();
+    renderPreview();
+  }
+
+  const SOLID_NAMES = {
+    '3,3': 'Tetrahedron (Platonic Solid)',
+    '4,3': 'Cube (Platonic Solid)',
+    '3,4': 'Octahedron (Platonic Solid)',
+    '5,3': 'Dodecahedron (Platonic Solid)',
+    '3,5': 'Icosahedron (Platonic Solid)',
+    '4,4': 'Square Tiling (Flat Plane)',
+    '3,6': 'Triangular Tiling (Flat Plane)',
+    '6,3': 'Hexagonal Tiling (Flat Plane)',
+    '3,7': 'Heptagonal Triangular Tiling',
+    '3,8': 'Octagonal Triangular Tiling',
+    '4,5': 'Order-5 Square Tiling',
+    '5,4': 'Order-4 Pentagonal Tiling',
+    '6,4': 'Order-4 Hexagonal Tiling',
+    '7,3': 'Order-3 Heptagonal Tiling'
+  };
+
+  function updateInspector() {
+    const p = selectedP;
+    const q = selectedQ;
+    const prod = (p - 2) * (q - 2);
+
+    document.getElementById('inspect-symbol').innerText = `{${p}, ${q}}`;
+    const nameElem = document.getElementById('inspect-name');
+    if (nameElem) {
+      nameElem.innerText = SOLID_NAMES[`${p},${q}`] || (prod > 4 ? 'Hyperbolic Tiling' : 'Spherical Geometry');
+    }
+
+    document.getElementById('val-p').innerText = p;
+    document.getElementById('val-q').innerText = q;
+    document.getElementById('val-prod').innerText = prod;
+
+    const badge = document.getElementById('inspect-type');
+    badge.className = 'geom-type-badge';
+
+    if (prod < 4) {
+      badge.classList.add('geom-type-spherical');
+      badge.innerText = 'Spherical';
+      document.getElementById('val-curv').innerText = '+1 (Positive)';
+      katex.render(
+        `(p - 2)(q - 2) < 4`,
+        document.getElementById('math-condition-card'),
+        { throwOnError: false }
+      );
+    } else if (prod === 4) {
+      badge.classList.add('geom-type-euclidean');
+      badge.innerText = 'Euclidean';
+      document.getElementById('val-curv').innerText = '0 (Flat)';
+      katex.render(
+        `(p - 2)(q - 2) = 4`,
+        document.getElementById('math-condition-card'),
+        { throwOnError: false }
+      );
+    } else {
+      badge.classList.add('geom-type-hyperbolic');
+      badge.innerText = 'Hyperbolic';
+      document.getElementById('val-curv').innerText = '-1 (Negative)';
+      katex.render(
+        `(p - 2)(q - 2) > 4`,
+        document.getElementById('math-condition-card'),
+        { throwOnError: false }
+      );
+    }
+  }
+
+  // Mouse Interaction with Grid
+  gridCanvas.addEventListener('mousemove', (e) => {
+    const rect = gridCanvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * dpr;
+    const my = (e.clientY - rect.top) * dpr;
+
+    let closestP = null, closestQ = null, minDist = 25 * dpr;
+
+    for (let p = 3; p <= 9; p++) {
+      for (let q = 3; q <= 9; q++) {
+        const sx = toScreenX(p);
+        const sy = toScreenY(q);
+        const dist = Math.hypot(mx - sx, my - sy);
+        if (dist < minDist) {
+          minDist = dist;
+          closestP = p;
+          closestQ = q;
+        }
+      }
+    }
+
+    if (closestP !== hoveredP || closestQ !== hoveredQ) {
+      hoveredP = closestP;
+      hoveredQ = closestQ;
+      renderGrid();
+    }
+  });
+
+  gridCanvas.addEventListener('click', (e) => {
+    if (hoveredP && hoveredQ) {
+      selectCell(hoveredP, hoveredQ);
+    }
+  });
+
+  function resizeAll() {
+    dpr = window.devicePixelRatio || 1;
+
+    const gRect = gridCanvas.parentElement.getBoundingClientRect();
+    gridW = gRect.width * dpr;
+    gridH = gRect.height * dpr;
+    gridCanvas.width = gridW;
+    gridCanvas.height = gridH;
+
+    const pRect = previewCanvas.parentElement.getBoundingClientRect();
+    prevW = pRect.width * dpr;
+    prevH = pRect.height * dpr;
+    previewCanvas.width = prevW;
+    previewCanvas.height = prevH;
+  }
+
+  function animate() {
+    pulseTime += 0.03;
+    renderGrid();
+    renderPreview();
+    requestAnimationFrame(animate);
+  }
+
+  window.addEventListener('resize', () => {
+    resizeAll();
+    renderGrid();
+    renderPreview();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    resizeAll();
+    selectCell(4, 4);
+    requestAnimationFrame(animate);
+  });
+</script>
+
+</body>
+</html>

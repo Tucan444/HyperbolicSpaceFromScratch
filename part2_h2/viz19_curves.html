@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbolic Curves: Lines, Hypercycles, Horocycles, Circles — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+<style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #canvas-2d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 620px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-shadow: none;
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 12px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+    .btn-tab.tab-circle.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+    }
+    .btn-tab.tab-horocycle.btn-active {
+      background: color-mix(in srgb, var(--math-complex) 22%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+    }
+    .btn-tab.tab-hypercycle.btn-active {
+      background: color-mix(in srgb, var(--math-spacelike) 22%, transparent);
+      border-color: var(--math-spacelike);
+      color: var(--math-spacelike);
+    }
+    .btn-tab.tab-all.btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+    .btn-preset {
+      padding: 2px 7px;
+      font-size: 10px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .btn-preset:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .slider-label {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 32px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 90px;
+      height: 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- 2D Canvas for Curves Visualization -->
+    <canvas id="canvas-2d"></canvas>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Chapter 2 • Hyperbolic Curves</div>
+      <h1 class="title">Constant Geodesic Curvature: 4 Curves</h1>
+    </div>
+
+    <!-- Unified Bottom Floating Controls Panel -->
+    <div id="controls-panel">
+      <!-- Row 1: Curves Modes -->
+      <div class="tabs-row">
+        <button class="btn-tab btn-active" id="tab-morph" onclick="setMode('morph')">[1] Curvature Morph</button>
+        <button class="btn-tab tab-circle" id="tab-circle" onclick="setMode('circle')">[2] Circles (κ &gt; 1)</button>
+        <button class="btn-tab tab-horocycle" id="tab-horocycle" onclick="setMode('horocycle')">[3] Horocycles (κ = 1)</button>
+        <button class="btn-tab tab-hypercycle" id="tab-hypercycle" onclick="setMode('hypercycle')">[4] Hypercycles (κ &lt; 1)</button>
+        <div class="divider" style="height: 14px; margin: 0 2px;"></div>
+        <button class="btn-tab tab-all" id="tab-all" onclick="setMode('all')">[5] All 4 Comparison</button>
+      </div>
+
+      <!-- Row 2: Secondary Interactive Controls -->
+      <div class="tools-row">
+        <!-- Play / Pause Drift Motion -->
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate
+        </button>
+
+        <div class="divider"></div>
+
+        <!-- Curvature Slider -->
+        <div class="slider-wrap" id="slider-kappa-box">
+          <span class="slider-label">κ:</span>
+          <input type="range" id="slider-kappa" min="0.00" max="2.50" step="0.01" value="0.65" oninput="onCurvatureInput()">
+          <span class="slider-val" id="val-kappa">0.65</span>
+        </div>
+
+        <!-- Presets -->
+        <div class="slider-wrap" id="presets-box">
+          <button class="btn btn-preset" onclick="setKappaPreset(0.00)" title="Line: Curvature = 0">Line 0</button>
+          <button class="btn btn-preset" onclick="setKappaPreset(0.65)" title="Hypercycle: Curvature < 1">Hyper 0.65</button>
+          <button class="btn btn-preset" onclick="setKappaPreset(1.00)" title="Horocycle: Curvature = 1">Horo 1.0</button>
+          <button class="btn btn-preset" onclick="setKappaPreset(1.75)" title="Circle: Curvature > 1">Circle 1.75</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Projection Model Switcher -->
+        <div class="slider-wrap">
+          <span class="slider-label">Model:</span>
+          <button class="btn btn-active" id="btn-poincare" onclick="setProjectionModel('poincare')">Poincaré Disc</button>
+          <button class="btn" id="btn-klein" onclick="setProjectionModel('klein')">Beltrami-Klein</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Reset Button -->
+        <button class="btn" onclick="resetView()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 1. Canvases & Display Setup
+  const canvas2D = document.getElementById('canvas-2d');
+  const ctx = canvas2D.getContext('2d');
+  const wrapper = document.getElementById('canvas-wrapper');
+
+  let W = 1280, H = 720;
+  let cx = W * 0.5, cy = H * 0.47;
+  let R_DISK = 300;
+
+  function resizeCanvases() {
+    W = wrapper.clientWidth;
+    H = wrapper.clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas2D.width = W * dpr;
+    canvas2D.height = H * dpr;
+    ctx.resetTransform();
+    ctx.scale(dpr, dpr);
+
+    cx = W * 0.5;
+    cy = H * 0.47;
+    R_DISK = Math.min(W, H) * 0.38;
+    render();
+  }
+  window.addEventListener('resize', resizeCanvases);
+
+  // 2. Hyperbolic Vector Math in R^(2,1)
+  // Metric: <a, b>_H = a.x * b.x - a.y * b.y - a.z * b.z
+  function hPt(x, y, z) {
+    return { x, y, z };
+  }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hNorm(p) {
+    return Math.sqrt(Math.max(0, p.x * p.x - p.y * p.y - p.z * p.z));
+  }
+
+  function hNormalize(p) {
+    const n = hNorm(p);
+    if (n < 1e-12) return hPt(1, 0, 0);
+    return hPt(p.x / n, p.y / n, p.z / n);
+  }
+
+  // Geodesic parameterization from point A along unit tangent V:
+  // gamma(s) = A cosh(s) + V sinh(s)
+  function geodesicSample(a, v, s) {
+    const ch = Math.cosh(s);
+    const sh = Math.sinh(s);
+    return hPt(
+      a.x * ch + v.x * sh,
+      a.y * ch + v.y * sh,
+      a.z * ch + v.z * sh
+    );
+  }
+
+  // Unit tangent vector at A pointing towards B:
+  function getUnitTangent(a, b) {
+    const dot = Math.max(1.0, hDot(a, b));
+    const d = Math.acosh(dot);
+    if (d < 1e-6) return hPt(0, 1, 0);
+    const sh = Math.sinh(d);
+    const ch = Math.cosh(d);
+    return hPt(
+      (b.x - a.x * ch) / sh,
+      (b.y - a.y * ch) / sh,
+      (b.z - a.z * ch) / sh
+    );
+  }
+
+  // Unit perpendicular tangent to V at A:
+  // Hyperbolic cross product in R^(2,1): N = A x_H V
+  function getPerpendicularTangent(a, v) {
+    const cx = a.y * v.z - a.z * v.y;
+    const cy = a.z * v.x - a.x * v.z;
+    const cz = a.x * v.y - a.y * v.x;
+    const nx = cx;
+    const ny = -cy;
+    const nz = -cz;
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return hPt(0, 0, 1);
+    const inv = 1.0 / Math.sqrt(normSq);
+    return hPt(nx * inv, ny * inv, nz * inv);
+  }
+
+  // Orthonormal tangent basis (t1, t2) at point p on H^2:
+  function getOrthonormalTangentBasis(p) {
+    const cand = (Math.abs(p.y) > Math.abs(p.z)) ? hPt(0, 0, 1) : hPt(0, 1, 0);
+    const dot = hDot(p, cand);
+    const vx = cand.x - p.x * dot;
+    const vy = cand.y - p.y * dot;
+    const vz = cand.z - p.z * dot;
+    const normSq = -(vx * vx - vy * vy - vz * vz);
+    const invNorm = 1.0 / Math.sqrt(Math.max(1e-12, normSq));
+    const t1 = hPt(vx * invNorm, vy * invNorm, vz * invNorm);
+    const t2 = getPerpendicularTangent(p, t1);
+    return { t1, t2 };
+  }
+
+  // Projections:
+  // Poincaré Disc: (u, v) = (y / (1 + x), z / (1 + x))
+  // Klein Disc:    (u, v) = (y / x, z / x)
+  function projectPoint(p, model) {
+    if (model === 'klein') {
+      const invX = 1.0 / Math.max(0.001, p.x);
+      return { x: cx + p.y * invX * R_DISK, y: cy - p.z * invX * R_DISK };
+    } else {
+      const denom = 1.0 + p.x;
+      return { x: cx + (p.y / denom) * R_DISK, y: cy - (p.z / denom) * R_DISK };
+    }
+  }
+
+  // Reproject from screen coordinates (x, y) into H^2 point
+  function reprojectScreen(sx, sy, model) {
+    const u = (sx - cx) / R_DISK;
+    const v = -(sy - cy) / R_DISK;
+    const rSq = u * u + v * v;
+    if (rSq >= 0.985) return null; // Outside horizon disk
+
+    if (model === 'klein') {
+      const factor = 1.0 / Math.sqrt(Math.max(0.001, 1.0 - rSq));
+      return hPt(factor, u * factor, v * factor);
+    } else {
+      const denom = Math.max(0.001, 1.0 - rSq);
+      return hPt((1.0 + rSq) / denom, (2.0 * u) / denom, (2.0 * v) / denom);
+    }
+  }
+
+  // 3. Application State
+  let currentMode = 'morph'; // 'morph' | 'circle' | 'horocycle' | 'hypercycle' | 'all'
+  let projectionModel = 'poincare'; // 'poincare' | 'klein'
+  let curKappa = 0.65;
+  let isPlaying = true;
+  let isAutoMorph = true; // Auto-morph curvature in Mode 1 during playback
+  let animTime = 0.0;
+  let mouseH2 = null;
+  let mouseScreenPos = null;
+  let isMouseOver = false;
+
+  // Base Anchor Frame (P0, T0, N0):
+  function getAnchorFrame(t) {
+    if (mouseH2) {
+      const P0 = mouseH2;
+      let angle = t * 0.15;
+      if (mouseScreenPos) {
+        const uM = (mouseScreenPos.x - cx) / R_DISK;
+        const vM = -(mouseScreenPos.y - cy) / R_DISK;
+        if (uM * uM + vM * vM > 0.002) {
+          angle = Math.atan2(vM, uM);
+        }
+      }
+      // Tangent vector orthogonal to P0
+      const candV = hPt(0, Math.cos(angle), Math.sin(angle));
+      const dot = hDot(P0, candV);
+      // Project candV orthogonal to P0: V = candV - P0 * dot (since <P0, P0> = 1)
+      const vUnnorm = hPt(candV.x - P0.x * dot, candV.y - P0.y * dot, candV.z - P0.z * dot);
+      const vNormSq = -(vUnnorm.x * vUnnorm.x - vUnnorm.y * vUnnorm.y - vUnnorm.z * vUnnorm.z);
+      const T0 = (vNormSq > 1e-6) ? 
+        hPt(vUnnorm.x / Math.sqrt(vNormSq), vUnnorm.y / Math.sqrt(vNormSq), vUnnorm.z / Math.sqrt(vNormSq)) : 
+        hPt(0, 1, 0);
+      const N0 = getPerpendicularTangent(P0, T0);
+      return { P0, T0, N0, angle };
+    } else {
+      // Gentle drift anchor
+      const driftRad = 0.35 * Math.sin(t * 0.3);
+      const driftAng = t * 0.2;
+      const P0 = hPt(Math.cosh(driftRad), Math.sinh(driftRad) * Math.cos(driftAng), Math.sinh(driftRad) * Math.sin(driftAng));
+      const angle = driftAng + Math.PI * 0.5 + 0.25 * Math.sin(t * 0.4);
+      const candV = hPt(0, Math.cos(angle), Math.sin(angle));
+      const dot = hDot(P0, candV);
+      const vUnnorm = hPt(candV.x - P0.x * dot, candV.y - P0.y * dot, candV.z - P0.z * dot);
+      const vNormSq = -(vUnnorm.x * vUnnorm.x - vUnnorm.y * vUnnorm.y - vUnnorm.z * vUnnorm.z);
+      const T0 = (vNormSq > 1e-6) ? 
+        hPt(vUnnorm.x / Math.sqrt(vNormSq), vUnnorm.y / Math.sqrt(vNormSq), vUnnorm.z / Math.sqrt(vNormSq)) : 
+        hPt(0, 1, 0);
+      const N0 = getPerpendicularTangent(P0, T0);
+      return { P0, T0, N0, angle };
+    }
+  }
+
+  // Set line/curve mode
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('tab-morph').classList.toggle('btn-active', mode === 'morph');
+    document.getElementById('tab-circle').classList.toggle('btn-active', mode === 'circle');
+    document.getElementById('tab-horocycle').classList.toggle('btn-active', mode === 'horocycle');
+    document.getElementById('tab-hypercycle').classList.toggle('btn-active', mode === 'hypercycle');
+    document.getElementById('tab-all').classList.toggle('btn-active', mode === 'all');
+
+    // Show / hide curvature slider depending on mode
+    const isMorph = (mode === 'morph');
+    document.getElementById('slider-kappa-box').style.display = isMorph ? 'flex' : 'none';
+    document.getElementById('presets-box').style.display = isMorph ? 'flex' : 'none';
+
+    if (isMorph) isAutoMorph = true;
+
+    updateHeaderInfo();
+    render();
+  }
+
+  // Toggle projection model
+  function setProjectionModel(model) {
+    projectionModel = model;
+    document.getElementById('btn-poincare').classList.toggle('btn-active', model === 'poincare');
+    document.getElementById('btn-klein').classList.toggle('btn-active', model === 'klein');
+    render();
+  }
+
+  function onCurvatureInput() {
+    isAutoMorph = false;
+    curKappa = parseFloat(document.getElementById('slider-kappa').value);
+    document.getElementById('val-kappa').textContent = curKappa.toFixed(2);
+    updateHeaderInfo();
+    render();
+  }
+
+  function setKappaPreset(val) {
+    isAutoMorph = false;
+    curKappa = val;
+    document.getElementById('slider-kappa').value = val.toFixed(2);
+    document.getElementById('val-kappa').textContent = val.toFixed(2);
+    updateHeaderInfo();
+    render();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    if (isPlaying && currentMode === 'morph') {
+      isAutoMorph = true;
+    }
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ? 
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate' : 
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused';
+  }
+
+  function resetView() {
+    animTime = 0.0;
+    mouseH2 = null;
+    mouseScreenPos = null;
+    isAutoMorph = true;
+    curKappa = 0.65;
+    document.getElementById('slider-kappa').value = "0.65";
+    document.getElementById('val-kappa').textContent = "0.65";
+    render();
+  }
+
+  // Update Top Left Header Badge
+  function updateHeaderInfo() {
+    const badge = document.getElementById('type-badge');
+    if (!badge) return;
+
+    switch (currentMode) {
+      case 'morph':
+        if (curKappa < 0.01) {
+          badge.textContent = 'Chapter 2 • Geodesic Line (κ = 0)';
+          badge.style.color = '#fbbf24';
+          badge.style.borderColor = 'rgba(251, 191, 36, 0.4)';
+          badge.style.background = 'rgba(251, 191, 36, 0.15)';
+        } else if (curKappa < 0.99) {
+          badge.textContent = `Chapter 2 • Hypercycle (κ = ${curKappa.toFixed(2)} < 1)`;
+          badge.style.color = '#f43f5e';
+          badge.style.borderColor = 'rgba(244, 63, 94, 0.4)';
+          badge.style.background = 'rgba(244, 63, 94, 0.15)';
+        } else if (curKappa <= 1.01) {
+          badge.textContent = 'Chapter 2 • Horocycle (κ = 1.00)';
+          badge.style.color = '#c084fc';
+          badge.style.borderColor = 'rgba(192, 132, 252, 0.4)';
+          badge.style.background = 'rgba(192, 132, 252, 0.15)';
+        } else {
+          badge.textContent = `Chapter 2 • Hyperbolic Circle (κ = ${curKappa.toFixed(2)} > 1)`;
+          badge.style.color = '#38bdf8';
+          badge.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+          badge.style.background = 'rgba(56, 189, 248, 0.15)';
+        }
+        break;
+
+      case 'circle':
+        badge.textContent = 'Chapter 2 • Hyperbolic Circles (κ > 1)';
+        badge.style.color = '#38bdf8';
+        badge.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        badge.style.background = 'rgba(56, 189, 248, 0.15)';
+        break;
+
+      case 'horocycle':
+        badge.textContent = 'Chapter 2 • Horocycles (κ = 1.00)';
+        badge.style.color = '#c084fc';
+        badge.style.borderColor = 'rgba(192, 132, 252, 0.4)';
+        badge.style.background = 'rgba(192, 132, 252, 0.15)';
+        break;
+
+      case 'hypercycle':
+        badge.textContent = 'Chapter 2 • Hypercycles (0 < κ < 1)';
+        badge.style.color = '#f43f5e';
+        badge.style.borderColor = 'rgba(244, 63, 94, 0.4)';
+        badge.style.background = 'rgba(244, 63, 94, 0.15)';
+        break;
+
+      case 'all':
+        badge.textContent = 'Chapter 2 • All 4 Curves Comparison';
+        badge.style.color = '#4dffc3';
+        badge.style.borderColor = 'rgba(77, 255, 195, 0.4)';
+        badge.style.background = 'rgba(77, 255, 195, 0.15)';
+        break;
+    }
+  }
+
+  // 4. Drawing Helpers
+  function drawCurve(samples, color, lineWidth, alpha = 0.88, isDashed = false) {
+    if (!samples || samples.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.globalAlpha = alpha;
+    if (isDashed) ctx.setLineDash([5, 4]);
+
+    ctx.beginPath();
+    let first = true;
+    for (let i = 0; i < samples.length; i++) {
+      const pt = projectPoint(samples[i], projectionModel);
+      if (first) {
+        ctx.moveTo(pt.x, pt.y);
+        first = false;
+      } else {
+        ctx.lineTo(pt.x, pt.y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function sampleLinePoints(p0, v, sMax = 6.0, numSteps = 50) {
+    const pts = [];
+    for (let i = 0; i <= numSteps; i++) {
+      const s = -sMax + (2.0 * sMax * i) / numSteps;
+      pts.push(geodesicSample(p0, v, s));
+    }
+    return pts;
+  }
+
+  // Exact sampling of constant geodesic curvature curve through anchor P0 with tangent T0 and normal N0
+  function sampleCurveAtKappa(P0, T0, N0, kappa, sMax = 5.5, numSteps = 70) {
+    const pts = [];
+
+    if (kappa < 0.005) {
+      // 1. Geodesic Line (kappa = 0)
+      for (let i = 0; i <= numSteps; i++) {
+        const s = -sMax + (2.0 * sMax * i) / numSteps;
+        pts.push(geodesicSample(P0, T0, s));
+      }
+    } else if (kappa < 0.995) {
+      // 2. Hypercycle (0 < kappa < 1, exact planar slice of H^2)
+      // Equidistant curve at distance d = artanh(kappa), bending towards +N0
+      const d = Math.atanh(kappa);
+      const chD = Math.cosh(d);
+      const shD = Math.sinh(d);
+      const chD2 = chD * chD;
+      const shD2 = shD * shD;
+      const shDchD = shD * chD;
+
+      const hyperSteps = Math.max(numSteps, 120);
+      for (let i = 0; i <= hyperSteps; i++) {
+        const u = -sMax + (2.0 * sMax * i) / hyperSteps;
+        const chU = Math.cosh(u);
+        const shU = Math.sinh(u);
+
+        // Exact planar slice through anchor P0 with tangent T0, bending towards +N0:
+        // P(u) = P0 * [chD^2 * chU - shD^2] + T0 * [chD * shU] + N0 * [shD * chD * (chU - 1)]
+        const coeffP = chD2 * chU - shD2;
+        const coeffT = chD * shU;
+        const coeffN = shDchD * (chU - 1.0);
+
+        const pt = hPt(
+          P0.x * coeffP + T0.x * coeffT + N0.x * coeffN,
+          P0.y * coeffP + T0.y * coeffT + N0.y * coeffN,
+          P0.z * coeffP + T0.z * coeffT + N0.z * coeffN
+        );
+        pts.push(pt);
+      }
+    } else if (kappa <= 1.005) {
+      // 3. Horocycle (kappa = 1, exact upper-sheet hyperboloid parameterization)
+      // Center at infinity along future-directed null vector L = P0 + N0
+      const Lx = P0.x + N0.x;
+      const Ly = P0.y + N0.y;
+      const Lz = P0.z + N0.z;
+      const invLx = 1.0 / Math.max(0.0001, Lx);
+      const Eu = Ly * invLx;
+      const Ev = Lz * invLx;
+      // Level c = <P0, L_unit>_H > 0
+      const c = Math.max(0.001, P0.x - P0.y * Eu - P0.z * Ev);
+      const tau0 = -P0.y * Ev + P0.z * Eu;
+
+      const tauMax = 22.0;
+      const horoSteps = Math.max(numSteps, 150);
+      for (let i = 0; i <= horoSteps; i++) {
+        const tau = (tau0 - tauMax) + (2.0 * tauMax * i) / horoSteps;
+        const px = (1.0 + c * c + tau * tau) / (2.0 * c);
+        const alphaH = (1.0 - c * c + tau * tau) / (2.0 * c);
+        const py = alphaH * Eu - tau * Ev;
+        const pz = alphaH * Ev + tau * Eu;
+        pts.push(hPt(px, py, pz));
+      }
+    } else {
+      // 4. Hyperbolic Circle (kappa > 1, radius R = arcoth(kappa))
+      const R = 0.5 * Math.log((kappa + 1.0) / (kappa - 1.0));
+      const chR = Math.cosh(R);
+      const shR = Math.sinh(R);
+      // Center C at distance R along N0
+      const C = hPt(P0.x * chR + N0.x * shR, P0.y * chR + N0.y * shR, P0.z * chR + N0.z * shR);
+      // Normal from C towards P0: VR = P0 * sinh(R) + N0 * cosh(R)
+      const VR = hPt(P0.x * shR + N0.x * chR, P0.y * shR + N0.y * chR, P0.z * shR + N0.z * chR);
+
+      const circleSteps = Math.max(numSteps, 80);
+      for (let i = 0; i <= circleSteps; i++) {
+        const phi = (2.0 * Math.PI * i) / circleSteps;
+        const cosP = Math.cos(phi);
+        const sinP = Math.sin(phi);
+        // gamma(phi) = C * cosh(R) + (T0 * sin(phi) - VR * cos(phi)) * sinh(R)
+        const pt = hPt(
+          C.x * chR + (T0.x * sinP - VR.x * cosP) * shR,
+          C.y * chR + (T0.y * sinP - VR.y * cosP) * shR,
+          C.z * chR + (T0.z * sinP - VR.z * cosP) * shR
+        );
+        pts.push(pt);
+      }
+    }
+    return pts;
+  }
+
+  // 5. Render Core Function
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    const showNormals = true;
+    const showCenters = true;
+
+    // Draw Boundary Horizon Disk
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R_DISK, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10, 16, 32, 0.75)';
+    ctx.fill();
+
+    // Horizon boundary circle with subtle rim
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.0;
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Horizon disk background cross-hair
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - R_DISK, cy); ctx.lineTo(cx + R_DISK, cy);
+    ctx.moveTo(cx, cy - R_DISK); ctx.lineTo(cx, cy + R_DISK);
+    ctx.stroke();
+    ctx.restore();
+
+    // Active Anchor Frame
+    const frame = getAnchorFrame(animTime);
+    const { P0, T0, N0 } = frame;
+
+    // Render Mode Specific Visualizations
+    switch (currentMode) {
+      case 'morph':
+        renderMorphMode(P0, T0, N0, curKappa, showNormals, showCenters);
+        break;
+      case 'circle':
+        renderCircleMode(P0, showNormals, showCenters);
+        break;
+      case 'horocycle':
+        renderHorocycleMode(frame, showNormals, showCenters);
+        break;
+      case 'hypercycle':
+        renderHypercycleMode(frame, showNormals, showCenters);
+        break;
+      case 'all':
+        renderAllMode(P0, T0, N0, showNormals, showCenters);
+        break;
+    }
+
+  }
+
+  // MODE 1: Curvature Morph Mode
+  function renderMorphMode(P0, T0, N0, kappa, showNormals, showCenters) {
+    let color = '#fbbf24';
+    let label = 'Geodesic Line (κ = 0)';
+
+    if (kappa < 0.005) {
+      color = '#fbbf24';
+      label = 'Geodesic Line (κ = 0)';
+    } else if (kappa < 0.995) {
+      color = '#f43f5e';
+      label = `Hypercycle (κ = ${kappa.toFixed(2)} < 1)`;
+    } else if (kappa <= 1.005) {
+      color = '#c084fc';
+      label = 'Horocycle (κ = 1.00)';
+    } else {
+      color = '#38bdf8';
+      label = `Hyperbolic Circle (κ = ${kappa.toFixed(2)} > 1)`;
+    }
+
+    // If hypercycle, also draw base geodesic line in dashed amber
+    if (kappa >= 0.005 && kappa < 0.995) {
+      const d = Math.atanh(kappa);
+      const chD = Math.cosh(d);
+      const shD = Math.sinh(d);
+      const B0 = hPt(P0.x * chD + N0.x * shD, P0.y * chD + N0.y * shD, P0.z * chD + N0.z * shD);
+      const basePts = sampleLinePoints(B0, T0, 5.5, 48);
+      drawCurve(basePts, 'rgba(251, 191, 36, 0.65)', 2.0, 0.7, true);
+
+      // Distance connector segment B0 to P0
+      if (showNormals) {
+        const scB0 = projectPoint(B0, projectionModel);
+        const scP0 = projectPoint(P0, projectionModel);
+        ctx.save();
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(scB0.x, scB0.y);
+        ctx.lineTo(scP0.x, scP0.y);
+        ctx.stroke();
+
+        ctx.font = "10.5px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillText(`d = ${d.toFixed(2)}`, (scB0.x + scP0.x) * 0.5 + 8, (scB0.y + scP0.y) * 0.5);
+        ctx.restore();
+      }
+    }
+
+    // Draw the active curve
+    if (kappa > 1.005 && projectionModel === 'poincare') {
+      // In Poincaré disc, a hyperbolic circle is an exact Euclidean circle:
+      const R = 0.5 * Math.log((kappa + 1.0) / (kappa - 1.0));
+      const chR = Math.cosh(R);
+      const shR = Math.sinh(R);
+      const C = hPt(P0.x * chR + N0.x * shR, P0.y * chR + N0.y * shR, P0.z * chR + N0.z * shR);
+      const u_c = C.y / (C.x + chR);
+      const v_c = C.z / (C.x + chR);
+      const r_c = shR / (C.x + chR);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.0;
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.arc(cx + u_c * R_DISK, cy - v_c * R_DISK, r_c * R_DISK, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const curvePts = sampleCurveAtKappa(P0, T0, N0, kappa, 6.0, 150);
+      drawCurve(curvePts, color, 3.0, 0.95);
+    }
+
+    // Centers / Poles & Normals
+    if (showCenters) {
+      if (kappa > 1.005) {
+        // Interior hyperbolic center C
+        const R = 0.5 * Math.log((kappa + 1.0) / (kappa - 1.0));
+        const chR = Math.cosh(R);
+        const shR = Math.sinh(R);
+        const C = hPt(P0.x * chR + N0.x * shR, P0.y * chR + N0.y * shR, P0.z * chR + N0.z * shR);
+        const scC = projectPoint(C, projectionModel);
+        const scP0 = projectPoint(P0, projectionModel);
+
+        // Center marker
+        ctx.save();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(scC.x, scC.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Radius line C to P0
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(scC.x, scC.y);
+        ctx.lineTo(scP0.x, scP0.y);
+        ctx.stroke();
+
+        ctx.font = "11px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`Center C (R = ${R.toFixed(2)})`, scC.x + 10, scC.y - 8);
+        ctx.restore();
+      } else if (kappa >= 0.995 && kappa <= 1.005) {
+        // Ideal center on horizon circle
+        const L = hPt(P0.x + N0.x, P0.y + N0.y, P0.z + N0.z);
+        const eU = L.y / L.x;
+        const eV = L.z / L.x;
+        const eLen = Math.sqrt(eU * eU + eV * eV);
+        const normU = eU / eLen;
+        const normV = eV / eLen;
+        const scE = { x: cx + normU * R_DISK, y: cy - normV * R_DISK };
+
+        ctx.save();
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(scE.x, scE.y, 6.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "11.5px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#c084fc';
+        const labelX = scE.x + (normU > 0.2 ? -210 : (normU < -0.2 ? 15 : -100));
+        const labelY = scE.y + (normV < -0.4 ? -12 : 20);
+        ctx.fillText("Ideal Center E ∈ ∂H² (R → ∞)", labelX, labelY);
+        ctx.restore();
+      }
+    }
+
+    // Tangent vector and Normal vector at P0
+    if (showNormals) {
+      const scP0 = projectPoint(P0, projectionModel);
+      const step = 0.4;
+      const ptT = geodesicSample(P0, T0, step);
+      const ptN = geodesicSample(P0, N0, step);
+      const scT = projectPoint(ptT, projectionModel);
+      const scN = projectPoint(ptN, projectionModel);
+
+      // Tangent arrow (green)
+      ctx.save();
+      ctx.strokeStyle = '#4dffc3';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(scP0.x, scP0.y);
+      ctx.lineTo(scT.x, scT.y);
+      ctx.stroke();
+
+      // Normal arrow (orange)
+      ctx.strokeStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.moveTo(scP0.x, scP0.y);
+      ctx.lineTo(scN.x, scN.y);
+      ctx.stroke();
+
+      ctx.font = "10.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = '#4dffc3';
+      ctx.fillText("T", scT.x + 6, scT.y + 4);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText("N", scN.x + 6, scN.y + 4);
+      ctx.restore();
+    }
+
+    // Anchor Point P0
+    const scP0 = projectPoint(P0, projectionModel);
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(scP0.x, scP0.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "11.5px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText("Anchor P₀", scP0.x + 10, scP0.y - 10);
+    ctx.restore();
+  }
+
+  // MODE 2: Concentric Circles Mode (kappa > 1)
+  function renderCircleMode(centerP0, showNormals, showCenters) {
+    const radii = [0.35, 0.70, 1.10, 1.55, 2.05];
+    const { t1, t2 } = getOrthonormalTangentBasis(centerP0);
+
+    radii.forEach((R, idx) => {
+      const kappa = 1.0 / Math.tanh(R);
+      const chR = Math.cosh(R);
+      const shR = Math.sinh(R);
+      const alpha = 0.45 + (0.5 * idx) / radii.length;
+
+      if (projectionModel === 'poincare') {
+        // Conformal stereographic projection: hyperbolic circles ARE exact Euclidean circles!
+        // Euclidean center = (Cy, Cz) / (Cx + cosh R)
+        // Euclidean radius = sinh R / (Cx + cosh R) < 1
+        const u_c = centerP0.y / (centerP0.x + chR);
+        const v_c = centerP0.z / (centerP0.x + chR);
+        const r_c = shR / (centerP0.x + chR);
+        const scX = cx + u_c * R_DISK;
+        const scY = cy - v_c * R_DISK;
+        const scR = r_c * R_DISK;
+
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.0;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(scX, scY, scR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Radius label on circle
+        if (idx === 1 || idx === 3 || idx === 4) {
+          ctx.save();
+          ctx.font = "10.5px 'JetBrains Mono', monospace";
+          ctx.fillStyle = '#38bdf8';
+
+          ctx.restore();
+        }
+      } else {
+        // Beltrami-Klein Model: hyperbolic circles project to exact Euclidean ellipses
+        const circlePts = [];
+        const steps = 100;
+        for (let i = 0; i <= steps; i++) {
+          const phi = (2.0 * Math.PI * i) / steps;
+          const cosP = Math.cos(phi);
+          const sinP = Math.sin(phi);
+          const pt = hPt(
+            centerP0.x * chR + (t1.x * cosP + t2.x * sinP) * shR,
+            centerP0.y * chR + (t1.y * cosP + t2.y * sinP) * shR,
+            centerP0.z * chR + (t1.z * cosP + t2.z * sinP) * shR
+          );
+          circlePts.push(pt);
+        }
+        drawCurve(circlePts, '#38bdf8', 2.0, alpha);
+
+        if (idx === 1 || idx === 3 || idx === 4) {
+          const ptLabel = circlePts[Math.floor(steps * 0.15)];
+          const scL = projectPoint(ptLabel, projectionModel);
+          ctx.save();
+          ctx.font = "10.5px 'JetBrains Mono', monospace";
+          ctx.fillStyle = '#38bdf8';
+
+          ctx.restore();
+        }
+      }
+    });
+
+    // Center marker
+    const scC = projectPoint(centerP0, projectionModel);
+    ctx.save();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(scC.x, scC.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "12px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText("Hyperbolic Center C", scC.x + 10, scC.y - 10);
+    ctx.restore();
+  }
+
+  // MODE 3: Horocycles Mode (kappa = 1)
+  function renderHorocycleMode(frame, showNormals, showCenters) {
+    // 1. Ideal Horizon Point E rotates smoothly over time by default
+    // Rotation is purely driven by animTime (NOT dependent on mouse position)
+    const horizonAngle = animTime * 0.22;
+    const E = { u: Math.cos(horizonAngle), v: Math.sin(horizonAngle) };
+    const eScreen = { x: cx + E.u * R_DISK, y: cy - E.v * R_DISK };
+
+    // 2. Limiting parallel lines (orthogonal geodesic trajectories converging to E)
+    const vPerp = hPt(0, -E.v, E.u);
+    const Nrays = 9;
+    for (let i = 0; i < Nrays; i++) {
+      const offset = -2.4 + (4.8 * i) / (Nrays - 1);
+      const anchor = geodesicSample(hPt(1, 0, 0), vPerp, offset);
+      // Direction towards ideal point E:
+      const dotAL = Math.max(0.001, anchor.x - anchor.y * E.u - anchor.z * E.v);
+      const alpha = 1.0 / dotAL;
+      const vTowardsE = hPt(alpha - anchor.x, alpha * E.u - anchor.y, alpha * E.v - anchor.z);
+      const rayPts = sampleLinePoints(anchor, vTowardsE, 5.5, 48);
+      drawCurve(rayPts, 'rgba(255, 255, 255, 0.12)', 1.2, 0.45, true);
+    }
+
+    // Helper: draw a complete horocycle at level c = <P, L> > 0
+    // Exactly represented by points on the upper sheet of the hyperboloid!
+    function drawHorocycleLevel(c, color, lineWidth, alpha, isDashed = false) {
+      const horoPts = [];
+      const tauMax = 24.0;
+      const steps = 160; // High resolution sampling
+      for (let i = 0; i <= steps; i++) {
+        const tau = -tauMax + (2.0 * tauMax * i) / steps;
+        const px = (1.0 + c * c + tau * tau) / (2.0 * c);
+        const alphaH = (1.0 - c * c + tau * tau) / (2.0 * c);
+        const py = alphaH * E.u - tau * E.v;
+        const pz = alphaH * E.v + tau * E.u;
+        horoPts.push(hPt(px, py, pz));
+      }
+      drawCurve(horoPts, color, lineWidth, alpha, isDashed);
+    }
+
+    // 3. Nested family of horocycles
+    const levels = [0.22, 0.42, 0.80, 1.50, 2.75, 4.80];
+    levels.forEach((c, idx) => {
+      const alphaVal = 0.38 + (0.46 * idx) / levels.length;
+      drawHorocycleLevel(c, '#c084fc', 1.8, alphaVal);
+    });
+
+    // 4. Interactive Horocycle through Mouse Cursor
+    if (mouseH2) {
+      const cMouse = Math.max(0.03, mouseH2.x - mouseH2.y * E.u - mouseH2.z * E.v);
+      drawHorocycleLevel(cMouse, '#e879f9', 2.8, 0.95);
+
+      const scMouse = projectPoint(mouseH2, projectionModel);
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(scMouse.x, scMouse.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`Cursor P (c = ${cMouse.toFixed(2)})`, scMouse.x + 8, scMouse.y - 8);
+      ctx.restore();
+    }
+
+    // 5. Ideal Horizon Point E (Rotating smoothly)
+    ctx.save();
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath();
+    ctx.arc(eScreen.x, eScreen.y, 6.0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "11.5px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#c084fc';
+    const labelX = eScreen.x + (E.u > 0.2 ? -260 : (E.u < -0.2 ? 15 : -120));
+    const labelY = eScreen.y + (E.v < -0.5 ? -14 : 20);
+    ctx.fillText("Ideal Horizon Point E ∈ ∂H² (Rotating Tangency)", labelX, labelY);
+    ctx.restore();
+  }
+
+  // MODE 4: Hypercycles Mode (0 < kappa < 1)
+  function renderHypercycleMode(frame, showNormals, showCenters) {
+    const { P0, T0, N0 } = frame;
+
+    // Base Geodesic Line L0 (kappa = 0)
+    const basePts = sampleLinePoints(P0, T0, 6.0, 70);
+    ctx.save();
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 10;
+    drawCurve(basePts, '#fbbf24', 3.2, 0.95);
+    ctx.restore();
+
+    // Family of equidistant hypercycles at distances d_k
+    const distList = [0.35, 0.70, 1.10, 1.55];
+    const sMax = 6.2;
+    const numSteps = 110;
+
+    distList.forEach((d, idx) => {
+      const chD = Math.cosh(d);
+      const shD = Math.sinh(d);
+      const ptsPlus = [];
+      const ptsMinus = [];
+
+      for (let i = 0; i <= numSteps; i++) {
+        const u = -sMax + (2.0 * sMax * i) / numSteps;
+        const chU = Math.cosh(u);
+        const shU = Math.sinh(u);
+        const Bu_x = P0.x * chU + T0.x * shU;
+        const Bu_y = P0.y * chU + T0.y * shU;
+        const Bu_z = P0.z * chU + T0.z * shU;
+
+        ptsPlus.push(hPt(
+          Bu_x * chD + N0.x * shD,
+          Bu_y * chD + N0.y * shD,
+          Bu_z * chD + N0.z * shD
+        ));
+
+        ptsMinus.push(hPt(
+          Bu_x * chD - N0.x * shD,
+          Bu_y * chD - N0.y * shD,
+          Bu_z * chD - N0.z * shD
+        ));
+      }
+
+      const alpha = 0.5 + (0.45 * (distList.length - idx)) / distList.length;
+      drawCurve(ptsPlus, '#f43f5e', 2.0, alpha);
+      drawCurve(ptsMinus, '#f43f5e', 2.0, alpha);
+
+      // Distance labels on middle rungs
+      if (idx === 0 || idx === 2) {
+        const scPlus = projectPoint(ptsPlus[Math.floor(numSteps * 0.5)], projectionModel);
+        const scMinus = projectPoint(ptsMinus[Math.floor(numSteps * 0.5)], projectionModel);
+        ctx.save();
+        ctx.font = "10.5px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#f43f5e';
+        const kappa = Math.tanh(d);
+
+        ctx.restore();
+      }
+    });
+
+    // Ladder of perpendicular geodesics orthogonal to base line and hypercycles
+    if (showNormals) {
+      const sLadder = [-2.2, -1.1, 0.0, 1.1, 2.2];
+      sLadder.forEach(s => {
+        const pLine = geodesicSample(P0, T0, s);
+        // N0 is parallel-transported along L0, exactly orthogonal to L0 everywhere
+        const perpPts = sampleLinePoints(pLine, N0, 2.2, 36);
+        drawCurve(perpPts, 'rgba(77, 255, 195, 0.65)', 1.4, 0.6, true);
+      });
+    }
+
+    // Base point marker
+    const scP0 = projectPoint(P0, projectionModel);
+    ctx.save();
+    ctx.fillStyle = '#fbbf24';
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(scP0.x, scP0.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "12px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#fbbf24';
+    ctx.restore();
+  }
+
+  // MODE 5: All 4 Curves Comparison Mode
+  function renderAllMode(P0, T0, N0, showNormals, showCenters) {
+    // 1. Geodesic Line (kappa = 0) in Glowing Amber
+    const ptsLine = sampleCurveAtKappa(P0, T0, N0, 0.0, 6.0, 80);
+    drawCurve(ptsLine, '#fbbf24', 3.0, 0.95);
+
+    // 2. Hypercycle (kappa = 0.65) in Glowing Rose
+    const ptsHyper = sampleCurveAtKappa(P0, T0, N0, 0.65, 6.0, 110);
+    drawCurve(ptsHyper, '#f43f5e', 2.8, 0.9);
+
+    // 3. Horocycle (kappa = 1.00) in Glowing Purple
+    const ptsHoro = sampleCurveAtKappa(P0, T0, N0, 1.0, 6.0, 150);
+    drawCurve(ptsHoro, '#c084fc', 2.8, 0.9);
+
+    // 4. Hyperbolic Circle (kappa = 1.75) in Glowing Cyan
+    if (projectionModel === 'poincare') {
+      const kappa = 1.75;
+      const R = 0.5 * Math.log((kappa + 1.0) / (kappa - 1.0));
+      const chR = Math.cosh(R);
+      const shR = Math.sinh(R);
+      const C = hPt(P0.x * chR + N0.x * shR, P0.y * chR + N0.y * shR, P0.z * chR + N0.z * shR);
+      const u_c = C.y / (C.x + chR);
+      const v_c = C.z / (C.x + chR);
+      const r_c = shR / (C.x + chR);
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.8;
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.arc(cx + u_c * R_DISK, cy - v_c * R_DISK, r_c * R_DISK, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const ptsCircle = sampleCurveAtKappa(P0, T0, N0, 1.75, 5.5, 100);
+      drawCurve(ptsCircle, '#38bdf8', 2.8, 0.95);
+    }
+
+    // Shared Anchor P0 & Tangent Frame
+    const scP0 = projectPoint(P0, projectionModel);
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(scP0.x, scP0.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tangent Vector
+    const ptT = geodesicSample(P0, T0, 0.45);
+    const scT = projectPoint(ptT, projectionModel);
+    ctx.strokeStyle = '#4dffc3';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(scP0.x, scP0.y);
+    ctx.lineTo(scT.x, scT.y);
+    ctx.stroke();
+
+    ctx.font = "11px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText("Anchor P₀ (Shared Tangent)", scP0.x + 10, scP0.y - 10);
+    ctx.restore();
+  }
+
+  // 6. Mouse Interaction
+  canvas2D.addEventListener('mousemove', (e) => {
+    const rect = canvas2D.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    mouseScreenPos = { x: mx, y: my };
+    isMouseOver = true;
+    const pt = reprojectScreen(mx, my, projectionModel);
+    if (pt) {
+      mouseH2 = pt;
+    }
+    render();
+  });
+
+  canvas2D.addEventListener('mouseleave', () => {
+    isMouseOver = false;
+    mouseH2 = null;
+    mouseScreenPos = null;
+    render();
+  });
+
+  // Keyboard Shortcuts (1-5 for modes, P/K for projections, Space for play/pause)
+  window.addEventListener('keydown', (e) => {
+    const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+    if (activeTag === 'input' || activeTag === 'textarea') return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') {
+      setMode('morph');
+    } else if (e.key === '2') {
+      setMode('circle');
+    } else if (e.key === '3') {
+      setMode('horocycle');
+    } else if (e.key === '4') {
+      setMode('hypercycle');
+    } else if (e.key === '5') {
+      setMode('all');
+    } else if (e.key.toLowerCase() === 'p') {
+      setProjectionModel('poincare');
+    } else if (e.key.toLowerCase() === 'k') {
+      setProjectionModel('klein');
+    } else if (e.key.toLowerCase() === 'r') {
+      resetView();
+    }
+  });
+
+  // 7. Animation Loop
+  let lastTime = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = (now - lastTime) * 0.001;
+    lastTime = now;
+
+    if (isPlaying) {
+      animTime += dt;
+
+      // In Curvature Morph mode: smoothly animate changing curvature when in play mode!
+      if (currentMode === 'morph' && isAutoMorph) {
+        // Smooth cycle between 0.00 and 2.20
+        const cycle = 0.5 - 0.5 * Math.cos(animTime * 0.45);
+        curKappa = cycle * 2.20;
+        document.getElementById('slider-kappa').value = curKappa.toFixed(2);
+        document.getElementById('val-kappa').textContent = curKappa.toFixed(2);
+        updateHeaderInfo();
+      }
+
+      render();
+    }
+  }
+
+  // Initial Initialization
+  resizeCanvases();
+  setMode('morph');
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>

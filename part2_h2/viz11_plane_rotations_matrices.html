@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Elementary Plane Rotations & Matrix Parametrization — Chapter 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      max-width: 600px;
+      line-height: 1.4;
+    }
+
+    /* Top Right Info Card: Matrix Parametrization Only */
+    #matrix-card {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 18px;
+      width: 350px;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .card-badge {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: var(--radius-xs);
+      font-weight: 700;
+    }
+    .math-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 12px;
+    }
+    .math-box-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      margin-bottom: 6px;
+    }
+    .math-tex-hero {
+      font-size: 14px;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 80px;
+    }
+
+    /* 3D HUD Pinned Labels Overlay */
+    #labels-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud-label {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      box-shadow: none;
+    }
+    .hud-p {
+      background: var(--surface-glass);
+      border: 1px solid var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+      transform: translate(-50%, -135%);
+    }
+
+    /* Bottom Floating Toolbar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 14px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      white-space: nowrap;
+      max-width: 98%;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 5px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    sub {
+      font-size: 0.82em;
+      vertical-align: -0.22em;
+      line-height: 0;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    #tab-xy.btn-active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+    #tab-xz.btn-active {
+      background: color-mix(in srgb, var(--math-spacelike) 20%, transparent);
+      border-color: var(--math-spacelike);
+      color: var(--math-spacelike);
+      box-shadow: none;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 32px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 85px;
+      height: 5px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+    #slider-val-input::-webkit-slider-thumb {
+      background: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div id="webgl-canvas"></div>
+
+    <!-- 3D HUD Pinned Labels Overlay -->
+    <div id="labels-overlay">
+      <div id="label-p" class="hud-label hud-p">Point P</div>
+    </div>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Elementary Plane Rotations • Hypercrystal</div>
+      <h1 class="title">Elementary Plane Rotations</h1>
+    </div>
+
+    <!-- Top Right Info Card: Matrix Parametrization Only -->
+    <div id="matrix-card">
+      <div class="card-title-row">
+        <span class="card-title">MATRIX PARAMETRIZATION</span>
+        <span class="card-badge" id="card-badge" style="background: color-mix(in srgb, var(--math-euclidean) 18%, transparent); color: var(--math-euclidean);">Plane<sub>YZ</sub>(θ)</span>
+      </div>
+      <div class="math-box">
+        <div class="math-box-title" id="math-box-title">TRANSFORMATION OPERATOR</div>
+        <div class="math-tex-hero" id="tex-matrix"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div id="controls">
+      <!-- Mode Tabs -->
+      <div class="ctrl-group">
+        <button class="btn btn-tab btn-active" id="tab-yz" onclick="setPlane('yz')">[1] Plane<sub>YZ</sub>(<span style="color:var(--math-euclidean);">θ</span>)</button>
+        <button class="btn btn-tab" id="tab-xy" onclick="setPlane('xy')">[2] Plane<sub>XY</sub>(<span style="color:var(--math-null);">hdist</span>)</button>
+        <button class="btn btn-tab" id="tab-xz" onclick="setPlane('xz')">[3] Plane<sub>XZ</sub>(<span style="color:var(--math-spacelike);">hdist</span>)</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Play / Pause Animation -->
+      <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        Rotating
+      </button>
+
+      <!-- Parameter Slider -->
+      <div class="slider-wrap">
+        <span class="slider-label" id="lbl-param" style="color:var(--math-euclidean);">θ:</span>
+        <input type="range" id="slider-val-input" min="-3.14" max="3.14" step="0.05" value="0.0" oninput="onParamInput()">
+        <span class="slider-val" id="val-param-disp" style="color:var(--math-euclidean);">0.00</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX Helper
+  function renderLatex(id, tex) {
+    const el = document.getElementById(id);
+    if (!el || typeof katex === 'undefined') return;
+    katex.render(tex, el, { throwOnError: false, displayMode: true });
+  }
+
+  // 1. Scene, Camera, Renderer Setup
+  const container = document.getElementById('webgl-canvas');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(-2.9, 2.7, 4.4);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.target.set(1.15, 0, 0);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  // 2. Hyperboloid Manifold Construction (x^2 - y^2 - z^2 = 1, x >= 1)
+  const maxR = 2.4;
+  const radialSegments = 72;
+  const heightSegments = 50;
+
+  const hypGeom = new THREE.BufferGeometry();
+  const vertices = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= heightSegments; i++) {
+    const r = (i / heightSegments) * maxR;
+    const x = Math.cosh(r);
+    const radius = Math.sinh(r);
+    for (let j = 0; j <= radialSegments; j++) {
+      const phi = (j / radialSegments) * Math.PI * 2;
+      vertices.push(x, radius * Math.cos(phi), radius * Math.sin(phi));
+      uvs.push(j / radialSegments, i / heightSegments);
+    }
+  }
+
+  for (let i = 0; i < heightSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * (radialSegments + 1) + j;
+      const b = (i + 1) * (radialSegments + 1) + j;
+      const c = (i + 1) * (radialSegments + 1) + (j + 1);
+      const d = i * (radialSegments + 1) + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  hypGeom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  hypGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  hypGeom.setIndex(indices);
+  hypGeom.computeVertexNormals();
+
+  const hypMat = new THREE.MeshPhongMaterial({
+    color: 0x172847,
+    emissive: 0x060c18,
+    specular: 0x38bdf8,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.65,
+    shininess: 45
+  });
+  const hyperboloidMesh = new THREE.Mesh(hypGeom, hypMat);
+  scene.add(hyperboloidMesh);
+
+  // Surface wireframe rings
+  const wireGroup = new THREE.Group();
+  scene.add(wireGroup);
+  for (let k = 1; k <= 6; k++) {
+    const rVal = (k / 6) * maxR;
+    const coshR = Math.cosh(rVal);
+    const sinhR = Math.sinh(rVal);
+    const circlePts = [];
+    for (let j = 0; j <= 64; j++) {
+      const phi = (j / 64) * Math.PI * 2;
+      circlePts.push(new THREE.Vector3(coshR, sinhR * Math.cos(phi), sinhR * Math.sin(phi)));
+    }
+    const cGeom = new THREE.BufferGeometry().setFromPoints(circlePts);
+    const cMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16 });
+    wireGroup.add(new THREE.Line(cGeom, cMat));
+  }
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight1.position.set(4, 5, 6);
+  scene.add(dirLight1);
+  const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.4);
+  dirLight2.position.set(-4, -2, -3);
+  scene.add(dirLight2);
+
+  // Coordinate Axes
+  const axisGroup = new THREE.Group();
+  scene.add(axisGroup);
+  function makeAxisLine(p1, p2, color) {
+    const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    const mat = new THREE.LineBasicMaterial({ color: color, linewidth: 2 });
+    return new THREE.Line(geom, mat);
+  }
+  axisGroup.add(makeAxisLine(new THREE.Vector3(0,0,0), new THREE.Vector3(3.2,0,0), 0x38bdf8));
+  axisGroup.add(makeAxisLine(new THREE.Vector3(0,-2.5,0), new THREE.Vector3(0,2.5,0), 0xfbbf24));
+  axisGroup.add(makeAxisLine(new THREE.Vector3(0,0,-2.5), new THREE.Vector3(0,0,2.5), 0xf43f5e));
+
+  // 3. Visual Objects for Plane Rotations
+  // Point P Marker
+  const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 24, 24), new THREE.MeshBasicMaterial({ color: 0x4dffc3 }));
+  scene.add(pMesh);
+  const pHalo = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), new THREE.MeshBasicMaterial({ color: 0x4dffc3, transparent: true, opacity: 0.35, wireframe: true }));
+  pMesh.add(pHalo);
+
+  // Base Point P0 (Starting position before rotation)
+  const p0Mesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.7 }));
+  scene.add(p0Mesh);
+
+  // Orbit Trajectory Line
+  const orbitGeom = new THREE.BufferGeometry();
+  const orbitMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2.5 });
+  const orbitLine = new THREE.Line(orbitGeom, orbitMat);
+  scene.add(orbitLine);
+
+  // Vector Field Arrows Container
+  const vectorGroup = new THREE.Group();
+  scene.add(vectorGroup);
+
+  // 4. State & Parameters
+  let currentPlane = 'yz'; // 'yz', 'xy', 'xz'
+  let isPlaying = true;
+  let currentParam = 0.0; // theta for YZ, hdist for XY / XZ
+
+  // Seed Point P0
+  const initialP0 = new THREE.Vector3(Math.cosh(0.85), Math.sinh(0.85) * Math.cos(0.5), Math.sinh(0.85) * Math.sin(0.5));
+  p0Mesh.position.copy(initialP0);
+
+  // 5. Plane Rotation Transforms
+  function applyPlaneYZ(v, theta) {
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    return new THREE.Vector3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
+  }
+
+  function applyPlaneXY(v, d) {
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    return new THREE.Vector3(ch * v.x + sh * v.y, sh * v.x + ch * v.y, v.z);
+  }
+
+  function applyPlaneXZ(v, d) {
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    return new THREE.Vector3(ch * v.x + sh * v.z, v.y, sh * v.x + ch * v.z);
+  }
+
+  function transformPoint(v, plane, param) {
+    if (plane === 'yz') return applyPlaneYZ(v, param);
+    if (plane === 'xy') return applyPlaneXY(v, param);
+    if (plane === 'xz') return applyPlaneXZ(v, param);
+    return v.clone();
+  }
+
+  // 6. Mode Control
+  function setPlane(plane) {
+    currentPlane = plane;
+    ['yz', 'xy', 'xz'].forEach(p => {
+      document.getElementById('tab-' + p).classList.toggle('btn-active', p === plane);
+    });
+
+    const slider = document.getElementById('slider-val-input');
+    const lblParam = document.getElementById('lbl-param');
+    const dispVal = document.getElementById('val-param-disp');
+    const cardBadge = document.getElementById('card-badge');
+
+    currentParam = 0.0;
+    slider.value = 0.0;
+    dispVal.textContent = '0.00';
+
+    if (plane === 'yz') {
+      slider.min = -3.14;
+      slider.max = 3.14;
+      slider.step = 0.05;
+      lblParam.textContent = 'θ:';
+      lblParam.style.color = '#38bdf8';
+      dispVal.style.color = '#38bdf8';
+      orbitMat.color.setHex(0x38bdf8);
+      cardBadge.innerHTML = 'Plane<sub>YZ</sub>(θ)';
+      cardBadge.style.background = 'rgba(56, 189, 248, 0.18)';
+      cardBadge.style.color = '#38bdf8';
+    } else if (plane === 'xy') {
+      slider.min = -1.8;
+      slider.max = 1.8;
+      slider.step = 0.05;
+      lblParam.textContent = 'hdist:';
+      lblParam.style.color = '#fbbf24';
+      dispVal.style.color = '#fbbf24';
+      orbitMat.color.setHex(0xfbbf24);
+      cardBadge.innerHTML = 'Plane<sub>XY</sub>(hdist)';
+      cardBadge.style.background = 'rgba(251, 191, 36, 0.18)';
+      cardBadge.style.color = '#fbbf24';
+    } else if (plane === 'xz') {
+      slider.min = -1.8;
+      slider.max = 1.8;
+      slider.step = 0.05;
+      lblParam.textContent = 'hdist:';
+      lblParam.style.color = '#f43f5e';
+      dispVal.style.color = '#f43f5e';
+      orbitMat.color.setHex(0xf43f5e);
+      cardBadge.innerHTML = 'Plane<sub>XZ</sub>(hdist)';
+      cardBadge.style.background = 'rgba(244, 63, 94, 0.18)';
+      cardBadge.style.color = '#f43f5e';
+    }
+
+    rebuildVectorField();
+    updateVisuals();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    document.getElementById('btn-play').classList.toggle('btn-active', isPlaying);
+  }
+
+  function onParamInput() {
+    isPlaying = false;
+    document.getElementById('btn-play').classList.remove('btn-active');
+    currentParam = parseFloat(document.getElementById('slider-val-input').value);
+    document.getElementById('val-param-disp').textContent = currentParam.toFixed(2);
+    updateVisuals();
+  }
+
+  // 7. Vector Field Visualization
+  function rebuildVectorField() {
+    while (vectorGroup.children.length > 0) vectorGroup.remove(vectorGroup.children[0]);
+
+    const sampleAngles = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, 5 * Math.PI / 4, 3 * Math.PI / 2, 7 * Math.PI / 4];
+    const sampleRadii = [0.4, 0.9, 1.4];
+
+    for (let r of sampleRadii) {
+      for (let th of sampleAngles) {
+        const pt = new THREE.Vector3(Math.cosh(r), Math.sinh(r) * Math.cos(th), Math.sinh(r) * Math.sin(th));
+        let tangent = new THREE.Vector3();
+
+        if (currentPlane === 'yz') {
+          // Spatial rotation in YZ: generator [-z d/dy + y d/dz]
+          tangent.set(0, -pt.z, pt.y);
+        } else if (currentPlane === 'xy') {
+          // Boost in XY: generator [y d/dx + x d/dy]
+          tangent.set(pt.y, pt.x, 0);
+        } else if (currentPlane === 'xz') {
+          // Boost in XZ: generator [z d/dx + x d/dz]
+          tangent.set(pt.z, 0, pt.x);
+        }
+
+        const len = tangent.length();
+        if (len > 0.001) {
+          tangent.normalize();
+          const arrowColor = (currentPlane === 'yz') ? 0x38bdf8 : ((currentPlane === 'xy') ? 0xfbbf24 : 0xf43f5e);
+          const arrow = new THREE.ArrowHelper(tangent, pt, 0.18, arrowColor, 0.05, 0.03);
+          arrow.line.material.transparent = true;
+          arrow.line.material.opacity = 0.55;
+          arrow.cone.material.transparent = true;
+          arrow.cone.material.opacity = 0.7;
+          vectorGroup.add(arrow);
+        }
+      }
+    }
+  }
+
+  // 8. Visual Updates & KaTeX Info Card Rendering
+  function updateVisuals() {
+    // 1. Position of Point P
+    const pt = transformPoint(initialP0, currentPlane, currentParam);
+    pMesh.position.copy(pt);
+
+    // 2. Trajectory Orbit Line on the Hyperboloid
+    const orbitPts = [];
+    if (currentPlane === 'yz') {
+      // Full circle at height cosh(r)
+      const r = Math.acosh(Math.max(1.0, initialP0.x));
+      const coshR = Math.cosh(r);
+      const sinhR = Math.sinh(r);
+      for (let i = 0; i <= 64; i++) {
+        const phi = (i / 64) * Math.PI * 2;
+        orbitPts.push(new THREE.Vector3(coshR * 1.002, sinhR * Math.cos(phi) * 1.002, sinhR * Math.sin(phi) * 1.002));
+      }
+    } else {
+      // Hyperbola cross section
+      const steps = 40;
+      for (let i = -steps; i <= steps; i++) {
+        const s = (i / steps) * 1.8;
+        const p = transformPoint(initialP0, currentPlane, s);
+        if (Math.asinh(Math.sqrt(p.y * p.y + p.z * p.z)) < maxR * 0.95) {
+          orbitPts.push(new THREE.Vector3(p.x * 1.002, p.y * 1.002, p.z * 1.002));
+        }
+      }
+    }
+    if (orbitPts.length > 1) {
+      orbitGeom.setFromPoints(orbitPts);
+    }
+
+    // 3. Render Matrix in Info Card
+    updateMatrixCard();
+  }
+
+  function updateMatrixCard() {
+    const mathBoxTitle = document.getElementById('math-box-title');
+
+    if (currentPlane === 'yz') {
+      mathBoxTitle.innerHTML = '<span style="color:var(--math-euclidean);">SPATIAL ROTATION (YZ PLANE)</span>';
+      renderLatex('tex-matrix', 
+        `\\operatorname{Plane}_{YZ}({\\color{#38bdf8}\\theta}) = \\begin{pmatrix} 1 & 0 & 0 \\\\[3pt] 0 & \\cos{\\color{#38bdf8}\\theta} & -\\sin{\\color{#38bdf8}\\theta} \\\\[3pt] 0 & \\sin{\\color{#38bdf8}\\theta} & \\cos{\\color{#38bdf8}\\theta} \\end{pmatrix}`
+      );
+    } else if (currentPlane === 'xy') {
+      mathBoxTitle.innerHTML = '<span style="color:var(--math-null);">HYPERBOLIC BOOST (XY PLANE)</span>';
+      renderLatex('tex-matrix', 
+        `\\operatorname{Plane}_{XY}({\\color{#fbbf24}d}) = \\begin{pmatrix} \\cosh{\\color{#fbbf24}d} & \\sinh{\\color{#fbbf24}d} & 0 \\\\[3pt] \\sinh{\\color{#fbbf24}d} & \\cosh{\\color{#fbbf24}d} & 0 \\\\[3pt] 0 & 0 & 1 \\end{pmatrix}`
+      );
+    } else if (currentPlane === 'xz') {
+      mathBoxTitle.innerHTML = '<span style="color:var(--math-spacelike);">HYPERBOLIC BOOST (XZ PLANE)</span>';
+      renderLatex('tex-matrix', 
+        `\\operatorname{Plane}_{XZ}({\\color{#f43f5e}d}) = \\begin{pmatrix} \\cosh{\\color{#f43f5e}d} & 0 & \\sinh{\\color{#f43f5e}d} \\\\[3pt] 0 & 1 & 0 \\\\[3pt] \\sinh{\\color{#f43f5e}d} & 0 & \\cosh{\\color{#f43f5e}d} \\end{pmatrix}`
+      );
+    }
+  }
+
+  // 9. 3D HUD Pinned Labels
+  function updateHudLabels() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+
+    function positionHud(el, worldPos) {
+      if (!el) return;
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1 || v.z < -1) {
+        el.style.display = 'none';
+        return;
+      }
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-(v.y) * 0.5 + 0.5) * h;
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+      el.style.display = 'block';
+    }
+
+    positionHud(document.getElementById('label-p'), pMesh.position);
+  }
+
+  // 10. Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    if (isPlaying) {
+      if (currentPlane === 'yz') {
+        currentParam = (currentParam + 0.015) % (Math.PI * 2);
+        if (currentParam > Math.PI) currentParam -= Math.PI * 2;
+      } else {
+        // Oscillate smoothly for boosts
+        currentParam = Math.sin(Date.now() * 0.0012) * 1.35;
+      }
+
+      document.getElementById('slider-val-input').value = currentParam.toFixed(2);
+      document.getElementById('val-param-disp').textContent = currentParam.toFixed(2);
+      updateVisuals();
+    }
+
+    updateHudLabels();
+    renderer.render(scene, camera);
+  }
+
+  // Initial Setup
+  setPlane('yz');
+  animate();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Geodesic Lines: 4 Fundamental Types — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+<style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+
+    #canvas-2d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Top Left Overlay Header */
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 580px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      text-shadow: none;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      text-shadow: none;
+    }
+
+    /* Unified Floating Controls Panel at Bottom */
+    #controls-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-default);
+      padding: 7px 12px;
+      border-radius: var(--radius-xs);
+      box-shadow: none;
+      max-width: 98%;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .tools-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-tab:hover {
+      background: color-mix(in srgb, var(--math-euclidean) 16%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-tab.btn-active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .btn-tab.tab-tangent.btn-active {
+      background: color-mix(in srgb, var(--math-spacelike) 22%, transparent);
+      border-color: var(--math-spacelike);
+      color: var(--math-spacelike);
+      box-shadow: none;
+    }
+    .btn-tab.tab-limiting.btn-active {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+    .btn-tab.tab-ultra.btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn-tab.tab-explorer.btn-active {
+      background: color-mix(in srgb, var(--math-complex) 22%, transparent);
+      border-color: var(--math-complex);
+      color: var(--math-complex);
+      box-shadow: none;
+    }
+
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 50%, transparent);
+      color: var(--text-primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .slider-label {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      min-width: 26px;
+      color: var(--math-hyperbolic);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 76px;
+      height: 4px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: var(--radius-xs);
+      background: var(--math-hyperbolic);
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+    }
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .toggle-wrap input {
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- 2D Geodesic Lines Canvas -->
+    <canvas id="canvas-2d"></canvas>
+
+    <!-- Top Left Header -->
+    <div id="header-overlay">
+      <div class="badge" id="type-badge">Chapter 2 • Hyperbolic Lines</div>
+      <h1 class="title">Geodesic Lines: 4 Behaviors</h1>
+    </div>
+
+    <!-- Unified Bottom Floating Controls Panel -->
+    <div id="controls-panel">
+      <!-- Row 1: Line Behaviors Modes -->
+      <div class="tabs-row">
+        <button class="btn-tab btn-active" id="tab-intersecting" onclick="setMode('intersecting')">[1] Intersecting</button>
+        <button class="btn-tab tab-tangent" id="tab-tangent" onclick="setMode('tangent')">[2] Tangent (Orthogonal)</button>
+        <button class="btn-tab tab-limiting" id="tab-limiting" onclick="setMode('limiting')">[3] Limiting Parallel</button>
+        <button class="btn-tab tab-ultra" id="tab-ultra" onclick="setMode('ultra')">[4] Ultraparallel</button>
+        <div class="divider" style="height: 14px; margin: 0 2px;"></div>
+        <button class="btn-tab tab-explorer" id="tab-explorer" onclick="setMode('explorer')">[5] Interactive Explorer</button>
+      </div>
+
+      <!-- Row 2: Secondary Interactive Controls -->
+      <div class="tools-row">
+        <!-- Play / Pause Drift Motion -->
+        <button class="btn btn-active" id="btn-play" onclick="togglePlay()">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Animate
+        </button>
+
+        <div class="divider"></div>
+
+        <!-- Density / Count Slider -->
+        <div class="slider-wrap">
+          <span class="slider-label">Lines:</span>
+          <input type="range" id="slider-count" min="6" max="64" step="2" value="28" oninput="onCountInput()">
+          <span class="slider-val" id="val-count">28</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Projection Model Switcher -->
+        <div class="slider-wrap">
+          <span class="slider-label">Model:</span>
+          <button class="btn btn-active" id="btn-poincare" onclick="setProjectionModel('poincare')">Poincaré Disc</button>
+          <button class="btn" id="btn-klein" onclick="setProjectionModel('klein')">Beltrami-Klein</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Reset Button -->
+        <button class="btn" onclick="resetView()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // 1. Canvases & Display Setup
+  const canvas2D = document.getElementById('canvas-2d');
+  const ctx = canvas2D.getContext('2d');
+  const wrapper = document.getElementById('canvas-wrapper');
+
+  let W = 1280, H = 720;
+  let cx = W * 0.5, cy = H * 0.47;
+  let R_DISK = 300;
+
+  function resizeCanvases() {
+    W = wrapper.clientWidth;
+    H = wrapper.clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas2D.width = W * dpr;
+    canvas2D.height = H * dpr;
+    ctx.resetTransform();
+    ctx.scale(dpr, dpr);
+
+    cx = W * 0.5;
+    cy = H * 0.47;
+    R_DISK = Math.min(W, H) * 0.38;
+    render();
+  }
+  window.addEventListener('resize', resizeCanvases);
+
+  // 2. Hyperbolic Vector Math in R^(2,1)
+  // Point P on sheet satisfies: P.x^2 - P.y^2 - P.z^2 = 1, P.x >= 1
+  function hPt(x, y, z) {
+    return { x, y, z };
+  }
+
+  function hDot(a, b) {
+    return a.x * b.x - a.y * b.y - a.z * b.z;
+  }
+
+  function hNorm(p) {
+    return Math.sqrt(Math.max(0, p.x * p.x - p.y * p.y - p.z * p.z));
+  }
+
+  function hNormalize(p) {
+    const n = hNorm(p);
+    if (n < 1e-12) return hPt(1, 0, 0);
+    return hPt(p.x / n, p.y / n, p.z / n);
+  }
+
+  // Geodesic parameterization from point A along unit tangent V:
+  // gamma(s) = A cosh(s) + V sinh(s)
+  function geodesicSample(a, v, s) {
+    const ch = Math.cosh(s);
+    const sh = Math.sinh(s);
+    return hPt(
+      a.x * ch + v.x * sh,
+      a.y * ch + v.y * sh,
+      a.z * ch + v.z * sh
+    );
+  }
+
+  // Unit tangent vector at A pointing towards B:
+  function getUnitTangent(a, b) {
+    const dot = Math.max(1.0, hDot(a, b));
+    const d = Math.acosh(dot);
+    if (d < 1e-6) return hPt(0, 1, 0);
+    const sh = Math.sinh(d);
+    const ch = Math.cosh(d);
+    return hPt(
+      (b.x - a.x * ch) / sh,
+      (b.y - a.y * ch) / sh,
+      (b.z - a.z * ch) / sh
+    );
+  }
+
+  // Unit perpendicular tangent to V at A:
+  // Cross product in R^(2,1): N = A x_H V
+  function getPerpendicularTangent(a, v) {
+    const cx = a.y * v.z - a.z * v.y;
+    const cy = a.z * v.x - a.x * v.z;
+    const cz = a.x * v.y - a.y * v.x;
+    const nx = cx;
+    const ny = -cy;
+    const nz = -cz;
+    const normSq = -(nx * nx - ny * ny - nz * nz);
+    if (normSq <= 1e-12) return hPt(0, 0, 1);
+    const inv = 1.0 / Math.sqrt(normSq);
+    return hPt(nx * inv, ny * inv, nz * inv);
+  }
+
+  // Projections:
+  // Poincaré Disc: (u, v) = (y / (1 + x), z / (1 + x))
+  // Klein Disc:    (u, v) = (y / x, z / x)
+  function projectPoint(p, model) {
+    if (model === 'klein') {
+      const invX = 1.0 / Math.max(0.001, p.x);
+      return { x: cx + p.y * invX * R_DISK, y: cy - p.z * invX * R_DISK };
+    } else {
+      const denom = 1.0 + p.x;
+      return { x: cx + (p.y / denom) * R_DISK, y: cy - (p.z / denom) * R_DISK };
+    }
+  }
+
+  // Reproject from screen coordinates (x, y) into H^2 point
+  function reprojectScreen(sx, sy, model) {
+    const u = (sx - cx) / R_DISK;
+    const v = -(sy - cy) / R_DISK;
+    const rSq = u * u + v * v;
+    if (rSq >= 0.985) return null; // Outside horizon disk
+
+    if (model === 'klein') {
+      const factor = 1.0 / Math.sqrt(Math.max(0.001, 1.0 - rSq));
+      return hPt(factor, u * factor, v * factor);
+    } else {
+      const denom = Math.max(0.001, 1.0 - rSq);
+      return hPt((1.0 + rSq) / denom, (2.0 * u) / denom, (2.0 * v) / denom);
+    }
+  }
+
+  // 3. Application State
+  let currentMode = 'intersecting'; // 'intersecting' | 'tangent' | 'limiting' | 'ultra' | 'explorer'
+  let projectionModel = 'poincare';  // 'poincare' | 'klein'
+  let lineCount = 28;
+  let isPlaying = true;
+  let animTime = 0.0;
+  let mouseH2 = null;
+  let isMouseOver = false;
+
+  // Base Reference Line L_0: Passes through origin (1, 0, 0)
+  // Rotating / drifting base line
+  function getBaseLine(t) {
+    const angle = t * 0.15;
+    const baseP0 = hPt(1, 0, 0);
+    const baseV = hPt(0, Math.cos(angle), Math.sin(angle));
+    return { p0: baseP0, v: baseV, angle };
+  }
+
+  // Set line family mode
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('tab-intersecting').classList.toggle('btn-active', mode === 'intersecting');
+    document.getElementById('tab-tangent').classList.toggle('btn-active', mode === 'tangent');
+    document.getElementById('tab-limiting').classList.toggle('btn-active', mode === 'limiting');
+    document.getElementById('tab-ultra').classList.toggle('btn-active', mode === 'ultra');
+    document.getElementById('tab-explorer').classList.toggle('btn-active', mode === 'explorer');
+    updateHeaderInfo();
+    render();
+  }
+
+  // Toggle projection model
+  function setProjectionModel(model) {
+    projectionModel = model;
+    document.getElementById('btn-poincare').classList.toggle('btn-active', model === 'poincare');
+    document.getElementById('btn-klein').classList.toggle('btn-active', model === 'klein');
+    render();
+  }
+
+  function onCountInput() {
+    lineCount = parseInt(document.getElementById('slider-count').value);
+    document.getElementById('val-count').textContent = lineCount;
+    render();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('btn-active', isPlaying);
+    btn.innerHTML = isPlaying ? 
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Animate' : 
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Paused';
+  }
+
+  function resetView() {
+    animTime = 0.0;
+    mouseH2 = null;
+    render();
+  }
+
+  // Update Top Left Header Badge
+  function updateHeaderInfo() {
+    const badge = document.getElementById('type-badge');
+    if (!badge) return;
+
+    switch (currentMode) {
+      case 'intersecting':
+        badge.textContent = 'Chapter 2 • Intersecting Lines';
+        break;
+
+      case 'tangent':
+        badge.textContent = 'Chapter 2 • Tangent (Orthogonal) Lines';
+        break;
+
+      case 'limiting':
+        badge.textContent = 'Chapter 2 • Limiting Parallels';
+        break;
+
+      case 'ultra':
+        badge.textContent = 'Chapter 2 • Ultraparallel Lines';
+        break;
+
+      case 'explorer':
+        badge.textContent = 'Chapter 2 • 4 Line Types Explorer';
+        break;
+    }
+  }
+
+  // 4. Drawing Helpers for Geodesic Arcs
+  function drawGeodesicCurve(samples, color, lineWidth, alpha = 0.85, isDashed = false) {
+    if (samples.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.globalAlpha = alpha;
+    if (isDashed) ctx.setLineDash([6, 4]);
+
+    ctx.beginPath();
+    let first = true;
+    for (let i = 0; i < samples.length; i++) {
+      const pt = projectPoint(samples[i], projectionModel);
+      if (first) {
+        ctx.moveTo(pt.x, pt.y);
+        first = false;
+      } else {
+        ctx.lineTo(pt.x, pt.y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function sampleLinePoints(p0, v, sMax = 4.5, numSteps = 40) {
+    const pts = [];
+    for (let i = 0; i <= numSteps; i++) {
+      const s = -sMax + (2.0 * sMax * i) / numSteps;
+      pts.push(geodesicSample(p0, v, s));
+    }
+    return pts;
+  }
+
+  // 5. Render Core Function
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    const showDistances = true;
+    const showNormals = true;
+
+    // Draw Boundary Horizon Disk
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R_DISK, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10, 16, 32, 0.75)';
+    ctx.fill();
+
+    // Horizon glowing boundary circle
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Horizon disk background cross-hair
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - R_DISK, cy); ctx.lineTo(cx + R_DISK, cy);
+    ctx.moveTo(cx, cy - R_DISK); ctx.lineTo(cx, cy + R_DISK);
+    ctx.stroke();
+    ctx.restore();
+
+    // Base line L_0
+    const baseLine = getBaseLine(animTime);
+    const basePts = sampleLinePoints(baseLine.p0, baseLine.v, 6.0, 50);
+
+    // Render Mode Specific Line Families
+    switch (currentMode) {
+      case 'intersecting':
+        renderIntersectingFamily(baseLine, showDistances);
+        break;
+      case 'tangent':
+        renderTangentFamily(baseLine, showDistances);
+        break;
+      case 'limiting':
+        renderLimitingFamily(baseLine, showDistances);
+        break;
+      case 'ultra':
+        renderUltraparallelFamily(baseLine, showDistances, showNormals);
+        break;
+      case 'explorer':
+        renderExplorerMode(baseLine);
+        break;
+    }
+
+    // Render Primary Base Line L_0 (distinct cyan in limiting mode so it stands out against amber fan)
+    const baseColor = (currentMode === 'limiting') ? '#38bdf8' : '#fbbf24';
+    ctx.save();
+    ctx.shadowColor = baseColor;
+    ctx.shadowBlur = 12;
+    drawGeodesicCurve(basePts, baseColor, 3.5, 0.95);
+    ctx.restore();
+
+    // Base origin marker
+    const p0Screen = projectPoint(baseLine.p0, projectionModel);
+    ctx.save();
+    ctx.fillStyle = baseColor;
+    ctx.beginPath();
+    ctx.arc(p0Screen.x, p0Screen.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Horizon boundary label
+    ctx.save();
+    ctx.font = "11px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#64748b';
+    ctx.textAlign = 'center';
+    ctx.fillText("Horizon Boundary S¹ (∂H²)", cx, cy + R_DISK + 18);
+    ctx.restore();
+  }
+
+  // MODE 1: Intersecting Line Family
+  function renderIntersectingFamily(baseLine) {
+    const N = lineCount;
+    // Intersection point P moves along base line (or follows mouse projection if hovered)
+    let sCross = 1.3 * Math.sin(animTime * 0.45);
+    if (mouseH2) {
+      // Orthogonal projection of mouse onto base line
+      const dotV = hDot(mouseH2, baseLine.v);
+      const dotP0 = hDot(mouseH2, baseLine.p0);
+      const tanhS = Math.max(-0.999, Math.min(0.999, -dotV / dotP0));
+      sCross = Math.atanh(tanhS);
+    }
+
+    const pCross = geodesicSample(baseLine.p0, baseLine.v, sCross);
+    const ch = Math.cosh(sCross);
+    const sh = Math.sinh(sCross);
+    // Tangent to base line at pCross: gamma'(s) = p0*sh + v*ch
+    const vBaseAtCross = hPt(
+      baseLine.p0.x * sh + baseLine.v.x * ch,
+      baseLine.p0.y * sh + baseLine.v.y * ch,
+      baseLine.p0.z * sh + baseLine.v.z * ch
+    );
+    // Normal vector perpendicular to base line at pCross:
+    const vNormalAtCross = getPerpendicularTangent(pCross, vBaseAtCross);
+
+    // Every single line in the pencil passes through pCross!
+    for (let i = 0; i < N; i++) {
+      const theta = (Math.PI * i) / N;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const vLine = hPt(
+        vBaseAtCross.x * cosT + vNormalAtCross.x * sinT,
+        vBaseAtCross.y * cosT + vNormalAtCross.y * sinT,
+        vBaseAtCross.z * cosT + vNormalAtCross.z * sinT
+      );
+      const pts = sampleLinePoints(pCross, vLine, 5.8, 48);
+      drawGeodesicCurve(pts, '#38bdf8', 1.4, 0.45);
+    }
+
+    // Glowing Intersection Point P marker
+    const crossScreen = projectPoint(pCross, projectionModel);
+    ctx.save();
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(crossScreen.x, crossScreen.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "12px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText("Intersection Point P", crossScreen.x + 10, crossScreen.y - 10);
+    ctx.restore();
+  }
+
+  // MODE 2: Tangent (Orthogonal) Line Family
+  function renderTangentFamily(baseLine, showDistances) {
+    const N = Math.min(lineCount, 32);
+    const sSpread = 3.2;
+
+    const tangentPtsList = [];
+
+    for (let i = 0; i < N; i++) {
+      const s = -sSpread + (2.0 * sSpread * i) / (N - 1);
+      const pSample = geodesicSample(baseLine.p0, baseLine.v, s);
+      const vTangent = getPerpendicularTangent(pSample, baseLine.v);
+      const pts = sampleLinePoints(pSample, vTangent, 4.5, 42);
+
+      tangentPtsList.push({ p: pSample, pts, v: vTangent });
+
+      // Tangent lines in glowing rose
+      drawGeodesicCurve(pts, '#f43f5e', 1.8, 0.65);
+
+      // Right angle indicator at intersection
+      const pScreen = projectPoint(pSample, projectionModel);
+      ctx.save();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(pScreen.x, pScreen.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Highlight exponential divergence between adjacent tangents!
+    if (showDistances && tangentPtsList.length >= 2) {
+      const midIdx = Math.floor(N / 2);
+      const t1 = tangentPtsList[midIdx];
+      const t2 = tangentPtsList[midIdx + 1];
+
+      // Draw transverse connector distance lines at distance levels along perpendiculars
+      const distLevels = [0.0, 0.9, 1.8];
+      distLevels.forEach(distLevel => {
+        const ptA = geodesicSample(t1.p, t1.v, distLevel);
+        const ptB = geodesicSample(t2.p, t2.v, distLevel);
+        const scA = projectPoint(ptA, projectionModel);
+        const scB = projectPoint(ptB, projectionModel);
+
+        const realDist = Math.acosh(Math.max(1.0, hDot(ptA, ptB)));
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(77, 255, 195, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(scA.x, scA.y);
+        ctx.lineTo(scB.x, scB.y);
+        ctx.stroke();
+
+        ctx.font = "10.5px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#4dffc3';
+        const midX = (scA.x + scB.x) * 0.5;
+        const midY = (scA.y + scB.y) * 0.5;
+        ctx.fillText(`d = ${realDist.toFixed(2)}`, midX + 8, midY - 4);
+        ctx.restore();
+      });
+    }
+  }
+
+  // MODE 3: Limiting Parallel Family (Asymptotic pencil to common horizon point)
+  function renderLimitingFamily(baseLine) {
+    const N = lineCount;
+    // Ideal point E on horizon boundary is the forward asymptotic point of base line!
+    const horizonAngle = baseLine.angle;
+    const E = { u: Math.cos(horizonAngle), v: Math.sin(horizonAngle) };
+
+    const eScreen = {
+      x: cx + E.u * R_DISK,
+      y: cy - E.v * R_DISK
+    };
+
+    // Place anchors along the perpendicular to base line at origin:
+    const vPerp = getPerpendicularTangent(baseLine.p0, baseLine.v);
+    const maxAnchor = 3.0;
+
+    for (let i = 0; i < N; i++) {
+      const uOffset = -maxAnchor + (2.0 * maxAnchor * i) / (N - 1);
+      const anchor = geodesicSample(baseLine.p0, vPerp, uOffset);
+
+      // Exact unit tangent from anchor pointing directly towards ideal point E:
+      // In R^(2,1): L = (1, E.u, E.v) is null, alpha = 1 / <anchor, L>_H
+      const dotAL = anchor.x - anchor.y * E.u - anchor.z * E.v;
+      const alpha = 1.0 / Math.max(0.0001, dotAL);
+      const vTowardsE = hPt(
+        alpha - anchor.x,
+        alpha * E.u - anchor.y,
+        alpha * E.v - anchor.z
+      );
+
+      // Sample line extending from anchor forward to E (+s) and backward (-s)
+      const pts = sampleLinePoints(anchor, vTowardsE, 6.0, 48);
+      drawGeodesicCurve(pts, '#fbbf24', 1.4, 0.55);
+    }
+
+    // Highlight the shared ideal point E on boundary horizon
+    ctx.save();
+    ctx.fillStyle = '#fbbf24';
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(eScreen.x, eScreen.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "12px 'JetBrains Mono', monospace";
+    ctx.fillStyle = '#fbbf24';
+    const labelX = eScreen.x + (E.u > 0 ? -240 : 15);
+    const labelY = eScreen.y + (E.v > 0 ? -12 : 18);
+    ctx.fillText("Shared Ideal Horizon Point E ∈ ∂H²", labelX, labelY);
+    ctx.restore();
+  }
+
+  // MODE 4: Ultraparallel Family (Common perpendicular & minimal distance d_min)
+  function renderUltraparallelFamily(baseLine, showDistances, showNormals) {
+    const N = Math.min(lineCount, 26);
+    const maxOffset = 2.6;
+
+    // Common perpendicular line M at s = 0:
+    const vPerp = getPerpendicularTangent(baseLine.p0, baseLine.v);
+    const perpPts = sampleLinePoints(baseLine.p0, vPerp, 5.5, 48);
+
+    // Render common perpendicular M in dashed glowing cyan
+    if (showNormals) {
+      ctx.save();
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 8;
+      drawGeodesicCurve(perpPts, '#38bdf8', 2.0, 0.85, true);
+      ctx.restore();
+    }
+
+    // Family of lines ultraparallel to base line, each translated along M by d_k
+    for (let i = 0; i < N; i++) {
+      if (i === Math.floor(N / 2)) continue; // base line is drawn separately
+      const dOffset = -maxOffset + (2.0 * maxOffset * i) / (N - 1);
+      const pOffset = geodesicSample(baseLine.p0, vPerp, dOffset);
+
+      // Line perpendicular to M at pOffset (thus ultraparallel to base line)
+      const vLine = getPerpendicularTangent(pOffset, vPerp);
+      const pts = sampleLinePoints(pOffset, vLine, 5.5, 48);
+
+      drawGeodesicCurve(pts, '#4dffc3', 1.6, 0.65);
+    }
+  }
+
+  // MODE 5: Interactive Explorer Mode (Construct all 4 types through cursor)
+  function renderExplorerMode(baseLine) {
+    let targetH2 = mouseH2;
+    if (!targetH2) {
+      const hoverAngle = animTime * 0.4;
+      const hoverDist = 0.9 + 0.3 * Math.sin(animTime * 0.7);
+      targetH2 = hPt(Math.cosh(hoverDist), Math.sinh(hoverDist) * Math.cos(hoverAngle), Math.sinh(hoverDist) * Math.sin(hoverAngle));
+    }
+
+    // 1. Find closest point on base line L_0 to targetH2 (Orthogonal projection)
+    const dotV = hDot(targetH2, baseLine.v);
+    const dotP0 = hDot(targetH2, baseLine.p0);
+    const tanhS = Math.max(-0.999, Math.min(0.999, -dotV / dotP0));
+    const sClosest = Math.atanh(tanhS);
+    const pClosest = geodesicSample(baseLine.p0, baseLine.v, sClosest);
+
+    // Tangent along base line at pClosest:
+    const chClosest = Math.cosh(sClosest);
+    const shClosest = Math.sinh(sClosest);
+    const vBaseAtClosest = hPt(
+      baseLine.p0.x * shClosest + baseLine.v.x * chClosest,
+      baseLine.p0.y * shClosest + baseLine.v.y * chClosest,
+      baseLine.p0.z * shClosest + baseLine.v.z * chClosest
+    );
+
+    // Hyperbolic distance from target to base line
+    const minDistance = Math.acosh(Math.max(1.0, hDot(targetH2, pClosest)));
+
+    // Normal vector at pClosest pointing towards targetH2:
+    let vNormalAtClosest = getPerpendicularTangent(pClosest, vBaseAtClosest);
+    if (hDot(targetH2, vNormalAtClosest) > 0) {
+      vNormalAtClosest = hPt(-vNormalAtClosest.x, -vNormalAtClosest.y, -vNormalAtClosest.z);
+    }
+
+    // 2. Tangent (Perpendicular) line from base line through targetH2:
+    // Meets base line at pClosest at 90 deg and passes through targetH2:
+    const tangentPts = sampleLinePoints(pClosest, vNormalAtClosest, 5.8, 48);
+    drawGeodesicCurve(tangentPts, '#f43f5e', 2.0, 0.75);
+
+    // 3. Ultraparallel line through targetH2:
+    // Parallel to base line, orthogonal to the common normal at targetH2:
+    const ultraPts = sampleLinePoints(targetH2, vBaseAtClosest, 5.8, 48);
+    drawGeodesicCurve(ultraPts, '#4dffc3', 2.8, 0.95);
+
+    // 4. Two Limiting Parallels through targetH2 to ideal endpoints of base line:
+    const cosBase = Math.cos(baseLine.angle);
+    const sinBase = Math.sin(baseLine.angle);
+
+    // Endpoint E+ on boundary horizon
+    const dotPlus = targetH2.x - targetH2.y * cosBase - targetH2.z * sinBase;
+    const alphaPlus = 1.0 / Math.max(0.0001, dotPlus);
+    const vLimitPlus = hPt(
+      alphaPlus - targetH2.x,
+      alphaPlus * cosBase - targetH2.y,
+      alphaPlus * sinBase - targetH2.z
+    );
+
+    // Endpoint E- on boundary horizon
+    const dotMinus = targetH2.x + targetH2.y * cosBase + targetH2.z * sinBase;
+    const alphaMinus = 1.0 / Math.max(0.0001, dotMinus);
+    const vLimitMinus = hPt(
+      alphaMinus - targetH2.x,
+      -alphaMinus * cosBase - targetH2.y,
+      -alphaMinus * sinBase - targetH2.z
+    );
+
+    const limitPts1 = sampleLinePoints(targetH2, vLimitPlus, 6.0, 48);
+    const limitPts2 = sampleLinePoints(targetH2, vLimitMinus, 6.0, 48);
+
+    drawGeodesicCurve(limitPts1, '#fbbf24', 2.0, 0.85);
+    drawGeodesicCurve(limitPts2, '#fbbf24', 2.0, 0.85);
+
+    // Angle of parallelism Pi(d) = 2 * atan(exp(-d))
+    const angleParallelism = 2.0 * Math.atan(Math.exp(-minDistance)) * (180 / Math.PI);
+
+    // Draw Point P marker & projection point P_0 marker
+    const scTarget = projectPoint(targetH2, projectionModel);
+    const scClosest = projectPoint(pClosest, projectionModel);
+
+    // Projection Point P_0 on base line
+    ctx.save();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(scClosest.x, scClosest.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cursor Point P marker
+    ctx.fillStyle = '#c084fc';
+    ctx.shadowColor = '#c084fc';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(scTarget.x, scTarget.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Segment connecting P_0 and P (minimal distance d_min)
+    ctx.strokeStyle = '#4dffc3';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(scClosest.x, scClosest.y);
+    ctx.lineTo(scTarget.x, scTarget.y);
+    ctx.stroke();
+
+    // Labels HUD
+    ctx.font = "12px 'JetBrains Mono', monospace";
+    ctx.restore();
+  }
+
+  // 6. Mouse Interaction
+  canvas2D.addEventListener('mousemove', (e) => {
+    const rect = canvas2D.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const pt = reprojectScreen(mx, my, projectionModel);
+    if (pt) {
+      mouseH2 = pt;
+      isMouseOver = true;
+      if (currentMode === 'explorer' || currentMode === 'intersecting') render();
+    }
+  });
+
+  canvas2D.addEventListener('mouseleave', () => {
+    isMouseOver = false;
+    mouseH2 = null;
+    render();
+  });
+
+  // Keyboard Shortcuts (1-5 for modes)
+  window.addEventListener('keydown', (e) => {
+    const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+    if (activeTag === 'input' || activeTag === 'textarea') return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === '1') {
+      setMode('intersecting');
+    } else if (e.key === '2') {
+      setMode('tangent');
+    } else if (e.key === '3') {
+      setMode('limiting');
+    } else if (e.key === '4') {
+      setMode('ultra');
+    } else if (e.key === '5') {
+      setMode('explorer');
+    } else if (e.key.toLowerCase() === 'p') {
+      setProjectionModel('poincare');
+    } else if (e.key.toLowerCase() === 'k') {
+      setProjectionModel('klein');
+    } else if (e.key.toLowerCase() === 'r') {
+      resetView();
+    }
+  });
+
+  // 7. Animation Loop
+  let lastTime = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = (now - lastTime) * 0.001;
+    lastTime = now;
+
+    if (isPlaying) {
+      animTime += dt;
+      render();
+    }
+  }
+
+  // Initial Initialization
+  resizeCanvases();
+  setMode('intersecting');
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>

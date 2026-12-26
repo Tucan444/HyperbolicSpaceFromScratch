@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Holonomy • Parallel Transport & Angular Defect — Chapter 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+      color: var(--text-secondary);
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Dual Panels */
+    .view-panel {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    #left-panel {
+      border-right: 1px solid var(--border-subtle);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Minimal Header Overlay */
+    .header-bar {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .chapter-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 12px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .chapter-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--accent-primary);
+      box-shadow: none;
+    }
+    .main-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+    .main-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 3px;
+    }
+
+    /* Panel Sub-Header Badges */
+    .panel-badge {
+      position: absolute;
+      top: 56px;
+      padding: 5px 12px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge-left {
+      left: 24px;
+      background: color-mix(in srgb, var(--math-euclidean) 15%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 30%, transparent);
+      color: var(--math-euclidean);
+    }
+    .badge-right {
+      left: calc(50% + 24px);
+      background: color-mix(in srgb, var(--math-null) 15%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 35%, transparent);
+      color: var(--math-null);
+    }
+
+    /* Live Rotation Pill */
+    .rot-pill {
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+    }
+    .rot-zero { background: color-mix(in srgb, var(--math-euclidean) 25%, transparent); color: var(--math-euclidean); }
+    .rot-defect { background: color-mix(in srgb, var(--math-null) 35%, transparent); color: var(--math-null); }
+
+    /* Minimal Floating Controls Toolbar */
+    #ui {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 5px 14px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      white-space: nowrap;
+      max-width: 96%;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--surface-card-hover);
+      margin: 0 2px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    input[type=range] {
+      width: 75px;
+      height: 5px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    .param-readout {
+      color: var(--math-euclidean);
+      font-weight: 600;
+      min-width: 44px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <!-- Header overlay -->
+    <div class="header-bar">
+      <div>
+        <div class="chapter-badge">
+          <span class="chapter-dot"></span>
+          Chapter 2 &nbsp;•&nbsp; ℍ² Holonomy
+        </div>
+        <div class="main-title">Holonomy: Closed Loop Parallel Transport</div>
+      </div>
+    </div>
+
+    <!-- Panel Status Badges -->
+    <div class="panel-badge badge-left">
+      <span>Euclidean Space (𝔼²)</span>
+    </div>
+
+    <div class="panel-badge badge-right">
+      <span>Hyperbolic Space (ℍ²)</span>
+    </div>
+
+    <!-- Left Canvas: Euclidean -->
+    <div class="view-panel" id="left-panel">
+      <canvas id="canvas-e"></canvas>
+    </div>
+
+    <!-- Right Canvas: Hyperbolic Poincaré -->
+    <div class="view-panel" id="right-panel">
+      <canvas id="canvas-h"></canvas>
+    </div>
+
+    <!-- Compact Bottom Controls -->
+    <div id="ui">
+      <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+      <button class="btn" id="btn-reset" onclick="resetSim()">Reset</button>
+
+      <div class="divider"></div>
+
+      <div class="slider-group">
+        <span>Size:</span>
+        <input type="range" id="slider-size" min="0.30" max="0.75" step="0.01" value="0.58" oninput="onSizeChange(this.value)">
+        <span class="param-readout" id="lbl-size">0.58</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="slider-group">
+        <span>Speed:</span>
+        <input type="range" id="slider-speed" min="0.4" max="2.2" step="0.1" value="1.0" oninput="onSpeedChange(this.value)">
+        <span class="param-readout" id="lbl-speed">1.0x</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="slider-group" style="color:var(--text-secondary);">
+        <span>Lap: <strong id="lbl-laps" style="color:var(--math-null);">1</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvasE = document.getElementById('canvas-e');
+  const ctxE = canvasE.getContext('2d');
+  const canvasH = document.getElementById('canvas-h');
+  const ctxH = canvasH.getContext('2d');
+
+  function resizeCanvases() {
+    const rectE = canvasE.getBoundingClientRect();
+    canvasE.width = rectE.width * window.devicePixelRatio;
+    canvasE.height = rectE.height * window.devicePixelRatio;
+
+    const rectH = canvasH.getBoundingClientRect();
+    canvasH.width = rectH.width * window.devicePixelRatio;
+    canvasH.height = rectH.height * window.devicePixelRatio;
+  }
+  window.addEventListener('resize', resizeCanvases);
+  resizeCanvases();
+
+  // Simulation State
+  let isPlaying = true;
+  let animSpeed = 1.0;
+  let triangleRadius = 0.58; // relative radius of vertices in unit disk
+  let progress = 0.0;        // 0 to 3 along the 3 edges
+  let totalLaps = 1;
+  let currentLap = 1;
+
+  // Accumulated rotations
+  let rotE = 0.0;
+  let rotH = 0.0;
+
+  // Vertices in complex coordinates z = x + i*y
+  // Vertices at 90°, 210°, 330°
+  function getVertices(R) {
+    const angles = [Math.PI / 2, Math.PI / 2 + (2 * Math.PI / 3), Math.PI / 2 + (4 * Math.PI / 3)];
+    return angles.map(a => ({
+      x: R * Math.cos(a),
+      y: R * Math.sin(a),
+      angle: a
+    }));
+  }
+
+  // Geodesic circle parameters connecting z1 and z2 in Poincaré disk
+  // Orthogonal circle center (cx, cy) and radius r0
+  function getGeodesicArc(p1, p2) {
+    const d = 2 * (p1.x * p2.y - p1.y * p2.x);
+    if (Math.abs(d) < 1e-6) {
+      return { isLine: true, p1, p2 };
+    }
+    const n1 = p1.x * p1.x + p1.y * p1.y + 1;
+    const n2 = p2.x * p2.x + p2.y * p2.y + 1;
+    const cx = (n1 * p2.y - n2 * p1.y) / d;
+    const cy = (p1.x * n2 - p2.x * n1) / d;
+    const r0 = Math.sqrt(cx * cx + cy * cy - 1);
+
+    const a1 = Math.atan2(p1.y - cy, p1.x - cx);
+    let a2 = Math.atan2(p2.y - cy, p2.x - cx);
+
+    let da = a2 - a1;
+    while (da > Math.PI) da -= 2 * Math.PI;
+    while (da < -Math.PI) da += 2 * Math.PI;
+
+    return { isLine: false, cx, cy, r0, a1, a2: a1 + da, da };
+  }
+
+  // Calculate Hyperbolic Area of equilateral triangle with vertex distance R
+  function computeHyperbolicDefect(R) {
+    const rho = 2 * Math.atanh(R);
+    const coshS = Math.cosh(rho) * Math.cosh(rho) - Math.sinh(rho) * Math.sinh(rho) * Math.cos(2 * Math.PI / 3);
+    const s = Math.acosh(Math.max(1, coshS));
+
+    const cosAlpha = (Math.cosh(s) - 1) / (Math.cosh(s) + 1);
+    const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+    const area = Math.PI - 3 * alpha;
+    return Math.max(0, area);
+  }
+
+  // Evaluate position and velocity vector along triangle path
+  function evalEuclideanPath(verts, edgeIdx, u) {
+    const safeIdx = Math.abs(Math.floor(edgeIdx)) % 3;
+    const p1 = verts[safeIdx] || verts[0];
+    const p2 = verts[(safeIdx + 1) % 3] || verts[1];
+    const clampU = Math.max(0, Math.min(1, u));
+    const x = p1.x + (p2.x - p1.x) * clampU;
+    const y = p1.y + (p2.y - p1.y) * clampU;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    return { x, y, dx, dy };
+  }
+
+  function evalHyperbolicPath(arcs, edgeIdx, u) {
+    const safeIdx = Math.abs(Math.floor(edgeIdx)) % 3;
+    const arc = arcs[safeIdx] || arcs[0];
+    const clampU = Math.max(0, Math.min(1, u));
+    if (arc.isLine) {
+      const p1 = arc.p1, p2 = arc.p2;
+      return {
+        x: p1.x + (p2.x - p1.x) * clampU,
+        y: p1.y + (p2.y - p1.y) * clampU,
+        dx: p2.x - p1.x,
+        dy: p2.y - p1.y
+      };
+    }
+    const angle = arc.a1 + arc.da * clampU;
+    const x = arc.cx + arc.r0 * Math.cos(angle);
+    const y = arc.cy + arc.r0 * Math.sin(angle);
+    const dx = -arc.r0 * Math.sin(angle) * arc.da;
+    const dy = arc.r0 * Math.cos(angle) * arc.da;
+    return { x, y, dx, dy };
+  }
+
+  // Draw Stylized Glowing Sword
+  function drawSword(ctx, x, y, theta, isGhost = false, glowColor = '#38bdf8') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(theta);
+
+    const alpha = isGhost ? 0.40 : 1.0;
+    ctx.globalAlpha = alpha;
+
+    if (!isGhost) {
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = 14;
+    }
+
+    const scale = 1.45;
+    ctx.scale(scale, scale);
+
+    // Sword Blade (Points along local +X)
+    ctx.beginPath();
+    ctx.moveTo(26, 0);       // sharp tip
+    ctx.lineTo(4, 3.8);      // blade base
+    ctx.lineTo(-4, 3.8);     // crossguard joint
+    ctx.lineTo(-4, -3.8);
+    ctx.lineTo(4, -3.8);
+    ctx.closePath();
+    ctx.fillStyle = isGhost ? 'rgba(255, 255, 255, 0.45)' : '#ffffff';
+    ctx.fill();
+
+    // Central Fuller Line
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(-2, 0);
+    ctx.strokeStyle = isGhost ? 'rgba(0, 0, 0, 0.3)' : glowColor;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Crossguard
+    ctx.fillStyle = isGhost ? 'rgba(251, 191, 36, 0.5)' : '#fbbf24';
+    ctx.fillRect(-6, -10, 3.5, 20);
+
+    // Hilt / Handle
+    ctx.fillStyle = isGhost ? 'rgba(161, 98, 7, 0.5)' : '#b45309';
+    ctx.fillRect(-13, -2.5, 7, 5);
+
+    // Pommel (end of handle)
+    ctx.beginPath();
+    ctx.arc(-15, 0, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = isGhost ? 'rgba(251, 191, 36, 0.5)' : '#fbbf24';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Main Render Loop
+  let lastTime = performance.now();
+
+  function render(time) {
+    try {
+      const dt = Math.min(0.05, (time - lastTime) / 1000);
+      lastTime = time;
+
+      const verts = getVertices(triangleRadius);
+      const arcs = [
+        getGeodesicArc(verts[0], verts[1]),
+        getGeodesicArc(verts[1], verts[2]),
+        getGeodesicArc(verts[2], verts[0])
+      ];
+
+      const defectRad = computeHyperbolicDefect(triangleRadius);
+      const defectDeg = (defectRad * 180 / Math.PI).toFixed(1);
+
+      // Progress animation
+      if (isPlaying) {
+        const stepSpeed = 0.28 * animSpeed;
+        const prevProgress = progress;
+        progress += stepSpeed * dt;
+
+        if (progress >= 3.0) {
+          progress -= 3.0;
+          currentLap++;
+          document.getElementById('lbl-laps').textContent = currentLap;
+        }
+      }
+
+      const edgeIdx = Math.floor(progress) % 3;
+      const u = progress - Math.floor(progress);
+
+      // --- 1. RENDER EUCLIDEAN PANEL ---
+      const wE = canvasE.width, hE = canvasE.height;
+      ctxE.clearRect(0, 0, wE, hE);
+
+      const oxE = wE / 2, oyE = hE / 2 + 25;
+      const scaleE = Math.min(wE, hE) * 0.42;
+
+      // Grid
+      ctxE.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      ctxE.lineWidth = 1;
+      for (let x = -3; x <= 3; x += 0.5) {
+        ctxE.beginPath(); ctxE.moveTo(oxE + x * scaleE, 0); ctxE.lineTo(oxE + x * scaleE, hE); ctxE.stroke();
+      }
+      for (let y = -3; y <= 3; y += 0.5) {
+        ctxE.beginPath(); ctxE.moveTo(0, oyE + y * scaleE); ctxE.lineTo(wE, oyE + y * scaleE); ctxE.stroke();
+      }
+
+      // Straight Euclidean Triangle
+      ctxE.beginPath();
+      verts.forEach((v, i) => {
+        const sx = oxE + v.x * scaleE;
+        const sy = oyE - v.y * scaleE;
+        if (i === 0) ctxE.moveTo(sx, sy);
+        else ctxE.lineTo(sx, sy);
+      });
+      ctxE.closePath();
+      ctxE.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctxE.fill();
+      ctxE.strokeStyle = '#38bdf8';
+      ctxE.lineWidth = 2.5;
+      ctxE.stroke();
+
+      // Vertices dots
+      verts.forEach((v, i) => {
+        const sx = oxE + v.x * scaleE;
+        const sy = oyE - v.y * scaleE;
+        ctxE.beginPath();
+        ctxE.arc(sx, sy, 5, 0, Math.PI * 2);
+        ctxE.fillStyle = '#38bdf8';
+        ctxE.fill();
+      });
+
+      // Euclidean State: Sword parallel transport along straight triangle
+      // Initial orientation: parallel to edge 0 (A->B)
+      const initialAngleE = Math.atan2(-(verts[1].y - verts[0].y), verts[1].x - verts[0].x);
+      // In Euclidean space, parallel transport along a closed loop preserves direction exactly:
+      const thetaE = initialAngleE;
+
+      // Current position
+      const posE = evalEuclideanPath(verts, edgeIdx, u);
+      const curScreenXE = oxE + posE.x * scaleE;
+      const curScreenYE = oyE - posE.y * scaleE;
+
+      // Ghost sword at starting vertex A
+      const startXE = oxE + verts[0].x * scaleE;
+      const startYE = oyE - verts[0].y * scaleE;
+      drawSword(ctxE, startXE, startYE, initialAngleE, true, '#38bdf8');
+
+      // Traveling Sword
+      drawSword(ctxE, curScreenXE, curScreenYE, thetaE, false, '#38bdf8');
+
+      // Label on vertex A
+      ctxE.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctxE.font = '11.5px "JetBrains Mono", monospace';
+      ctxE.fillText('A (Start)', startXE - 28, startYE - 16);
+
+
+      // --- 2. RENDER HYPERBOLIC PANEL (POINCARÉ DISK) ---
+      const wH = canvasH.width, hH = canvasH.height;
+      ctxH.clearRect(0, 0, wH, hH);
+
+      const oxH = wH / 2, oyH = hH / 2 + 25;
+      const scaleH = Math.min(wH, hH) * 0.42;
+
+      // Poincaré Boundary Disk |z| <= 1
+      ctxH.save();
+      ctxH.beginPath();
+      ctxH.arc(oxH, oyH, scaleH, 0, Math.PI * 2);
+      ctxH.fillStyle = 'rgba(10, 18, 38, 0.75)';
+      ctxH.fill();
+      ctxH.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctxH.lineWidth = 2;
+      ctxH.stroke();
+
+      // Subtle Poincaré Grid Arcs
+      ctxH.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctxH.lineWidth = 1;
+      for (let r = 0.3; r < 0.95; r += 0.25) {
+        ctxH.beginPath(); ctxH.arc(oxH, oyH, r * scaleH, 0, Math.PI * 2); ctxH.stroke();
+      }
+
+      // Draw Geodesic Triangle with Shaded Hyperbolic Area
+      ctxH.beginPath();
+      arcs.forEach((arc, i) => {
+        if (arc.isLine) {
+          const sx2 = oxH + arc.p2.x * scaleH;
+          const sy2 = oyH - arc.p2.y * scaleH;
+          if (i === 0) ctxH.moveTo(oxH + arc.p1.x * scaleH, oyH - arc.p1.y * scaleH);
+          ctxH.lineTo(sx2, sy2);
+        } else {
+          const sCx = oxH + arc.cx * scaleH;
+          const sCy = oyH - arc.cy * scaleH;
+          const sR = arc.r0 * scaleH;
+          // SVG/Canvas angle: note y is flipped on screen!
+          const screenA1 = -arc.a1;
+          const screenA2 = -arc.a2;
+          ctxH.arc(sCx, sCy, sR, screenA1, screenA2, arc.da > 0);
+        }
+      });
+      ctxH.closePath();
+      ctxH.fillStyle = 'rgba(245, 158, 11, 0.12)';
+      ctxH.fill();
+      ctxH.strokeStyle = '#fbbf24';
+      ctxH.lineWidth = 2.5;
+      ctxH.stroke();
+
+      // Hyperbolic vertices dots
+      verts.forEach((v) => {
+        const sx = oxH + v.x * scaleH;
+        const sy = oyH - v.y * scaleH;
+        ctxH.beginPath();
+        ctxH.arc(sx, sy, 5, 0, Math.PI * 2);
+        ctxH.fillStyle = '#fbbf24';
+        ctxH.fill();
+      });
+
+      // Compute Continuous Hyperbolic Holonomy Rotation
+      const totalContinuousProgress = (currentLap - 1) * 3 + progress;
+      const accumulatedDefect = (totalContinuousProgress / 3.0) * defectRad;
+      const initialAngleH = Math.atan2(-(verts[1].y - verts[0].y), verts[1].x - verts[0].x);
+      
+      // In hyperbolic space, parallel transport rotates vector in the direction of the loop:
+      const currentThetaH = initialAngleH + accumulatedDefect;
+      const curAccumDeg = (accumulatedDefect * 180 / Math.PI).toFixed(1);
+
+      // Current position
+      const posH = evalHyperbolicPath(arcs, edgeIdx, u);
+      const curScreenXH = oxH + posH.x * scaleH;
+      const curScreenYH = oyH - posH.y * scaleH;
+
+      // Ghost sword at starting vertex A (initial reference orientation)
+      const startXH = oxH + verts[0].x * scaleH;
+      const startYH = oyH - verts[0].y * scaleH;
+      drawSword(ctxH, startXH, startYH, initialAngleH, true, '#38bdf8');
+
+      // Draw Cumulative Rotation Arc at Vertex A
+      if (accumulatedDefect > 0.02) {
+        ctxH.save();
+        ctxH.beginPath();
+        const arcRadius = 40;
+        const aStart = initialAngleH;
+        const aEnd = initialAngleH + (accumulatedDefect % (Math.PI * 2));
+        ctxH.arc(startXH, startYH, arcRadius, aStart, aEnd, false);
+        ctxH.strokeStyle = '#fbbf24';
+        ctxH.lineWidth = 2.5;
+        ctxH.setLineDash([4, 3]);
+        ctxH.stroke();
+
+        // Rotation Delta text near arc
+        ctxH.fillStyle = '#fbbf24';
+        ctxH.font = 'bold 12px "JetBrains Mono", monospace';
+        ctxH.fillText(`+${curAccumDeg}°`, startXH + 30, startYH - 18);
+        ctxH.restore();
+      }
+
+      // Traveling Sword (actively rotating with holonomy)
+      drawSword(ctxH, curScreenXH, curScreenYH, currentThetaH, false, '#fbbf24');
+
+      // Label on vertex A
+      ctxH.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctxH.font = '11.5px "JetBrains Mono", monospace';
+      ctxH.fillText('A (Start)', startXH - 28, startYH - 16);
+
+      ctxH.restore();
+    } catch (e) {
+      console.error(e);
+      const errBox = document.getElementById('debug-err');
+      if (errBox) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'Render Error: ' + (e.stack || e.toString());
+      }
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+
+  // UI Handlers
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    document.getElementById('btn-play').textContent = isPlaying ? 'Pause' : 'Play';
+  }
+
+  function resetSim() {
+    progress = 0.0;
+    currentLap = 1;
+    document.getElementById('lbl-laps').textContent = currentLap;
+  }
+
+  function onSizeChange(val) {
+    triangleRadius = parseFloat(val);
+    document.getElementById('lbl-size').textContent = triangleRadius.toFixed(2);
+    resetSim();
+  }
+
+  function onSpeedChange(val) {
+    animSpeed = parseFloat(val);
+    document.getElementById('lbl-speed').textContent = animSpeed.toFixed(1) + 'x';
+  }
+
+  // Keyboard shortcut Space to pause/play
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    }
+  });
+</script>
+
+<!-- Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

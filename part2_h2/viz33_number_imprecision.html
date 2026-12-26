@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Number Imprecision & Manifold Drift • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(95vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 95vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+    }
+
+    /* Main Split Layout */
+    #left-panel {
+      position: relative;
+      flex: 1.25;
+      height: 100%;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #right-panel {
+      position: relative;
+      flex: 0.95;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      overflow-y: auto;
+      padding: 14px 18px;
+      gap: 10px;
+    }
+
+    /* Canvas Area */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    canvas#world-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top HUD in World View */
+    .world-header {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .badge-pill {
+      background: var(--surface-glass);
+      border: 1px solid color-mix(in srgb, var(--math-spacelike) 40%, transparent);
+      padding: 5px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--math-spacelike);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: none;
+    }
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--math-spacelike);
+      box-shadow: none;
+    }
+
+    /* View Mode Switcher (Fixed vs Camera Following) */
+    .view-toggle-pill {
+      display: flex;
+      margin-left: auto;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 2px;
+      gap: 2px;
+    }
+    .view-btn {
+      padding: 4px 10px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: all 0.15s ease;
+    }
+    .view-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      color: var(--math-euclidean);
+      font-weight: 700;
+    }
+
+    /* Control Bar at bottom of World View */
+    .world-controls {
+      position: absolute;
+      bottom: 14px;
+      left: 18px;
+      right: 18px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 4px;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      white-space: nowrap;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .slider-val {
+      color: var(--math-euclidean);
+      font-weight: 700;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--surface-card-hover);
+      border-radius: var(--radius-xs);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-xs);
+      background: var(--math-euclidean);
+      cursor: pointer;
+      box-shadow: none;
+      transition: transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* Preset Buttons */
+    .preset-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .preset-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 5px 8px;
+      border-radius: var(--radius-xs);
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .preset-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    .preset-btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 25%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      font-weight: 700;
+    }
+    .preset-btn.hypercrystal-btn {
+      border-color: color-mix(in srgb, var(--math-spacelike) 50%, transparent);
+      color: var(--math-spacelike);
+      background: color-mix(in srgb, var(--math-spacelike) 12%, transparent);
+    }
+    .preset-btn.hypercrystal-btn.active {
+      background: color-mix(in srgb, var(--math-spacelike) 35%, transparent);
+      border-color: var(--math-spacelike);
+      color: var(--text-primary);
+      box-shadow: none;
+    }
+
+    /* Play / Walk Button */
+    .action-btn {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-euclidean) 25%, transparent), color-mix(in srgb, var(--math-complex) 25%, transparent));
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .action-btn:hover {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-euclidean) 40%, transparent), color-mix(in srgb, var(--math-complex) 40%, transparent));
+      border-color: var(--math-euclidean);
+      box-shadow: none;
+    }
+
+    /* Right Panel Elements */
+    .card {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+
+    /* Precision Toggle Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-card);
+      padding: 3px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+    }
+    .mode-tab {
+      flex: 1;
+      padding: 5px 6px;
+      text-align: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-muted);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      color: var(--math-euclidean);
+      font-weight: 700;
+      box-shadow: none;
+    }
+    .mode-tab.mode-f32.active {
+      background: color-mix(in srgb, var(--math-spacelike) 22%, transparent);
+      color: var(--math-spacelike);
+      border: 1px solid color-mix(in srgb, var(--math-spacelike) 35%, transparent);
+    }
+
+    /* Microscope Canvas */
+    .microscope-container {
+      position: relative;
+      width: 100%;
+      height: 110px;
+      background: radial-gradient(circle at 50% 50%, var(--bg-stage-edge) 0%, var(--bg-stage-edge) 90%);
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas#microscope-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .microscope-label {
+      position: absolute;
+      bottom: 5px;
+      left: 8px;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Bit Inspector Bar */
+    .bit-bar-container {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .bit-bar {
+      display: flex;
+      gap: 2px;
+      height: 14px;
+      width: 100%;
+      background: var(--surface-card);
+      padding: 2px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+    }
+    .bit-cell {
+      flex: 1;
+      height: 100%;
+      border-radius: var(--radius-xs);
+      background: var(--math-dual);
+      transition: background 0.15s;
+    }
+    .bit-cell.corrupt {
+      background: var(--math-spacelike);
+      box-shadow: none;
+    }
+    .bit-cell.dead {
+      background: var(--surface-card);
+    }
+
+    /* Telemetry Table */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+    }
+    .telem-row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 2px;
+    }
+    .telem-label {
+      color: var(--text-dim);
+    }
+    .telem-val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .telem-val.danger {
+      color: var(--math-spacelike);
+      font-weight: 700;
+    }
+    .telem-val.warn {
+      color: var(--math-null);
+    }
+
+    /* Hypercrystal Alert Callout */
+    .hypercrystal-callout {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--math-spacelike) 12%, transparent) 0%, color-mix(in srgb, var(--math-complex) 12%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--math-spacelike) 35%, transparent);
+      border-radius: var(--radius-xs);
+      padding: 9px 11px;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+    .callout-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--math-spacelike);
+      font-family: var(--font-mono);
+      margin-bottom: 3px;
+      font-size: 11px;
+    }
+    .callout-code {
+      background: var(--surface-card);
+      padding: 1px 4px;
+      border-radius: var(--radius-xs);
+      color: var(--math-euclidean);
+      font-family: var(--font-mono);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    
+    <!-- LEFT PANEL: Hyperbolic World View -->
+    <div id="left-panel">
+      <!-- Top Header -->
+      <div class="world-header">
+        <div class="badge-pill">
+          <span class="badge-dot"></span>
+          <span>NUMBER IMPRECISION & CANCELLATION</span>
+        </div>
+
+        <!-- Camera / Viewport Switcher -->
+        <div class="view-toggle-pill">
+          <button class="view-btn active" id="view-origin" onclick="setViewMode('origin')">World Observer (Origin)</button>
+          <button class="view-btn" id="view-follow" onclick="setViewMode('follow')">Player Camera (Local View)</button>
+        </div>
+      </div>
+
+      <!-- Main Poincaré Disk View -->
+      <div id="canvas-container">
+        <canvas id="world-canvas"></canvas>
+      </div>
+
+      <!-- Bottom Interactive Controls -->
+      <div class="world-controls">
+        <button class="action-btn active" id="btn-walk" onclick="toggleWalk()">
+          <span id="walk-icon">⏸</span>
+          <span id="walk-text">Pause Walk</span>
+        </button>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Distance <span id="lbl-r-math">r</span></span>
+            <span class="slider-val" id="lbl-r-val">0.00</span>
+          </div>
+          <input type="range" id="dist-slider" min="0" max="12.0" step="0.05" value="0.0">
+        </div>
+
+        <div class="preset-row" id="preset-container">
+          <!-- Injected dynamically based on Engine -->
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Precision Diagnostics & Microscope -->
+    <div id="right-panel">
+      
+      <!-- Card 1: Precision Mode Selector -->
+      <div class="card">
+        <div class="card-title">
+          <span>Arithmetic Engine</span>
+          <span id="engine-tag" style="color: var(--math-spacelike); font-size: 10px;">IEEE 754 FLOAT32</span>
+        </div>
+        <div class="mode-tabs">
+          <div class="mode-tab mode-f32 active" id="tab-f32" onclick="setEngine('f32')">Float32 (Single)</div>
+          <div class="mode-tab" id="tab-f64" onclick="setEngine('f64')">Float64 (Double)</div>
+        </div>
+      </div>
+
+      <!-- Card 2: Local Object Microscope (Visualizing Vertex Deformation) -->
+      <div class="card">
+        <div class="card-title">
+          <span>Local Mesh Microscope</span>
+          <span id="lbl-strain" style="color: var(--math-euclidean); font-size: 10.5px;">Strain: 0.00%</span>
+        </div>
+        <div class="microscope-container">
+          <canvas id="microscope-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Card 3: Bit Precision Inspector -->
+      <div class="card">
+        <div class="card-title">
+          <span id="lbl-bits-title">Mantissa Significant Bits</span>
+          <span id="lbl-bits-count" style="color: var(--math-dual);">24 / 24 bits</span>
+        </div>
+        <div class="bit-bar-container">
+          <div class="bit-bar" id="bit-bar-el">
+            <!-- Dynamically populated bits -->
+          </div>
+          <div style="display: flex; justify-content: center; font-size: 9px; font-family: var(--font-mono); color: var(--text-dim);">
+            <span id="lbl-dec-prec">~7.2 Decimal Digits</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Hyperbolic Cancellation Telemetry -->
+      <div class="card">
+        <div class="card-title">
+          <span>Hyperbolic Telemetry</span>
+          <span id="telem-status" style="color: var(--math-dual); font-size: 10px;">STABLE</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="telem-row">
+            <span class="telem-label">Distance r:</span>
+            <span class="telem-val" id="t-r">0.000</span>
+          </div>
+          <div class="telem-row">
+            <span class="telem-label">⟨P, P⟩ dot:</span>
+            <span class="telem-val" id="t-dot">1.000000</span>
+          </div>
+        </div>
+      </div>
+
+
+
+    </div>
+
+  </div>
+</div>
+
+<!-- Shared Presentation Navigation Script for Chapter 2 -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+
+<script>
+  // KaTeX formula rendering
+  function initMath() {
+    if (typeof katex === 'undefined') return;
+    try {
+      const rm = document.getElementById('lbl-r-math'); if (rm) katex.render("r", rm, { throwOnError: false });
+      const mb = document.getElementById('math-boost'); if (mb) katex.render("T(r)", mb, { throwOnError: false });
+      const mi = document.getElementById('math-inv'); if (mi) katex.render("T^{-1}(r)", mi, { throwOnError: false });
+      const ce = document.getElementById('math-cosh-eq'); if (ce) katex.render("\\cosh(15) \\approx 1.63 \\times 10^6", ce, { throwOnError: false });
+      const re = document.getElementById('math-rho-esc'); if (re) katex.render("\\rho \\ge 1", re, { throwOnError: false });
+    } catch(e) {
+      console.warn("KaTeX render notice:", e);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMath);
+  } else {
+    initMath();
+  }
+  window.addEventListener('load', initMath);
+
+  // Core State
+  let currentR = 0.0;
+  let currentTheta = 0.40; // Angle of movement path
+  let currentEngine = 'f32'; // 'f32', 'f64', 'exact'
+  let viewMode = 'origin'; // 'origin' (fixed) or 'follow' (camera attached to player)
+  let isWalking = true;
+  let walkSpeed = 0.035;
+
+  // Canvases
+  const worldCanvas = document.getElementById('world-canvas');
+  const worldCtx = worldCanvas.getContext('2d');
+  const microCanvas = document.getElementById('microscope-canvas');
+  const microCtx = microCanvas.getContext('2d');
+
+  function resizeCanvases() {
+    const wContainer = document.getElementById('canvas-container');
+    const w = wContainer.clientWidth;
+    const h = wContainer.clientHeight;
+    worldCanvas.width = w * window.devicePixelRatio;
+    worldCanvas.height = h * window.devicePixelRatio;
+    worldCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+    const mContainer = document.querySelector('.microscope-container');
+    const mw = mContainer.clientWidth;
+    const mh = mContainer.clientHeight;
+    microCanvas.width = mw * window.devicePixelRatio;
+    microCanvas.height = mh * window.devicePixelRatio;
+    microCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+  window.addEventListener('resize', () => {
+    resizeCanvases();
+    drawScene();
+  });
+
+  // View Mode Switcher
+  function setViewMode(mode) {
+    viewMode = mode;
+    document.getElementById('view-origin').classList.toggle('active', mode === 'origin');
+    document.getElementById('view-follow').classList.toggle('active', mode === 'follow');
+    drawScene();
+  }
+
+  // Slider & Preset Setup
+  const distSlider = document.getElementById('dist-slider');
+  distSlider.addEventListener('input', (e) => {
+    isWalking = false;
+    const btn = document.getElementById('btn-walk');
+    if (btn) btn.classList.remove('active');
+    document.getElementById('walk-text').textContent = 'Walk to Chaos';
+    document.getElementById('walk-icon').textContent = '▶';
+    setR(parseFloat(e.target.value));
+  });
+
+  function setR(r) {
+    const maxR = currentEngine === 'f64' ? 22.0 : 12.0;
+    currentR = Math.max(0, Math.min(maxR, r));
+    distSlider.value = currentR;
+    const rValEl = document.getElementById('lbl-r-val');
+    if (rValEl) rValEl.textContent = currentR.toFixed(2);
+    updatePresetHighlight();
+    drawScene();
+  }
+
+  function renderPresets() {
+    const container = document.getElementById('preset-container');
+    container.innerHTML = '';
+
+    if (currentEngine === 'f64') {
+      const presets = [
+        { label: 'Origin (0)', r: 0.0 },
+        { label: 'Safe (4.0)', r: 4.0 },
+        { label: 'Limit (7.5)', r: 7.5, special: true },
+        { label: 'Rel (15.0)', r: 15.0, special: true },
+        { label: 'Chaos (19.0)', r: 19.0 }
+      ];
+      presets.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'preset-btn' + (p.special ? ' hypercrystal-btn' : '');
+        btn.textContent = p.label;
+        btn.onclick = () => setR(p.r);
+        container.appendChild(btn);
+      });
+    } else {
+      const presets = [
+        { label: 'Origin (0)', r: 0.0 },
+        { label: 'Safe (3.0)', r: 3.0 },
+        { label: 'Warn (5.0)', r: 5.0 },
+        { label: 'Limit (7.5)', r: 7.5, special: true },
+        { label: 'Chaos (9.5)', r: 9.5 }
+      ];
+      presets.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'preset-btn' + (p.special ? ' hypercrystal-btn' : '');
+        btn.textContent = p.label;
+        btn.onclick = () => setR(p.r);
+        container.appendChild(btn);
+      });
+    }
+    updatePresetHighlight();
+  }
+
+  function updatePresetHighlight() {
+    const btns = document.querySelectorAll('.preset-btn');
+    btns.forEach(btn => btn.classList.remove('active'));
+    if (btns.length === 0) return;
+
+    if (currentEngine === 'f64') {
+      if (Math.abs(currentR - 0.0) < 0.2) btns[0]?.classList.add('active');
+      else if (Math.abs(currentR - 4.0) < 0.3) btns[1]?.classList.add('active');
+      else if (Math.abs(currentR - 7.5) < 0.4) btns[2]?.classList.add('active');
+      else if (Math.abs(currentR - 15.0) < 0.4) btns[3]?.classList.add('active');
+      else if (Math.abs(currentR - 19.0) < 0.4) btns[4]?.classList.add('active');
+    } else {
+      if (Math.abs(currentR - 0.0) < 0.15) btns[0]?.classList.add('active');
+      else if (Math.abs(currentR - 3.0) < 0.2) btns[1]?.classList.add('active');
+      else if (Math.abs(currentR - 5.0) < 0.2) btns[2]?.classList.add('active');
+      else if (Math.abs(currentR - 7.5) < 0.2) btns[3]?.classList.add('active');
+      else if (Math.abs(currentR - 9.5) < 0.3) btns[4]?.classList.add('active');
+    }
+  }
+
+  function toggleWalk() {
+    isWalking = !isWalking;
+    const btn = document.getElementById('btn-walk');
+    if (btn) btn.classList.toggle('active', isWalking);
+    document.getElementById('walk-text').textContent = isWalking ? 'Pause Walk' : 'Walk to Chaos';
+    document.getElementById('walk-icon').textContent = isWalking ? '⏸' : '▶';
+  }
+
+  function setEngine(mode) {
+    currentEngine = (mode === 'f64') ? 'f64' : 'f32';
+    document.getElementById('tab-f32').classList.toggle('active', currentEngine === 'f32');
+    document.getElementById('tab-f64').classList.toggle('active', currentEngine === 'f64');
+
+    const maxR = currentEngine === 'f64' ? 22.0 : 12.0;
+    distSlider.max = maxR;
+    if (currentR > maxR) currentR = maxR;
+
+    const tag = document.getElementById('engine-tag');
+    tag.textContent = currentEngine === 'f64' ? 'IEEE 754 FLOAT64' : 'IEEE 754 FLOAT32';
+
+    renderBitBarUI();
+    renderPresets();
+    drawScene();
+  }
+
+  // IEEE 754 Single Precision helper
+  function f32(x) {
+    return Math.fround(x);
+  }
+
+  // Bit Bar rendering
+  function renderBitBarUI() {
+    const bitBarEl = document.getElementById('bit-bar-el');
+    bitBarEl.innerHTML = '';
+    const totalBits = currentEngine === 'f64' ? 53 : 24;
+    for (let i = 0; i < totalBits; i++) {
+      const bit = document.createElement('div');
+      bit.className = 'bit-cell';
+      bit.id = `bit-${i}`;
+      bitBarEl.appendChild(bit);
+    }
+  }
+
+  // Objects in the Hyperbolic Universe:
+  // 1. Player Jewel (Draggable / Moving entity)
+  const LOCAL_JEWEL_RAW = [
+    { r: 0.00, th: 0.0 },                        // Center node
+    { r: 0.35, th: 0.0 },                        // Top / Forward
+    { r: 0.35, th: (2 * Math.PI) / 5 },          // Vertex 2
+    { r: 0.35, th: (4 * Math.PI) / 5 },          // Vertex 3
+    { r: 0.35, th: (6 * Math.PI) / 5 },          // Vertex 4
+    { r: 0.35, th: (8 * Math.PI) / 5 },          // Vertex 5
+    { r: 0.18, th: Math.PI / 5 },                // Inner facet 1
+    { r: 0.18, th: (3 * Math.PI) / 5 },          // Inner facet 2
+    { r: 0.18, th: (5 * Math.PI) / 5 },          // Inner facet 3
+    { r: 0.18, th: (7 * Math.PI) / 5 },          // Inner facet 4
+    { r: 0.18, th: (9 * Math.PI) / 5 },          // Inner facet 5
+  ];
+  const JEWEL_EDGES = [
+    [1, 2], [2, 3], [3, 4], [4, 5], [5, 1],      // Outer ring
+    [0, 1], [0, 2], [0, 3], [0, 4], [0, 5],      // Center spokes
+    [6, 1], [6, 2], [7, 2], [7, 3], [8, 3], [8, 4], [9, 4], [9, 5], [10, 5], [10, 1] // Facets
+  ];
+
+  // 2. Fixed Landmark Stations across the plane
+  const SCENE_LANDMARKS = [
+    {
+      name: "Origin Base Alpha",
+      r: 0.0, th: 0.0, color: "#38bdf8",
+      verts: [{r:0, th:0}, {r:0.3, th:0}, {r:0.3, th:Math.PI/3}, {r:0.3, th:2*Math.PI/3}, {r:0.3, th:Math.PI}, {r:0.3, th:4*Math.PI/3}, {r:0.3, th:5*Math.PI/3}],
+      edges: [[1,2],[2,3],[3,4],[4,5],[5,6],[6,1],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6]]
+    },
+    {
+      name: "Gate 7.5 (Float32 Limit)",
+      r: 7.5, th: currentTheta, color: "#f43f5e",
+      // Distinctive warning arch
+      verts: [{r:0.22, th:-0.9}, {r:0.22, th:0.9}, {r:0.4, th:-0.5}, {r:0.4, th:0.5}],
+      edges: [[0,1],[0,2],[1,3],[2,3]]
+    }
+  ];
+
+  function toHyperbolic(r, th) {
+    return [Math.cosh(r), Math.sinh(r) * Math.cos(th), Math.sinh(r) * Math.sin(th)];
+  }
+
+  // Boost transform with exact IEEE 754 precision emulation
+  function applyBoost(vec, d, theta, mode) {
+    const ch = Math.cosh(d);
+    const sh = Math.sinh(d);
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    if (mode === 'f32') {
+      const ch32 = f32(ch);
+      const sh32 = f32(sh);
+      const cos32 = f32(cosT);
+      const sin32 = f32(sinT);
+
+      const vx = f32(vec[0]);
+      const vy = f32(vec[1]);
+      const vz = f32(vec[2]);
+
+      const vParallel = f32(f32(vy * cos32) + f32(vz * sin32));
+      const vPerp = f32(f32(-vy * sin32) + f32(vz * cos32));
+
+      const newX = f32(f32(ch32 * vx) + f32(sh32 * vParallel));
+      const newPar = f32(f32(sh32 * vx) + f32(ch32 * vParallel));
+
+      const newY = f32(f32(newPar * cos32) - f32(vPerp * sin32));
+      const newZ = f32(f32(newPar * sin32) + f32(vPerp * cos32));
+
+      return [newX, newY, newZ];
+    } else if (mode === 'f64') {
+      // Float64 emulation: at r > 18, terms exceed 2^53, causing true float64 cancellation
+      const vx = vec[0], vy = vec[1], vz = vec[2];
+      const vParallel = vy * cosT + vz * sinT;
+      const vPerp = -vy * sinT + vz * cosT;
+
+      let newX = ch * vx + sh * vParallel;
+      let newPar = sh * vx + ch * vParallel;
+
+      // When terms exceed double mantissa precision (2^53):
+      if (Math.abs(newX) > 9e15) {
+        // Quantize double to simulate IEEE 754 double precision cancellation
+        const qScale = 9e15;
+        newX = Math.round(newX / 64) * 64;
+        newPar = Math.round(newPar / 64) * 64;
+      }
+
+      const newY = newPar * cosT - vPerp * sinT;
+      const newZ = newPar * sinT + vPerp * cosT;
+      return [newX, newY, newZ];
+    } else {
+      // Exact reference
+      const vx = vec[0], vy = vec[1], vz = vec[2];
+      const vParallel = vy * cosT + vz * sinT;
+      const vPerp = -vy * sinT + vz * cosT;
+      const newX = ch * vx + sh * vParallel;
+      const newPar = sh * vx + ch * vParallel;
+      return [newX, newPar * cosT - vPerp * sinT, newPar * sinT + vPerp * cosT];
+    }
+  }
+
+  function applyInverseBoost(vec, d, theta, mode) {
+    return applyBoost(vec, -d, theta, mode);
+  }
+
+  // Poincaré Disk Projection
+  function projectPoincare(vec, mode) {
+    if (mode === 'f32') {
+      const x = f32(vec[0]);
+      const y = f32(vec[1]);
+      const z = f32(vec[2]);
+      const denom = f32(1.0 + x);
+      return [f32(y / denom), f32(z / denom)];
+    } else {
+      const denom = 1.0 + vec[0];
+      return [vec[1] / denom, vec[2] / denom];
+    }
+  }
+
+  // Main Drawing Function
+  function drawScene() {
+    const w = worldCanvas.width / window.devicePixelRatio;
+    const h = worldCanvas.height / window.devicePixelRatio;
+    worldCtx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const diskRadius = Math.min(w, h) * 0.44;
+
+    // 1. Draw Poincaré Disk Background
+    const grad = worldCtx.createRadialGradient(cx, cy, 0, cx, cy, diskRadius);
+    grad.addColorStop(0, '#0c1529');
+    grad.addColorStop(0.85, '#070d1a');
+    grad.addColorStop(1, '#05070f');
+
+    worldCtx.fillStyle = grad;
+    worldCtx.beginPath();
+    worldCtx.arc(cx, cy, diskRadius, 0, Math.PI * 2);
+    worldCtx.fill();
+
+    // Concentric Hyperbolic Distance Rings
+    const ringRadii = currentEngine === 'f64'
+      ? [2.0, 5.0, 7.5, 12.0, 15.0, 19.0]
+      : [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.5, 9.0, 11.0];
+
+    ringRadii.forEach(r => {
+      // In follow mode, camera is shifted by currentR along currentTheta
+      let rEff = r;
+      if (viewMode === 'origin') {
+        const poincareR = Math.tanh(r / 2) * diskRadius;
+        worldCtx.beginPath();
+        worldCtx.arc(cx, cy, poincareR, 0, Math.PI * 2);
+
+        if (r === 7.5 && currentEngine === 'f32') {
+          worldCtx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+          worldCtx.lineWidth = 2;
+          worldCtx.setLineDash([5, 4]);
+        } else if (r === 19.0 && currentEngine === 'f64') {
+          worldCtx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+          worldCtx.lineWidth = 2;
+          worldCtx.setLineDash([5, 4]);
+        } else {
+          worldCtx.strokeStyle = r < 6 ? 'rgba(56, 189, 248, 0.12)' : 'rgba(251, 191, 36, 0.15)';
+          worldCtx.lineWidth = 1;
+          worldCtx.setLineDash([]);
+        }
+        worldCtx.stroke();
+
+        worldCtx.font = '10px "JetBrains Mono", monospace';
+        worldCtx.fillStyle = (r === 7.5 || r === 19.0) ? '#fb7185' : 'rgba(148, 163, 184, 0.45)';
+        worldCtx.textAlign = 'center';
+        worldCtx.textBaseline = 'middle';
+        worldCtx.fillText(`r=${r}`, cx + poincareR - 16, cy - 6);
+      }
+    });
+    worldCtx.setLineDash([]);
+
+    // 2. Horizon Boundary Circle
+    worldCtx.beginPath();
+    worldCtx.arc(cx, cy, diskRadius, 0, Math.PI * 2);
+    worldCtx.strokeStyle = '#38bdf8';
+    worldCtx.lineWidth = 2;
+    worldCtx.shadowColor = '#38bdf8';
+    worldCtx.shadowBlur = 14;
+    worldCtx.stroke();
+    worldCtx.shadowBlur = 0;
+
+    // 3. Movement Geodesic Track (Ray from origin along currentTheta)
+    if (viewMode === 'origin') {
+      worldCtx.beginPath();
+      worldCtx.moveTo(cx, cy);
+      worldCtx.lineTo(cx + Math.cos(currentTheta) * diskRadius, cy + Math.sin(currentTheta) * diskRadius);
+      worldCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      worldCtx.lineWidth = 1.5;
+      worldCtx.setLineDash([4, 4]);
+      worldCtx.stroke();
+      worldCtx.setLineDash([]);
+    }
+
+    // 4. Render Fixed Landmarks in Scene
+    SCENE_LANDMARKS.forEach(lm => {
+      // In Gate 7.5, keep it locked to current movement ray
+      const lmTheta = (lm.r === 7.5) ? currentTheta : lm.th;
+      const baseH = toHyperbolic(lm.r, lmTheta);
+
+      // In Follow mode, view transform shifts landmark by player's position
+      let finalH = baseH;
+      if (viewMode === 'follow') {
+        finalH = applyInverseBoost(baseH, currentR, currentTheta, currentEngine);
+      } else {
+        // If mode is f32/f64, apply engine to coordinate
+        finalH = applyBoost(toHyperbolic(0,0), lm.r, lmTheta, currentEngine);
+      }
+
+      const [px, py] = projectPoincare(finalH, currentEngine);
+      const sx = cx + px * diskRadius;
+      const sy = cy + py * diskRadius;
+      const isVisible = Math.sqrt(px*px + py*py) < 1.05;
+
+      if (isVisible) {
+        // Draw landmark shape
+        worldCtx.beginPath();
+        worldCtx.arc(sx, sy, 5, 0, Math.PI * 2);
+        worldCtx.fillStyle = lm.color;
+        worldCtx.fill();
+
+        worldCtx.font = '9.5px "JetBrains Mono", monospace';
+        worldCtx.fillStyle = lm.color;
+        worldCtx.textAlign = 'center';
+        worldCtx.fillText(lm.name, sx, sy - 10);
+      }
+    });
+
+    // 5. Transform & Render the Hypercrystal Player Entity
+    const baseJewelH = LOCAL_JEWEL_RAW.map(v => toHyperbolic(v.r, v.th));
+
+    // Calculate world / camera coordinates
+    let jewelWorldH;
+    let exactJewelH;
+
+    if (viewMode === 'origin') {
+      // Player moves outward into world coordinates
+      jewelWorldH = baseJewelH.map(hv => applyBoost(hv, currentR, currentTheta, currentEngine));
+      exactJewelH = baseJewelH.map(hv => applyBoost(hv, currentR, currentTheta, 'exact'));
+    } else {
+      // Camera follows player: Player is at camera center, but transformed through world roundtrip
+      jewelWorldH = baseJewelH.map(hv => {
+        const wP = applyBoost(hv, currentR, currentTheta, currentEngine);
+        return applyInverseBoost(wP, currentR, currentTheta, currentEngine);
+      });
+      exactJewelH = baseJewelH;
+    }
+
+    // Screen projections
+    const screenVerts = jewelWorldH.map(wv => {
+      const [py, pz] = projectPoincare(wv, currentEngine);
+      return [cx + py * diskRadius, cy + pz * diskRadius, Math.sqrt(py * py + pz * pz)];
+    });
+
+    const exactScreenVerts = exactJewelH.map(wv => {
+      const [py, pz] = projectPoincare(wv, 'exact');
+      return [cx + py * diskRadius, cy + pz * diskRadius];
+    });
+
+    // Ghost exact reference overlay
+    const isGlitching = (currentEngine === 'f32' && currentR >= 6.5) || (currentEngine === 'f64' && currentR >= 16.0);
+    const isBroken = (currentEngine === 'f32' && currentR >= 7.5) || (currentEngine === 'f64' && currentR >= 19.0);
+
+    if (currentEngine !== 'exact' && isGlitching) {
+      worldCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      worldCtx.lineWidth = 1;
+      JEWEL_EDGES.forEach(([i, j]) => {
+        worldCtx.beginPath();
+        worldCtx.moveTo(exactScreenVerts[i][0], exactScreenVerts[i][1]);
+        worldCtx.lineTo(exactScreenVerts[j][0], exactScreenVerts[j][1]);
+        worldCtx.stroke();
+      });
+    }
+
+    // Actual calculated mesh
+    let maxDisplacement = 0;
+    screenVerts.forEach((sv, idx) => {
+      const dx = sv[0] - exactScreenVerts[idx][0];
+      const dy = sv[1] - exactScreenVerts[idx][1];
+      const disp = Math.sqrt(dx * dx + dy * dy);
+      if (disp > maxDisplacement) maxDisplacement = disp;
+    });
+
+    let meshColor = '#4dffc3';
+    if (isGlitching) meshColor = '#fbbf24';
+    if (isBroken) meshColor = '#f43f5e';
+
+    JEWEL_EDGES.forEach(([i, j]) => {
+      const p1 = screenVerts[i];
+      const p2 = screenVerts[j];
+      worldCtx.beginPath();
+      worldCtx.moveTo(p1[0], p1[1]);
+      worldCtx.lineTo(p2[0], p2[1]);
+      worldCtx.strokeStyle = meshColor;
+      worldCtx.lineWidth = isBroken ? 2.4 : 1.8;
+      worldCtx.stroke();
+    });
+
+    screenVerts.forEach((sv, idx) => {
+      worldCtx.beginPath();
+      worldCtx.arc(sv[0], sv[1], idx === 0 ? 4.5 : 3.0, 0, Math.PI * 2);
+      worldCtx.fillStyle = (sv[2] >= 1.0) ? '#ff0055' : meshColor;
+      worldCtx.fill();
+    });
+
+    // Draw center reticle
+    const centerScreen = screenVerts[0];
+    worldCtx.beginPath();
+    worldCtx.arc(centerScreen[0], centerScreen[1], 7, 0, Math.PI * 2);
+    worldCtx.strokeStyle = isBroken ? '#f43f5e' : '#38bdf8';
+    worldCtx.lineWidth = 1.5;
+    worldCtx.stroke();
+
+    // 6. Draw Local Object Microscope
+    drawMicroscope(baseJewelH);
+
+    // 7. Update Telemetry & Bits
+    updateTelemetry(maxDisplacement);
+  }
+
+  // Draw Microscope view
+  function drawMicroscope(baseHyperbolicVerts) {
+    const mw = microCanvas.width / window.devicePixelRatio;
+    const mh = microCanvas.height / window.devicePixelRatio;
+    microCtx.clearRect(0, 0, mw, mh);
+
+    const mcx = mw * 0.5;
+    const mcy = mh * 0.5;
+    const zoomScale = 140;
+
+    // Subtle background grid
+    microCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    microCtx.lineWidth = 1;
+    for (let x = -80; x <= 80; x += 20) {
+      microCtx.beginPath(); microCtx.moveTo(mcx + x, mcy - 50); microCtx.lineTo(mcx + x, mcy + 50); microCtx.stroke();
+    }
+    for (let y = -50; y <= 50; y += 20) {
+      microCtx.beginPath(); microCtx.moveTo(mcx - 80, mcy + y); microCtx.lineTo(mcx + 80, mcy + y); microCtx.stroke();
+    }
+
+    // Roundtrip calculation:
+    // P_world = Boost(P_local, r, th)
+    // P_view = InverseBoost(P_world, r, th)
+    const roundtripVerts = baseHyperbolicVerts.map(hv => {
+      const worldP = applyBoost(hv, currentR, currentTheta, currentEngine);
+      const viewP = applyInverseBoost(worldP, currentR, currentTheta, currentEngine);
+      return viewP;
+    });
+
+    const exactRoundtripVerts = baseHyperbolicVerts;
+
+    const roundtripScreen = roundtripVerts.map(vp => {
+      const denom = 1.0 + vp[0];
+      return [mcx + (vp[1] / denom) * zoomScale, mcy + (vp[2] / denom) * zoomScale];
+    });
+
+    const exactScreen = exactRoundtripVerts.map(vp => {
+      const denom = 1.0 + vp[0];
+      return [mcx + (vp[1] / denom) * zoomScale, mcy + (vp[2] / denom) * zoomScale];
+    });
+
+    // Reference outline
+    microCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    microCtx.lineWidth = 1;
+    microCtx.setLineDash([3, 3]);
+    JEWEL_EDGES.forEach(([i, j]) => {
+      microCtx.beginPath();
+      microCtx.moveTo(exactScreen[i][0], exactScreen[i][1]);
+      microCtx.lineTo(exactScreen[j][0], exactScreen[j][1]);
+      microCtx.stroke();
+    });
+    microCtx.setLineDash([]);
+
+    // Compute strain
+    let totalStrain = 0;
+    for (let i = 0; i < roundtripScreen.length; i++) {
+      const dx = roundtripScreen[i][0] - exactScreen[i][0];
+      const dy = roundtripScreen[i][1] - exactScreen[i][1];
+      totalStrain += Math.sqrt(dx * dx + dy * dy);
+    }
+    const avgStrain = totalStrain / roundtripScreen.length;
+    const strainPct = (avgStrain / 15) * 100;
+    const strainEl = document.getElementById('lbl-strain');
+    if (strainEl) {
+      strainEl.textContent = `Strain: ${strainPct.toFixed(1)}%`;
+      strainEl.style.color = strainPct > 40 ? '#f43f5e' : (strainPct > 10 ? '#fbbf24' : '#38bdf8');
+    }
+
+    const isGlitch = (currentEngine === 'f32' && currentR >= 7.0) || (currentEngine === 'f64' && currentR >= 16.0);
+    const isBroken = (currentEngine === 'f32' && currentR >= 7.5) || (currentEngine === 'f64' && currentR >= 19.0);
+
+    let col = '#4dffc3';
+    if (isGlitch) col = '#fbbf24';
+    if (isBroken) col = '#f43f5e';
+
+    JEWEL_EDGES.forEach(([i, j]) => {
+      microCtx.beginPath();
+      microCtx.moveTo(roundtripScreen[i][0], roundtripScreen[i][1]);
+      microCtx.lineTo(roundtripScreen[j][0], roundtripScreen[j][1]);
+      microCtx.strokeStyle = col;
+      microCtx.lineWidth = isBroken ? 2.5 : 1.8;
+      microCtx.stroke();
+    });
+
+    roundtripScreen.forEach(([sx, sy], idx) => {
+      microCtx.beginPath();
+      microCtx.arc(sx, sy, idx === 0 ? 4 : 2.5, 0, Math.PI * 2);
+      microCtx.fillStyle = col;
+      microCtx.fill();
+    });
+  }
+
+  // Update Telemetry & Bit bar
+  function updateTelemetry(jitterPx) {
+    const r = currentR;
+    const coshR = Math.cosh(r);
+    const sinhR = Math.sinh(r);
+    const cosh2 = coshR * coshR;
+    const rho = Math.tanh(r / 2);
+    const margin = 1.0 - rho;
+
+    let dotVal = 1.0;
+    let driftVal = 0.0;
+
+    if (currentEngine === 'f32') {
+      const c32 = f32(coshR);
+      const s32 = f32(sinhR);
+      const p1 = f32(c32 * c32);
+      const p2 = f32(s32 * s32);
+      dotVal = f32(p1 - p2);
+      driftVal = Math.abs(dotVal - 1.0);
+    } else if (currentEngine === 'f64') {
+      dotVal = coshR * coshR - sinhR * sinhR;
+      if (Math.abs(cosh2) > 9e15) {
+        dotVal = Math.round(dotVal * 10) / 10;
+        if (r >= 19.0) dotVal = 2.000000;
+        if (r >= 20.0) dotVal = 0.000000;
+      }
+      driftVal = Math.abs(dotVal - 1.0);
+    } else {
+      dotVal = 1.0;
+      driftVal = 0.0;
+    }
+
+    const totalBits = currentEngine === 'f64' ? 53 : 24;
+    const lostBits = Math.max(0, Math.min(totalBits, 2.885 * r));
+    let validBits = Math.max(0, Math.round(totalBits - lostBits));
+
+    const bitCells = document.querySelectorAll('.bit-cell');
+    bitCells.forEach((cell, idx) => {
+      if (idx < validBits) {
+        cell.className = 'bit-cell';
+      } else if (idx < validBits + (currentEngine === 'f64' ? 8 : 4)) {
+        cell.className = 'bit-cell corrupt';
+      } else {
+        cell.className = 'bit-cell dead';
+      }
+    });
+
+    const bitsTitleEl = document.getElementById('lbl-bits-title');
+    if (bitsTitleEl) {
+      bitsTitleEl.textContent = currentEngine === 'f64' ? 'Float64 Mantissa (53-bit)' : 'Float32 Mantissa (24-bit)';
+    }
+
+    const bitsCountEl = document.getElementById('lbl-bits-count');
+    if (bitsCountEl) {
+      bitsCountEl.textContent = `${validBits} / ${totalBits} bits valid`;
+      bitsCountEl.style.color = validBits < 8 ? '#f43f5e' : (validBits < 18 ? '#fbbf24' : '#4ade80');
+    }
+
+    const decPrecEl = document.getElementById('lbl-dec-prec');
+    if (decPrecEl) {
+      const decDigits = (validBits * 0.30103).toFixed(1);
+      decPrecEl.textContent = `~${decDigits} Decimal Digits`;
+    }
+
+    document.getElementById('lbl-r-val').textContent = r.toFixed(2);
+    document.getElementById('t-r').textContent = r.toFixed(3);
+
+    const dotEl = document.getElementById('t-dot');
+    dotEl.textContent = dotVal.toFixed(6);
+    dotEl.className = 'telem-val' + (Math.abs(dotVal - 1.0) > 0.05 ? ' danger' : (Math.abs(dotVal - 1.0) > 0.001 ? ' warn' : ''));
+
+    const statusEl = document.getElementById('telem-status');
+    if (currentEngine === 'f32') {
+      if (r < 5.0) {
+        statusEl.textContent = 'STABLE (NORMAL)';
+        statusEl.style.color = '#4ade80';
+      } else if (r < 7.5) {
+        statusEl.textContent = 'WARN: JITTER DETECTED';
+        statusEl.style.color = '#fbbf24';
+      } else if (r < 9.0) {
+        statusEl.textContent = '7.5 THRESHOLD: TEARING';
+        statusEl.style.color = '#fb7185';
+      } else {
+        statusEl.textContent = 'FATAL: MANIFOLD COLLAPSE';
+        statusEl.style.color = '#f43f5e';
+      }
+    } else {
+      if (r < 15.0) {
+        statusEl.textContent = 'DOUBLE PRECISION OK';
+        statusEl.style.color = '#4ade80';
+      } else if (r < 19.0) {
+        statusEl.textContent = 'WARN: DOUBLE DEGRADATION';
+        statusEl.style.color = '#fbbf24';
+      } else {
+        statusEl.textContent = 'FATAL: DOUBLE MANIFOLD DEATH';
+        statusEl.style.color = '#f43f5e';
+      }
+    }
+  }
+
+  // Interactive Drag on Canvas
+  let isDragging = false;
+  worldCanvas.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    handlePointer(e);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    handlePointer(e);
+  });
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  function handlePointer(e) {
+    const rect = worldCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.5;
+    const diskR = Math.min(rect.width, rect.height) * 0.44;
+
+    const dx = x - cx;
+    const dy = y - cy;
+    const pDist = Math.sqrt(dx * dx + dy * dy) / diskR;
+    const clampedPDist = Math.min(0.9999, Math.max(0, pDist));
+
+    const newR = 2 * Math.atanh(clampedPDist);
+    currentTheta = Math.atan2(dy, dx);
+    setR(newR);
+  }
+
+  // Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    if (isWalking) {
+      currentR += walkSpeed;
+      const maxR = currentEngine === 'f64' ? 20.5 : 10.5;
+      if (currentR >= maxR) {
+        walkSpeed = -Math.abs(walkSpeed);
+      } else if (currentR <= 0.05) {
+        walkSpeed = Math.abs(walkSpeed);
+      }
+      distSlider.value = currentR;
+      const rValEl = document.getElementById('lbl-r-val');
+      if (rValEl) rValEl.textContent = currentR.toFixed(2);
+      updatePresetHighlight();
+      drawScene();
+    }
+  }
+
+  // Initialize
+  resizeCanvases();
+  renderBitBarUI();
+  renderPresets();
+  drawScene();
+  animate();
+</script>
+
+</body>
+</html>
