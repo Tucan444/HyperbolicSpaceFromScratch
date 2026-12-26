@@ -1,0 +1,938 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Angles - Point Spacing & Invariant Distance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for true LaTeX typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .latex-tag {
+      position: absolute;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1.25;
+      filter: none;
+      will-change: transform;
+    }
+    .tag-card .katex {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-euclidean) 20%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .btn-toggle {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+    }
+    .btn-toggle.on {
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      background: color-mix(in srgb, var(--math-hyperbolic) 15%, transparent);
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 95px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    #alpha-readout {
+      color: var(--math-euclidean);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 68px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay"></div>
+    <div id="ui">
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    
+    <div class="divider"></div>
+    
+    <div class="slider-group">
+      <span style="font-size: 11px; color: var(--text-muted);">Offset α:</span>
+      <input type="range" id="slider" min="-2.0" max="2.0" step="0.01" value="0.0" oninput="onSlider(this.value)">
+      <span id="alpha-readout">0.00</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn active" id="btn-view-full" onclick="setViewMode('full')">[1] Single</button>
+    <button class="btn" id="btn-view-split" onclick="setViewMode('split')">[2] Split</button>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Animation & State
+let alpha = 0.0;
+let animSpeed = 0.45;
+let animDirection = 1;
+let paused = false;
+let autoPlay = true;
+
+let viewMode = 'full'; // 'full' or 'split'
+
+// KaTeX Overlay & Scaling helpers
+const latexCache = new Map();
+function renderLatex(id, tex, isDisplay = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (latexCache.get(id) === tex) return;
+
+  if (window.katex) {
+    try {
+      katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+      latexCache.set(id, tex);
+      return;
+    } catch (e) {
+      console.warn('KaTeX render error on ' + id + ':', e);
+    }
+  }
+  el.textContent = tex;
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!wrapper) return;
+  const scale = wrapper.clientWidth / 1280;
+  const overlay = document.getElementById('math-overlay');
+  if (overlay) overlay.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+// Spacing configuration:
+// Points are indexed k in [-3, -2, -1, 0, 1, 2, 3]
+// Each spaced by Delta_alpha = 1.0
+const DELTA_ALPHA = 1.0;
+const K_INDICES = [-3, -2, -1, 0, 1, 2, 3];
+
+// Distinct gradient palette for points:
+// Running from Purple (-3) -> Blue (-2) -> Cyan (-1) -> Mint/Green (0) -> Yellow (+1) -> Orange (+2) -> Rose (+3)
+const POINT_COLORS = [
+  { k: -3, color: '#c084fc', glow: '#a855f7', name: 'P₋₃' },
+  { k: -2, color: '#60a5fa', glow: '#3b82f6', name: 'P₋₂' },
+  { k: -1, color: '#22d3ee', glow: '#38bdf8', name: 'P₋₁' },
+  { k:  0, color: '#4dffc3', glow: '#4ade80', name: 'P₀'  },
+  { k:  1, color: '#fde047', glow: '#eab308', name: 'P₁'  },
+  { k:  2, color: '#fb923c', glow: '#f97316', name: 'P₂'  },
+  { k:  3, color: '#f472b6', glow: '#ec4899', name: 'P₃'  },
+];
+
+function setAlpha(val) {
+  alpha = Math.max(-2.2, Math.min(2.2, val));
+  updateUI();
+}
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function onSlider(val) {
+  alpha = parseFloat(val);
+  updateUI();
+}
+
+function setViewMode(mode) {
+  viewMode = mode;
+  document.getElementById('btn-view-full').classList.toggle('active', mode === 'full');
+  document.getElementById('btn-view-split').classList.toggle('active', mode === 'split');
+  updateOverlayScale();
+}
+
+function updateUI() {
+  document.getElementById('slider').value = alpha.toFixed(2);
+  document.getElementById('alpha-readout').textContent = `α = ${(alpha >= 0 ? '+' : '') + alpha.toFixed(2)}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlay();
+  } else if (e.key === 'r' || e.key === 'R') {
+    setAlpha(0);
+  }
+});
+
+// Helper: Card background with rounded corners
+function drawCard(x, y, w, h, r = 0, fill = 'rgba(15, 23, 42, 0.75)', stroke = 'rgba(255, 255, 255, 0.08)') {
+  r = 0;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// MAIN RENDER LOOP
+// -------------------------------------------------------------
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Background gradient
+  const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 750);
+  bgGrad.addColorStop(0, '#0c1125');
+  bgGrad.addColorStop(1, '#050711');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (viewMode === 'full') {
+    renderFullHyperbola(alpha);
+  } else {
+    renderSplitView(alpha);
+  }
+}
+
+// =============================================================
+// MODE 1: FULL HYPERBOLA VIEW
+// =============================================================
+function renderFullHyperbola(a) {
+  // Center origin in the left-center of screen to give ample forward room
+  const OX = 420;
+  const OY = 360;
+  const SCALE = 135; // 135px per unit, nicely centered
+
+  const sx = x => OX + x * SCALE;
+  const sy = y => OY - y * SCALE;
+
+  // 1. Grid & Axes
+  drawGrid(OX, OY, SCALE, 0, 0, W, H);
+
+  // 2. Title
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 20px Inter';
+  ctx.textAlign = 'left';
+  ctx.fillText('Hyperbolic Angles', 36, 36);
+
+  // 3. Asymptotes y = x and y = -x
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(5.8), sy(5.8));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(5.8), sy(-5.8));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.4)';
+  ctx.font = 'italic 12px Inter';
+  ctx.fillText('asymptote y = x', sx(5.0), sy(5.0) - 8);
+  ctx.fillText('asymptote y = −x', sx(5.0), sy(-5.0) + 18);
+  ctx.restore();
+
+  // 4. Draw Hyperbola Curve (Right Branch: x = cosh s, y = sinh s)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 180, 100, 0.35)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  let firstPt = true;
+  for (let i = -240; i <= 240; i++) {
+    const s = i / 65;
+    const hx = Math.cosh(s);
+    const hy = Math.sinh(s);
+    const px = sx(hx), py = sy(hy);
+    if (px > W + 20 || py < -20 || py > H + 20) { firstPt = true; continue; }
+    firstPt ? (ctx.moveTo(px, py), firstPt = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. Calculate Points: P_k = (cosh(a + k), sinh(a + k))
+  const pts = POINT_COLORS.map((p, idx) => {
+    const angle_k = a + p.k * DELTA_ALPHA;
+    const hx = Math.cosh(angle_k);
+    const hy = Math.sinh(angle_k);
+    return {
+      k: p.k,
+      angle: angle_k,
+      x: hx,
+      y: hy,
+      px: sx(hx),
+      py: sy(hy),
+      color: p.color,
+      glow: p.glow,
+      name: p.name
+    };
+  });
+
+  // 6. Draw Swept Sectors between adjacent points (P_k to P_{k+1})
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+
+    // Draw hyperbolic sector connecting Origin -> p1 -> hyperbola arc -> p2 -> Origin
+    ctx.save();
+    ctx.fillStyle = (Math.abs(p1.k) % 2 === 0) ? 'rgba(77, 255, 195, 0.14)' : 'rgba(251, 146, 60, 0.14)';
+    ctx.strokeStyle = (Math.abs(p1.k) % 2 === 0) ? 'rgba(77, 255, 195, 0.5)' : 'rgba(251, 146, 60, 0.5)';
+    ctx.lineWidth = 1.2;
+
+    ctx.beginPath();
+    ctx.moveTo(OX, OY);
+    ctx.lineTo(p1.px, p1.py);
+
+    // Hyperbola arc from angle1 to angle2
+    const steps = 40;
+    for (let sStep = 1; sStep <= steps; sStep++) {
+      const s = p1.angle + (sStep / steps) * (p2.angle - p1.angle);
+      ctx.lineTo(sx(Math.cosh(s)), sy(Math.sinh(s)));
+    }
+    ctx.lineTo(OX, OY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sector Area Badge inside sector
+    const midAngle = (p1.angle + p2.angle) / 2;
+    const midR = 0.58;
+    const lblX = sx(Math.cosh(midAngle) * midR);
+    const lblY = sy(Math.sinh(midAngle) * midR);
+
+    if (lblX > 40 && lblX < W - 40 && lblY > 70 && lblY < H - 160) {
+      ctx.fillStyle = (Math.abs(p1.k) % 2 === 0) ? '#4dffc3' : '#fb923c';
+      ctx.font = '600 11px Inter';
+      ctx.textAlign = 'center';
+      ctx.fillText('Area = 0.50', lblX, lblY - 2);
+      ctx.font = '500 10px Inter';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+      ctx.fillText('Δα = 1.00', lblX, lblY + 11);
+    }
+    ctx.restore();
+  }
+
+  // 7. Draw Rays from Origin to each Point
+  ctx.save();
+  pts.forEach(p => {
+    ctx.strokeStyle = p.color;
+    ctx.globalAlpha = 0.38;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(OX, OY);
+    ctx.lineTo(p.px, p.py);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // 8. Draw Points on Hyperbola with Chromatic Gradient
+  pts.forEach(p => {
+    if (p.px < -40 || p.px > W + 40 || p.py < -40 || p.py > H + 40) return;
+
+    // Glowing Aura
+    ctx.save();
+    ctx.shadowColor = p.glow;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.px, p.py, 7, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Bright White Core
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(p.px, p.py, 3, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+
+    // Coordinates and Point Name Badge
+    ctx.save();
+    const badgeX = p.px + 12;
+    const badgeY = p.py - 6;
+
+    ctx.fillStyle = p.color;
+    ctx.font = '700 13px Inter';
+    ctx.textAlign = 'left';
+    ctx.fillText(p.name, badgeX, badgeY - 3);
+    ctx.restore();
+  });
+
+  // 9. Floating Info & Comparison Card removed per user request
+}
+
+// -------------------------------------------------------------
+// FLOATING INFO & DISTANCE COMPARISON PANEL
+// -------------------------------------------------------------
+function drawRightInfoPanel(pts, a) {
+  const panelW = 390;
+  const panelH = 590;
+  const panelX = W - panelW - 28;
+  const panelY = 85;
+
+  drawCard(panelX, panelY, panelW, panelH, 14, 'rgba(10, 16, 32, 0.88)', 'rgba(56, 189, 248, 0.2)');
+
+  let cy = panelY + 24;
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 15px Inter';
+  ctx.textAlign = 'left';
+  ctx.fillText('Invariant Hyperbolic Spacing', panelX + 20, cy);
+
+  cy += 22;
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+  ctx.font = '400 12px Inter';
+  ctx.fillText('All adjacent points have equal hyperbolic separation:', panelX + 20, cy);
+
+  cy += 18;
+  ctx.fillStyle = '#4dffc3';
+  ctx.font = '600 13px Inter';
+  ctx.fillText('Δα = αₖ₊₁ − αₖ ≡ 1.00   •   Sector Area ≡ 0.50', panelX + 20, cy);
+
+  cy += 20;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.beginPath();
+  ctx.moveTo(panelX + 16, cy); ctx.lineTo(panelX + panelW - 16, cy);
+  ctx.stroke();
+
+  // Pairwise Distance Table Header
+  cy += 22;
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+  ctx.font = '600 11px Inter';
+  ctx.fillText('PAIR', panelX + 20, cy);
+  ctx.fillText('HYPERBOLIC Δα', panelX + 90, cy);
+  ctx.fillText('SECTOR AREA', panelX + 205, cy);
+  ctx.fillText('EUCLIDEAN d_E', panelX + 300, cy);
+
+  cy += 6;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.beginPath();
+  ctx.moveTo(panelX + 16, cy); ctx.lineTo(panelX + panelW - 16, cy);
+  ctx.stroke();
+
+  // Rows for adjacent pairs
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const hypDist = Math.abs(p2.angle - p1.angle);
+    const sectorArea = hypDist / 2; // alpha = 2 * Area => Area = Delta_alpha / 2
+    const eucDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+
+    cy += 26;
+
+    // Dot indicator with gradient color
+    ctx.fillStyle = p1.color;
+    ctx.beginPath();
+    ctx.arc(panelX + 24, cy - 4, 4, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 12px Inter';
+    ctx.fillText(`${p1.name} → ${p2.name}`, panelX + 34, cy);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '600 12px "JetBrains Mono", monospace';
+    ctx.fillText(hypDist.toFixed(2), panelX + 115, cy);
+
+    ctx.fillStyle = '#4dffc3';
+    ctx.fillText(sectorArea.toFixed(2), panelX + 225, cy);
+
+    // Euclidean distance varies significantly!
+    ctx.fillStyle = '#fb923c';
+    ctx.fillText(eucDist.toFixed(2), panelX + 315, cy);
+  }
+
+  // Insight Callout Box
+  cy += 32;
+  const calloutH = 135;
+  drawCard(panelX + 16, cy, panelW - 32, calloutH, 10, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.07)');
+
+  let cty = cy + 22;
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '700 13px Inter';
+  ctx.fillText('Key Geometric Revelation:', panelX + 30, cty);
+
+  cty += 20;
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+  ctx.font = '400 12px Inter';
+  ctx.fillText('1. Euclidean distance d_E stretches dramatically', panelX + 30, cty);
+  cty += 18;
+  ctx.fillText('   towards the asymptotes (exponential growth).', panelX + 30, cty);
+  cty += 22;
+  ctx.fillStyle = '#4dffc3';
+  ctx.font = '600 12px Inter';
+  ctx.fillText('2. YET the Hyperbolic Distance Δα ≡ 1.00 and', panelX + 30, cty);
+  cty += 18;
+  ctx.fillText('   Sector Area ≡ 0.50 are strictly invariant!', panelX + 30, cty);
+
+  // Bottom Notice
+  cy += calloutH + 22;
+  ctx.fillStyle = 'rgba(180, 205, 255, 0.6)';
+  ctx.font = 'italic 11px Inter';
+  ctx.fillText('When α shifts by +1.0, every point moves to its neighbor!', panelX + 20, cy);
+}
+
+// =============================================================
+// MODE 2: SPLIT COMPARISON VIEW (Circle vs Hyperbola)
+// =============================================================
+function renderSplitView(a) {
+  const midX = W / 2;
+
+  // Split line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(midX, 0); ctx.lineTo(midX, H);
+  ctx.stroke();
+
+  // LEFT PANEL: CIRCLE
+  drawSplitCircle(a, 0, 0, midX, H);
+
+  // RIGHT PANEL: HYPERBOLA
+  drawSplitHyperbola(a, midX, 0, midX, H);
+}
+
+function drawSplitCircle(a, x0, y0, w, h) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+
+  const OX = x0 + w / 2;
+  const OY = y0 + h / 2 + 10;
+  const SCALE = 160;
+
+  const sx = x => OX + x * SCALE;
+  const sy = y => OY - y * SCALE;
+
+  drawGrid(OX, OY, SCALE, x0, y0, w, h);
+
+  // Header
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 18px Inter';
+  ctx.textAlign = 'left';
+  ctx.fillText('Euclidean Rotation', x0 + 30, 36);
+
+  // Unit Circle
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(OX, OY, SCALE, 0, 2 * Math.PI);
+  ctx.stroke();
+
+  // Circle Points: (cos(a + k), sin(a + k))
+  const circlePts = POINT_COLORS.map((p, idx) => {
+    const th = a + p.k * DELTA_ALPHA;
+    const cx = Math.cos(th);
+    const cy = Math.sin(th);
+    return {
+      k: p.k,
+      angle: th,
+      px: sx(cx),
+      py: sy(cy),
+      color: p.color,
+      name: p.name
+    };
+  });
+
+  // Circle Sectors
+  for (let i = 0; i < circlePts.length - 1; i++) {
+    const p1 = circlePts[i];
+    const p2 = circlePts[i + 1];
+
+    ctx.save();
+    ctx.fillStyle = (i % 2 === 0) ? 'rgba(77, 255, 195, 0.14)' : 'rgba(56, 189, 248, 0.14)';
+    ctx.strokeStyle = (i % 2 === 0) ? 'rgba(77, 255, 195, 0.5)' : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.2;
+
+    ctx.beginPath();
+    ctx.moveTo(OX, OY);
+    ctx.arc(OX, OY, SCALE, -p1.angle, -p2.angle, (p2.angle > p1.angle));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Rays
+  circlePts.forEach(p => {
+    ctx.strokeStyle = p.color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(OX, OY); ctx.lineTo(p.px, p.py);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1.0;
+
+  // Draw Points
+  circlePts.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.px, p.py, 6, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.px, p.py, 2.5, 0, 2 * Math.PI); ctx.fill();
+
+    ctx.fillStyle = p.color;
+    ctx.font = '700 11px Inter';
+    ctx.textAlign = 'left';
+    ctx.fillText(p.name, p.px + 9, p.py - 4);
+  });
+
+  ctx.restore();
+}
+
+function drawSplitHyperbola(a, x0, y0, w, h) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+
+  const OX = x0 + 130;
+  const OY = y0 + h / 2 + 10;
+  const SCALE = 110;
+
+  const sx = x => OX + x * SCALE;
+  const sy = y => OY - y * SCALE;
+
+  drawGrid(OX, OY, SCALE, x0, y0, w, h);
+
+  // Header
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 18px Inter';
+  ctx.textAlign = 'left';
+  ctx.fillText('Hyperbolic Rotation', x0 + 30, 36);
+
+  // Asymptotes
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(4.5), sy(4.5));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(4.5), sy(-4.5));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Hyperbola curve
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let first = true;
+  for (let i = -180; i <= 180; i++) {
+    const s = i / 60;
+    const px = sx(Math.cosh(s)), py = sy(Math.sinh(s));
+    if (px > x0 + w + 10 || py < -20 || py > h + 20) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Hyperbolic Points
+  const hypPts = POINT_COLORS.map(p => {
+    const ang = a + p.k * DELTA_ALPHA;
+    const hx = Math.cosh(ang);
+    const hy = Math.sinh(ang);
+    return {
+      k: p.k,
+      angle: ang,
+      x: hx,
+      y: hy,
+      px: sx(hx),
+      py: sy(hy),
+      color: p.color,
+      name: p.name
+    };
+  });
+
+  // Hyperbolic Sectors
+  for (let i = 0; i < hypPts.length - 1; i++) {
+    const p1 = hypPts[i];
+    const p2 = hypPts[i + 1];
+
+    ctx.save();
+    ctx.fillStyle = (i % 2 === 0) ? 'rgba(77, 255, 195, 0.14)' : 'rgba(251, 146, 60, 0.14)';
+    ctx.strokeStyle = (i % 2 === 0) ? 'rgba(77, 255, 195, 0.5)' : 'rgba(251, 146, 60, 0.5)';
+    ctx.lineWidth = 1.2;
+
+    ctx.beginPath();
+    ctx.moveTo(OX, OY);
+    ctx.lineTo(p1.px, p1.py);
+    const steps = 30;
+    for (let sStep = 1; sStep <= steps; sStep++) {
+      const s = p1.angle + (sStep / steps) * (p2.angle - p1.angle);
+      ctx.lineTo(sx(Math.cosh(s)), sy(Math.sinh(s)));
+    }
+    ctx.lineTo(OX, OY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Rays
+  hypPts.forEach(p => {
+    ctx.strokeStyle = p.color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(OX, OY); ctx.lineTo(p.px, p.py);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1.0;
+
+  // Draw Points
+  hypPts.forEach(p => {
+    if (p.px < x0 - 20 || p.px > x0 + w + 20 || p.py < -20 || p.py > h + 20) return;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.px, p.py, 6, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.px, p.py, 2.5, 0, 2 * Math.PI); ctx.fill();
+
+    ctx.fillStyle = p.color;
+    ctx.font = '700 11px Inter';
+    ctx.textAlign = 'left';
+    ctx.fillText(p.name, p.px + 9, p.py - 4);
+  });
+
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// GRID & AXES HELPER
+// -------------------------------------------------------------
+function drawGrid(ox, oy, scale, clipX, clipY, clipW, clipH) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 1;
+
+  // Grid lines
+  const minX = Math.floor((clipX - ox) / scale);
+  const maxX = Math.ceil((clipX + clipW - ox) / scale);
+  const minY = Math.floor((oy - (clipY + clipH)) / scale);
+  const maxY = Math.ceil((oy - clipY) / scale);
+
+  ctx.beginPath();
+  for (let x = minX; x <= maxX; x++) {
+    const px = ox + x * scale;
+    ctx.moveTo(px, clipY); ctx.lineTo(px, clipY + clipH);
+  }
+  for (let y = minY; y <= maxY; y++) {
+    const py = oy - y * scale;
+    ctx.moveTo(clipX, py); ctx.lineTo(clipX + clipW, py);
+  }
+  ctx.stroke();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(clipX, oy); ctx.lineTo(clipX + clipW, oy);
+  ctx.moveTo(ox, clipY); ctx.lineTo(ox, clipY + clipH);
+  ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+
+  for (let x = minX; x <= maxX; x++) {
+    if (x === 0) continue;
+    const px = ox + x * scale;
+    if (px > clipX + 20 && px < clipX + clipW - 20) {
+      ctx.fillText(x.toString(), px, oy + 14);
+    }
+  }
+  ctx.textAlign = 'right';
+  for (let y = minY; y <= maxY; y++) {
+    if (y === 0) continue;
+    const py = oy - y * scale;
+    if (py > clipY + 20 && py < clipY + clipH - 20) {
+      ctx.fillText(y.toString(), ox - 6, py + 4);
+    }
+  }
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// ANIMATION LOOP
+// -------------------------------------------------------------
+let lastTs = null;
+function animate(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (!paused && autoPlay) {
+    alpha += animDirection * animSpeed * dt;
+    if (alpha > 1.8) {
+      alpha = 1.8;
+      animDirection = -1;
+    } else if (alpha < -1.8) {
+      alpha = -1.8;
+      animDirection = 1;
+    }
+    updateUI();
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+// Ensure KaTeX initializes as soon as available
+function onKatexReady() {
+  latexCache.clear();
+  setViewMode(viewMode);
+  render();
+}
+
+// Start
+setViewMode('full');
+requestAnimationFrame(animate);
+
+if (window.katex) {
+  onKatexReady();
+} else {
+  const checkTimer = setInterval(() => {
+    if (window.katex) {
+      clearInterval(checkTimer);
+      onKatexReady();
+    }
+  }, 40);
+  setTimeout(() => clearInterval(checkTimer), 4000);
+}
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

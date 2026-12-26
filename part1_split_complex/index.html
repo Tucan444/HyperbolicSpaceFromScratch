@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Split Complexes — Split-Complex, Complex &amp; Dual Numbers</title>
+<meta name="description" content="Interactive visual explorer for split-complex, complex, and dual numbers with plane transforms, vector fields, and exponential curves.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+<div id="canvas-wrapper" class="split-complex-stage">
+
+<!-- ===== HEADER ===== -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-glyph">𝕂</div>
+      <div class="logo-text">
+        <span class="logo-title">Split Complexes</span>
+        <span class="logo-sub">Split-Complex · Complex · Dual Numbers</span>
+      </div>
+    </div>
+    <div class="algebra-switcher" id="algebra-switcher">
+      <button class="alg-btn active" data-algebra="hyperbolic" id="alg-hyp">
+        <span class="alg-eq">j² = +1</span>
+        <span class="alg-name">Hyperbolic</span>
+      </button>
+      <button class="alg-btn" data-algebra="complex" id="alg-cmp">
+        <span class="alg-eq">i² = −1</span>
+        <span class="alg-name">Complex</span>
+      </button>
+      <button class="alg-btn" data-algebra="dual" id="alg-dual">
+        <span class="alg-eq">ε² = 0</span>
+        <span class="alg-name">Dual</span>
+      </button>
+    </div>
+    <nav class="tab-nav" id="tab-nav">
+      <button class="tab-btn active" data-tab="plane" id="tabn-plane">
+        <span class="tab-icon">⊞</span> Plane
+      </button>
+      <button class="tab-btn" data-tab="field" id="tabn-field">
+        <span class="tab-icon">⟿</span> Field
+      </button>
+      <button class="tab-btn" data-tab="exp" id="tabn-exp">
+        <span class="tab-icon mono">e^</span> Exp
+      </button>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main class="app-main" id="app-main">
+
+  <!-- ===== PANE: Plane Transform ===== -->
+  <div class="tab-pane active" id="pane-plane">
+    <div class="canvas-wrap" id="wrap-plane">
+      <canvas id="canvas-plane"></canvas>
+    </div>
+    <aside class="side-panel" id="panel-plane">
+      <div class="panel-header">
+        <h2>Plane Transform</h2>
+        <p>Grid deformed by multiplication <code>z ↦ w · z</code>.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Multiplier w</div>
+        <canvas id="picker-plane" class="w-picker" width="220" height="220"></canvas>
+        <div class="picker-readout" id="plane-w-readout">w = 1.20 + 0.50j</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <label>Re(w)</label>
+            <input type="range" id="plane-wr" min="-3" max="3" step="0.05" value="1.2">
+            <span class="sv" id="plane-wr-v">1.20</span>
+          </div>
+          <div class="slider-row">
+            <label>Im(w)</label>
+            <input type="range" id="plane-wi" min="-3" max="3" step="0.05" value="0.5">
+            <span class="sv" id="plane-wi-v">0.50</span>
+          </div>
+        </div>
+        <div class="presets-row">
+          <span class="preset-label">Presets:</span>
+          <button class="preset-btn" data-tab="plane" data-wr="1" data-wi="0">1</button>
+          <button class="preset-btn" data-tab="plane" data-wr="0" data-wi="1">j</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===== PANE: Vector Field ===== -->
+  <div class="tab-pane" id="pane-field">
+    <div class="canvas-wrap" id="wrap-field">
+      <canvas id="canvas-field"></canvas>
+    </div>
+    <aside class="side-panel" id="panel-field">
+      <div class="panel-header">
+        <h2>Vector Field</h2>
+        <p>Particles flow along <code>f(z) = w · z</code>.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Multiplier w</div>
+        <canvas id="picker-field" class="w-picker" width="220" height="220"></canvas>
+        <div class="picker-readout" id="field-w-readout">w = 0.00 + 1.00j</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <label>Re(w)</label>
+            <input type="range" id="field-wr" min="-2" max="2" step="0.05" value="0">
+            <span class="sv" id="field-wr-v">0.00</span>
+          </div>
+          <div class="slider-row">
+            <label>Im(w)</label>
+            <input type="range" id="field-wi" min="-2" max="2" step="0.05" value="1">
+            <span class="sv" id="field-wi-v">1.00</span>
+          </div>
+        </div>
+        <div class="presets-row">
+          <span class="preset-label">Presets:</span>
+          <button class="preset-btn" data-tab="field" data-wr="0" data-wi="1">j</button>
+          <button class="preset-btn" data-tab="field" data-wr="1" data-wi="0">1</button>
+          <button class="preset-btn" data-tab="field" data-wr="1" data-wi="1">j+1</button>
+          <button class="preset-btn" data-tab="field" data-wr="-1" data-wi="1">j−1</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Particles</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <label>Count</label>
+            <input type="range" id="field-count" min="200" max="3000" step="100" value="3000">
+            <span class="sv" id="field-count-v">3000</span>
+          </div>
+          <div class="slider-row">
+            <label>Speed</label>
+            <input type="range" id="field-speed" min="0.05" max="3" step="0.05" value="0.6">
+            <span class="sv" id="field-speed-v">0.60</span>
+          </div>
+          <div class="slider-row">
+            <label>Fade</label>
+            <input type="range" id="field-fade" min="0.01" max="0.5" step="0.01" value="0.01">
+            <span class="sv" id="field-fade-v">0.01</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="pill-btn full-width" id="field-reset-btn">↺ Reset Particles</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===== PANE: Exponential ===== -->
+  <div class="tab-pane" id="pane-exp">
+    <div class="canvas-wrap" id="wrap-exp">
+      <canvas id="canvas-exp"></canvas>
+    </div>
+    <aside class="side-panel" id="panel-exp">
+      <div class="panel-header">
+        <h2>Exponential</h2>
+        <p>Trace <code>exp(t·w)</code> as <code>t</code> grows from 0.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Exponent w</div>
+        <canvas id="picker-exp" class="w-picker" width="220" height="220"></canvas>
+        <div class="picker-readout" id="exp-w-readout">w = 0.00 + 1.00j</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <label>Re(w)</label>
+            <input type="range" id="exp-wr" min="-1" max="1" step="0.02" value="0">
+            <span class="sv" id="exp-wr-v">0.00</span>
+          </div>
+          <div class="slider-row">
+            <label>Im(w)</label>
+            <input type="range" id="exp-wi" min="-1" max="1" step="0.02" value="1">
+            <span class="sv" id="exp-wi-v">1.00</span>
+          </div>
+        </div>
+        <div class="presets-row">
+          <span class="preset-label">Presets:</span>
+          <button class="preset-btn" data-tab="exp" data-wr="0" data-wi="1">j</button>
+          <button class="preset-btn" data-tab="exp" data-wr="1" data-wi="0">1</button>
+          <button class="preset-btn" data-tab="exp" data-wr="1" data-wi="1">j+1</button>
+          <button class="preset-btn" data-tab="exp" data-wr="-1" data-wi="1">j−1</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+</main>
+
+</div><!-- #canvas-wrapper -->
+</div><!-- #container -->
+
+<script src="../shared/slides.js"></script>
+<script src="../shared/presentation_nav.js"></script>
+<script src="js/core.js"></script>
+<script src="js/plane.js"></script>
+<script src="js/field.js"></script>
+<script src="js/exp.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

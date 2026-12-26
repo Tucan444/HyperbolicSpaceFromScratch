@@ -1,0 +1,997 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Optical Reflection • Cassegrain Mirror</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .header-title {
+      position: absolute;
+      top: 20px;
+      left: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+    }
+    .header-title h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--math-null) 15%, transparent);
+      color: var(--math-null);
+      border: 1px solid color-mix(in srgb, var(--math-null) 30%, transparent);
+    }
+    .header-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .status-tag {
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--math-euclidean);
+      font-size: 11.5px;
+    }
+
+    /* Controls bar */
+        #controls {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    input[type="range"] {
+      width: 75px;
+      accent-color: var(--math-null);
+      cursor: pointer;
+    }
+    .val-display {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--math-null);
+      min-width: 48px;
+    }
+    .val-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--math-hyperbolic);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: var(--surface-card-hover);
+      border-color: var(--border-strong);
+    }
+    .btn-tab.active {
+      background: color-mix(in srgb, var(--math-null) 22%, transparent);
+      border-color: var(--math-null);
+      color: var(--math-null);
+      box-shadow: none;
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--math-null) 20%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 50%, transparent);
+      color: var(--math-null);
+    }
+    .toggle-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .toggle-label input {
+      cursor: pointer;
+      accent-color: var(--math-null);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="vizCanvas" width="1280" height="720"></canvas>
+    
+    <!-- Clean, non-intrusive header with no overlapping infographics -->
+    <div id="math-overlay">
+      <div class="header-title">
+        <h1 id="title-main">Hyperbolic Optical Reflection</h1>
+      </div>
+    </div>
+    <div id="controls">
+    <div class="ctrl-group">
+      <button class="btn btn-tab active" id="tab-1" onclick="setMode(1)">[1] Single Ray</button>
+      <button class="btn btn-tab" id="tab-2" onclick="setMode(2)">[2] Beam</button>
+      <button class="btn btn-tab" id="tab-3" onclick="setMode(3)">[3] Directional</button>
+      <button class="btn btn-tab" id="tab-4" onclick="setMode(4)">[4] Point Light</button>
+    </div>
+
+    <div class="divider" id="div-ray-1"></div>
+
+    <div class="ctrl-group" id="ctrl-theta">
+      <span class="ctrl-label" id="lbl-param">θ:</span>
+      <input type="range" id="theta-slider" min="-1.6" max="1.6" step="0.01" value="0.65">
+      <span class="val-display" id="theta-val">0.65</span>
+    </div>
+
+    <div class="divider" id="div-ray-2"></div>
+
+    <div class="ctrl-group" id="ctrl-play">
+      <button id="btn-play" class="btn-active">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        Pause
+      </button>
+      <button id="btn-reset">Reset</button>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('math-overlay');
+  const thetaSlider = document.getElementById('theta-slider');
+  const thetaVal = document.getElementById('theta-val');
+  const lblParam = document.getElementById('lbl-param');
+
+  const btnPlay = document.getElementById('btn-play');
+  const btnReset = document.getElementById('btn-reset');
+
+  // Modes: 1 = Single Ray, 2 = Beam (Telescope), 3 = Directional Light, 4 = Point Light
+  let currentMode = 1;
+
+  // Origin & Scale
+  const origin = { x: 620, y: 360 };
+  const scale = 175; // px per unit
+
+  const c_focus = Math.SQRT2; // Locked to unit hyperbola x² - y² = 1 (±√2, 0)
+  function getB() { return 1; }
+
+  let theta = 0.65;
+  let dirAngleDeg = 0; // For Mode 3: Directional Light angle
+  let pointLight = { x: -0.6, y: 0.75 }; // For Mode 4: draggable Point Light
+  let isPlaying = true;
+  let animDirection = 1;
+  let isDragging = false;
+
+  function toScreen(x, y) {
+    return {
+      x: origin.x + x * scale,
+      y: origin.y - y * scale
+    };
+  }
+
+  function toWorld(px, py) {
+    return {
+      x: (px - origin.x) / scale,
+      y: (origin.y - py) / scale
+    };
+  }
+
+  function updateOverlayScale() {
+    const wrapper = document.getElementById('canvas-wrapper');
+    const rect = wrapper.getBoundingClientRect();
+    const sx = rect.width / 1280;
+    const sy = rect.height / 720;
+    overlay.style.transform = `scale(${sx}, ${sy})`;
+  }
+  window.addEventListener('resize', updateOverlayScale);
+  updateOverlayScale();
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+    const activeTab = document.getElementById(`tab-${mode}`);
+    if (activeTab) activeTab.classList.add('active');
+
+    const showSlider = (mode === 1 || mode === 2 || mode === 3);
+    const showPlay = (mode === 1 || mode === 2 || mode === 3);
+    document.getElementById('div-ray-1').style.display = showSlider ? 'block' : 'none';
+    document.getElementById('ctrl-theta').style.display = showSlider ? 'flex' : 'none';
+    document.getElementById('div-ray-2').style.display = 'block';
+    document.getElementById('ctrl-play').style.display = 'flex';
+    btnPlay.style.display = showPlay ? 'inline-flex' : 'none';
+
+    if (mode === 3) {
+      lblParam.textContent = 'Angle:';
+      thetaSlider.min = '-55';
+      thetaSlider.max = '55';
+      thetaSlider.step = '1';
+      thetaSlider.value = dirAngleDeg;
+      thetaVal.textContent = `${Math.round(dirAngleDeg)}°`;
+    } else if (mode === 1 || mode === 2) {
+      lblParam.textContent = 'θ:';
+      thetaSlider.min = '-1.6';
+      thetaSlider.max = '1.6';
+      thetaSlider.step = '0.01';
+      thetaSlider.value = theta;
+      thetaVal.textContent = theta.toFixed(2);
+    }
+    render();
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+
+    for (let x = -4; x <= 4; x++) {
+      const p = toScreen(x, 0);
+      ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, canvas.height); ctx.stroke();
+    }
+    for (let y = -3; y <= 3; y++) {
+      const p = toScreen(0, y);
+      ctx.beginPath(); ctx.moveTo(0, p.y); ctx.lineTo(canvas.width, p.y); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, origin.y); ctx.lineTo(canvas.width, origin.y);
+    ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, canvas.height);
+    ctx.stroke();
+  }
+
+  function drawAsymptotes() {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    const b = getB();
+
+    const p1 = toScreen(-3.5, -3.5 * b);
+    const p2 = toScreen(3.5, 3.5 * b);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+
+    const q1 = toScreen(-3.5, 3.5 * b);
+    const q2 = toScreen(3.5, -3.5 * b);
+    ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHyperbolaBranches() {
+    const b = getB();
+    // Left branch (dim outline)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (let t = -2.4; t <= 2.4; t += 0.02) {
+      const x = -Math.cosh(t);
+      const y = b * Math.sinh(t);
+      const pt = toScreen(x, y);
+      if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    // Right branch (Glowing Hyperbolic Mirror)
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.5)';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    started = false;
+    for (let t = -2.4; t <= 2.4; t += 0.02) {
+      const x = Math.cosh(t);
+      const y = b * Math.sinh(t);
+      const pt = toScreen(x, y);
+      if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    // Silver mirror backing hatch marks on right branch
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 1.2;
+    for (let t = -2.1; t <= 2.1; t += 0.12) {
+      const x = Math.cosh(t);
+      const y = b * Math.sinh(t);
+      const pt = toScreen(x, y);
+      const gx = b * x, gy = -Math.sinh(t);
+      const gLen = Math.hypot(gx, gy) || 1;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x + (gx / gLen) * 8, pt.y - (gy / gLen) * 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFoci() {
+    const f1 = toScreen(-c_focus, 0);
+    const f2 = toScreen(c_focus, 0);
+
+    // F1 (Primary Focus / Camera / Eyepiece)
+    ctx.save();
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(f1.x, f1.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(f1.x, f1.y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('F₁ (−√2)', f1.x, f1.y + 18);
+
+    // F2 (Secondary / Conjugate Focus)
+    ctx.save();
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(f2.x, f2.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(f2.x, f2.y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('F₂ (+√2)', f2.x, f2.y + 18);
+  }
+
+
+
+  function renderSingleRay(x, y) {
+    const pScreen = toScreen(x, y);
+    const f1Screen = toScreen(-c_focus, 0);
+    const f2Screen = toScreen(c_focus, 0);
+
+    // Incoming Ray directed TOWARDS focus F2 from outside
+    const dxF2 = c_focus - x;
+    const dyF2 = 0 - y;
+    const lenF2 = Math.hypot(dxF2, dyF2);
+    const dirF2x = dxF2 / lenF2;
+    const dirF2y = dyF2 / lenF2;
+
+    const sourceX = x - dirF2x * 3.5;
+    const sourceY = y - dirF2y * 3.5;
+    const sourceScreen = toScreen(sourceX, sourceY);
+
+    // 1. Draw Incoming Laser Ray (Emerald Glowing)
+    ctx.save();
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(sourceScreen.x, sourceScreen.y);
+    ctx.lineTo(pScreen.x, pScreen.y);
+    ctx.stroke();
+
+    drawRayArrow(sourceScreen.x, sourceScreen.y, pScreen.x, pScreen.y, '#4ade80', 0.55);
+    ctx.restore();
+
+    // 2. Draw Virtual Continuation through mirror to F2 (dashed)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(pScreen.x, pScreen.y);
+    ctx.lineTo(f2Screen.x, f2Screen.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Draw Reflected Ray from P straight INTO focus F1!
+    ctx.save();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(pScreen.x, pScreen.y);
+    ctx.lineTo(f1Screen.x, f1Screen.y);
+    ctx.stroke();
+
+    drawRayArrow(pScreen.x, pScreen.y, f1Screen.x, f1Screen.y, '#fbbf24', 0.55);
+    ctx.restore();
+
+    // 4. Normal vector at P (for x^2 - y^2/b^2 = 1)
+    const b = getB();
+    const tRawX = Math.sinh(theta);
+    const tRawY = b * Math.cosh(theta);
+    const tLen = Math.hypot(tRawX, tRawY) || 1;
+    const tx = tRawX / tLen;
+    const ty = tRawY / tLen;
+    const nx = -ty;
+    const ny = tx;
+
+    // Normal vector with arrowhead
+    const nEnd = toScreen(x + nx * 0.9, y + ny * 0.9);
+    const nAngle = Math.atan2(nEnd.y - pScreen.y, nEnd.x - pScreen.x);
+    const nHead = 12;
+    ctx.save();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.fillStyle = '#f43f5e';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(244, 63, 94, 0.55)';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(pScreen.x, pScreen.y);
+    ctx.lineTo(nEnd.x, nEnd.y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(nEnd.x, nEnd.y);
+    ctx.lineTo(nEnd.x - nHead * Math.cos(nAngle - Math.PI / 6), nEnd.y - nHead * Math.sin(nAngle - Math.PI / 6));
+    ctx.lineTo(nEnd.x - nHead * Math.cos(nAngle + Math.PI / 6), nEnd.y - nHead * Math.sin(nAngle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('n', nEnd.x + Math.cos(nAngle) * 14, nEnd.y + Math.sin(nAngle) * 14);
+    ctx.restore();
+  }
+
+  function renderTelescopeBeam() {
+    const f1Screen = toScreen(-c_focus, 0);
+    const f2Screen = toScreen(c_focus, 0);
+
+    const b = getB();
+    // Use theta as live shift for the beam's chosen mirror points
+    const baseOffsets = [-1.4, -1.0, -0.6, -0.2, 0.2, 0.6, 1.0, 1.4];
+    const shift = theta * 0.45;
+
+    baseOffsets.forEach((baseTh) => {
+      const th = Math.max(-2.1, Math.min(2.1, baseTh + shift));
+      const x = Math.cosh(th);
+      const y = b * Math.sinh(th);
+      const pScreen = toScreen(x, y);
+
+      const dxF2 = c_focus - x;
+      const dyF2 = 0 - y;
+      const lenF2 = Math.hypot(dxF2, dyF2);
+      const dirF2x = dxF2 / lenF2;
+      const dirF2y = dyF2 / lenF2;
+
+      const sourceX = x - dirF2x * 3.5;
+      const sourceY = y - dirF2y * 3.5;
+      const sourceScreen = toScreen(sourceX, sourceY);
+
+      // Incoming ray (green beam)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(sourceScreen.x, sourceScreen.y);
+      ctx.lineTo(pScreen.x, pScreen.y);
+      ctx.stroke();
+
+      // Virtual continuation
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.2)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pScreen.x, pScreen.y); ctx.lineTo(f2Screen.x, f2Screen.y); ctx.stroke();
+
+      // Reflected ray into F1 (amber laser)
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([]);
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(pScreen.x, pScreen.y);
+      ctx.lineTo(f1Screen.x, f1Screen.y);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  // Exact Euclidean reflection of unit ray (dx, dy) off right branch x^2 - y^2 = 1 at (x, y)
+  function reflectOffHyperbola(x, y, dx, dy) {
+    // Normal to x^2 - y^2 = 1 is (x, -y)
+    const nLen = Math.hypot(x, y) || 1;
+    const nx = x / nLen;
+    const ny = -y / nLen;
+    const dot = dx * nx + dy * ny;
+    return { rx: dx - 2 * dot * nx, ry: dy - 2 * dot * ny };
+  }
+
+  // Exact analytic ray intersection with right branch of x^2 - y^2 = 1 (x > 0)
+  // Returns smallest s > 1e-4 where (ox + s*dx, oy + s*dy) hits the right branch, or null.
+  function intersectRightBranch(ox, oy, dx, dy) {
+    const A = dx * dx - dy * dy;
+    const B = 2 * (ox * dx - oy * dy);
+    const C = ox * ox - oy * oy - 1;
+    const eps = 1e-4;
+    let bestS = Infinity;
+
+    if (Math.abs(A) < 1e-9) {
+      if (Math.abs(B) > 1e-9) {
+        const s = -C / B;
+        if (s > eps && ox + s * dx > 0) bestS = s;
+      }
+    } else {
+      const disc = B * B - 4 * A * C;
+      if (disc >= 0) {
+        const sq = Math.sqrt(disc);
+        const s1 = (-B - sq) / (2 * A);
+        const s2 = (-B + sq) / (2 * A);
+        if (s1 > eps && ox + s1 * dx > 0 && s1 < bestS) bestS = s1;
+        if (s2 > eps && ox + s2 * dx > 0 && s2 < bestS) bestS = s2;
+      }
+    }
+    if (!isFinite(bestS)) return null;
+    return { s: bestS, x: ox + bestS * dx, y: oy + bestS * dy };
+  }
+
+  // Trace a ray with up to 2 exact reflections off the right branch x^2 - y^2 = 1
+  function traceAndDrawRay(ox, oy, dx, dy, showBackExt = false, showArrows = false) {
+    const hit1 = intersectRightBranch(ox, oy, dx, dy);
+    const s0 = toScreen(ox, oy);
+
+    if (!hit1) {
+      // Missed the mirror: draw faint green ray passing freely
+      const sEnd = toScreen(ox + dx * 8.5, oy + dy * 8.5);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.25)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(s0.x, s0.y);
+      ctx.lineTo(sEnd.x, sEnd.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const p1 = toScreen(hit1.x, hit1.y);
+    ctx.save();
+    // 1. Incoming ray (green) stops cleanly at first intersection
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.68)';
+    ctx.lineWidth = 1.9;
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(s0.x, s0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    if (showArrows) drawRayArrow(s0.x, s0.y, p1.x, p1.y, '#4ade80', 0.65);
+
+    // 2. Reflect at hit1
+    const { rx, ry } = reflectOffHyperbola(hit1.x, hit1.y, dx, dy);
+
+    // Optional faint dashed backward extension (converges at F2 when L = F1!)
+    if (showBackExt) {
+      const back = toScreen(hit1.x - rx * 3.5, hit1.y - ry * 3.5);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(back.x, back.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Check if the reflected ray hits the hyperbola a 2nd time!
+    const hit2 = intersectRightBranch(hit1.x, hit1.y, rx, ry);
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.88)';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 8;
+
+    if (hit2) {
+      const p2 = toScreen(hit2.x, hit2.y);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      const r2 = reflectOffHyperbola(hit2.x, hit2.y, rx, ry);
+      const p3 = toScreen(hit2.x + r2.rx * 6.0, hit2.y + r2.ry * 6.0);
+      ctx.beginPath();
+      ctx.moveTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.stroke();
+    } else {
+      const pEnd = toScreen(hit1.x + rx * 6.5, hit1.y + ry * 6.5);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(pEnd.x, pEnd.y);
+      ctx.stroke();
+      if (showArrows) drawRayArrow(p1.x, p1.y, pEnd.x, pEnd.y, '#fbbf24', 0.28);
+    }
+    ctx.restore();
+  }
+
+  // Mode 3: Parallel Directional Light raytraced cleanly against x^2 - y^2 = 1
+  function renderDirectionalLight() {
+    const ang = (dirAngleDeg * Math.PI) / 180;
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    // Perpendicular vector for spacing parallel rays
+    const px = -dy, py = dx;
+    const baseDist = -4.2;
+    for (let i = -7; i <= 7; i++) {
+      const offset = i * 0.34;
+      const ox = baseDist * dx + offset * px;
+      const oy = baseDist * dy + offset * py;
+      traceAndDrawRay(ox, oy, dx, dy, false, true);
+    }
+  }
+
+  // Mode 4: Draggable Point Light L raytraced cleanly in 360° against x^2 - y^2 = 1
+  function renderPointLight() {
+    const lx = pointLight.x;
+    const ly = pointLight.y;
+    const lScreen = toScreen(lx, ly);
+
+    const numRays = 36;
+    for (let i = 0; i < numRays; i++) {
+      const ang = (i / numRays) * Math.PI * 2;
+      traceAndDrawRay(lx, ly, Math.cos(ang), Math.sin(ang), true, false);
+    }
+
+    // Draggable Point Light L marker
+    ctx.save();
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(lScreen.x, lScreen.y, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(lScreen.x, lScreen.y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('L', lScreen.x, lScreen.y - 16);
+  }
+
+
+
+  function drawRayArrow(x1, y1, x2, y2, color, pos = 0.5) {
+    const mx = x1 + (x2 - x1) * pos;
+    const my = y1 + (y2 - y1) * pos;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const len = 12;
+
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx - len * Math.cos(angle - Math.PI / 6), my - len * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(mx - len * Math.cos(angle + Math.PI / 6), my - len * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawGrid();
+    drawAsymptotes();
+    drawHyperbolaBranches();
+    drawFoci();
+
+    const b = getB();
+    const x = Math.cosh(theta);
+    const y = b * Math.sinh(theta);
+    const pScreen = toScreen(x, y);
+
+    // Modes
+    if (currentMode === 1) {
+      renderSingleRay(x, y);
+
+      // Mirror point P (only in Single Ray mode)
+      ctx.save();
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(pScreen.x, pScreen.y, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(pScreen.x, pScreen.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 13px "JetBrains Mono", monospace';
+      ctx.fillText('P', pScreen.x + 12, pScreen.y - 12);
+    } else if (currentMode === 2) {
+      renderTelescopeBeam();
+    } else if (currentMode === 3) {
+      renderDirectionalLight();
+    } else if (currentMode === 4) {
+      renderPointLight();
+    }
+  }
+
+  function setTheta(val) {
+    theta = Math.max(-1.6, Math.min(1.6, val));
+    thetaSlider.value = theta;
+    thetaVal.textContent = theta.toFixed(2);
+    render();
+  }
+
+  thetaSlider.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    if (currentMode === 3) {
+      dirAngleDeg = val;
+      thetaVal.textContent = `${Math.round(dirAngleDeg)}°`;
+      render();
+    } else {
+      setTheta(val);
+    }
+  });
+
+  btnPlay.addEventListener('click', () => {
+    isPlaying = !isPlaying;
+    btnPlay.classList.toggle('btn-active', isPlaying);
+    btnPlay.innerHTML = isPlaying ? 
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause` :
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Play`;
+    if (isPlaying) requestAnimationFrame(loop);
+  });
+
+  btnReset.addEventListener('click', () => {
+    if (currentMode === 3) {
+      dirAngleDeg = 0;
+      thetaSlider.value = '0';
+      thetaVal.textContent = '0°';
+      render();
+    } else if (currentMode === 4) {
+      pointLight = { x: -0.6, y: 0.75 };
+      render();
+    } else {
+      setTheta(0.65);
+    }
+  });
+
+  function loop() {
+    if (!isPlaying) return;
+    if (currentMode === 3) {
+      dirAngleDeg += 0.35 * animDirection;
+      if (dirAngleDeg > 48) { dirAngleDeg = 48; animDirection = -1; }
+      else if (dirAngleDeg < -48) { dirAngleDeg = -48; animDirection = 1; }
+      thetaSlider.value = dirAngleDeg.toFixed(0);
+      thetaVal.textContent = `${Math.round(dirAngleDeg)}°`;
+      render();
+    } else if (currentMode === 1 || currentMode === 2) {
+      theta += 0.009 * animDirection;
+      if (theta > 1.45) {
+        theta = 1.45;
+        animDirection = -1;
+      } else if (theta < -1.45) {
+        theta = -1.45;
+        animDirection = 1;
+      }
+      setTheta(theta);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Interactive mouse dragging
+  function getCanvasCoords(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  canvas.addEventListener('mousedown', (evt) => {
+    const pos = getCanvasCoords(evt);
+    if (currentMode === 1) {
+      const p = toScreen(Math.cosh(theta), getB() * Math.sinh(theta));
+      if (Math.hypot(pos.x - p.x, pos.y - p.y) < 36) {
+        isDragging = true;
+        if (isPlaying) {
+          isPlaying = false;
+          btnPlay.classList.remove('btn-active');
+          btnPlay.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Play`;
+        }
+      }
+    } else if (currentMode === 4) {
+      const lScreen = toScreen(pointLight.x, pointLight.y);
+      if (Math.hypot(pos.x - lScreen.x, pos.y - lScreen.y) < 42) {
+        isDragging = true;
+      } else {
+        // Click anywhere in Point Light mode to move L right there & start dragging!
+        pointLight = toWorld(pos.x, pos.y);
+        isDragging = true;
+        render();
+      }
+    }
+  });
+
+  window.addEventListener('mousemove', (evt) => {
+    const pos = getCanvasCoords(evt);
+    if (!isDragging) {
+      if (currentMode === 1) {
+        const p = toScreen(Math.cosh(theta), getB() * Math.sinh(theta));
+        canvas.style.cursor = Math.hypot(pos.x - p.x, pos.y - p.y) < 36 ? 'grab' : 'crosshair';
+      } else if (currentMode === 4) {
+        const lScreen = toScreen(pointLight.x, pointLight.y);
+        canvas.style.cursor = Math.hypot(pos.x - lScreen.x, pos.y - lScreen.y) < 42 ? 'grab' : 'crosshair';
+      } else {
+        canvas.style.cursor = 'crosshair';
+      }
+      return;
+    }
+    canvas.style.cursor = 'grabbing';
+    const world = toWorld(pos.x, pos.y);
+    if (currentMode === 1) {
+      setTheta(Math.asinh(world.y / getB()));
+    } else if (currentMode === 4) {
+      // Gentle magnetic snap when very close to F1 or F2 so the focal property pops!
+      if (Math.hypot(world.x - (-c_focus), world.y) < 0.08) {
+        pointLight = { x: -c_focus, y: 0 };
+      } else if (Math.hypot(world.x - c_focus, world.y) < 0.08) {
+        pointLight = { x: c_focus, y: 0 };
+      } else {
+        pointLight = world;
+      }
+      render();
+    }
+  });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  // Keyboard mode shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === '1') setMode(1);
+    else if (e.key === '2') setMode(2);
+    else if (e.key === '3') setMode(3);
+    else if (e.key === '4') setMode(4);
+  });
+
+  // Initial draw & auto-play
+  setMode(1);
+  requestAnimationFrame(loop);
+</script>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

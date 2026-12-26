@@ -1,0 +1,762 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbola from a Right Triangle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for true LaTeX mathematical typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .latex-tag {
+      position: absolute;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1.25;
+      filter: none;
+      will-change: transform;
+    }
+    .tag-pythag .katex {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .tag-result .katex {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--math-hyperbolic);
+    }
+    .tag-result-m2 .katex {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--math-null);
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      right: 36px;
+      z-index: 20;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border-default);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    #hint {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Mode 1 card formulas -->
+      <div id="m1-pythag" class="latex-tag tag-pythag" style="top: 577px; left: 52px;"></div>
+      <div id="m1-result" class="latex-tag tag-result" style="top: 646px; left: 52px;"></div>
+
+      <!-- Mode 2 card formulas -->
+      <div id="m2-pythag" class="latex-tag tag-pythag" style="top: 577px; left: 52px;"></div>
+      <div id="m2-result" class="latex-tag tag-result-m2" style="top: 646px; left: 52px;"></div>
+    </div>
+    <div id="ui">
+    <button class="btn active" id="btn1" onclick="setMode(1)">x² − y² = 1</button>
+    <button class="btn" id="btn2" onclick="setMode(2)">y² − x² = 1</button>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+
+// KaTeX Overlay & Scaling helpers
+const latexCache = new Map();
+function renderLatex(id, tex, isDisplay = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (latexCache.get(id) === tex) return;
+
+  if (window.katex) {
+    try {
+      katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+      latexCache.set(id, tex);
+      return;
+    } catch (e) {
+      console.warn('KaTeX render error on ' + id + ':', e);
+    }
+  }
+  el.textContent = tex;
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!wrapper) return;
+  const scale = wrapper.clientWidth / 1280;
+  const overlay = document.getElementById('math-overlay');
+  if (overlay) overlay.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+function updateCardFormulas(m) {
+  const m1p = document.getElementById('m1-pythag');
+  const m1r = document.getElementById('m1-result');
+  const m2p = document.getElementById('m2-pythag');
+  const m2r = document.getElementById('m2-result');
+
+  if (m === 1) {
+    if (m1p) m1p.style.display = 'block';
+    if (m1r) m1r.style.display = 'block';
+    if (m2p) m2p.style.display = 'none';
+    if (m2r) m2r.style.display = 'none';
+    renderLatex('m1-pythag', `1^2 + y^2 = x^2`);
+    renderLatex('m1-result', `x^2 - y^2 = 1`);
+  } else {
+    if (m1p) m1p.style.display = 'none';
+    if (m1r) m1r.style.display = 'none';
+    if (m2p) m2p.style.display = 'block';
+    if (m2r) m2r.style.display = 'block';
+    renderLatex('m2-pythag', `x^2 + 1^2 = y^2`);
+    renderLatex('m2-result', `y^2 - x^2 = 1`);
+  }
+}
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Layout partitioning
+const LW = 560; // Left panel width
+let mode = 1;   // 1: x² - y² = 1,  2: y² - x² = 1
+
+function setMode(m) {
+  if(mode === m) return;
+  mode = m;
+  t = 0;
+  tracePoints.length = 0;
+  document.getElementById('btn1').classList.toggle('active', mode === 1);
+  document.getElementById('btn2').classList.toggle('active', mode === 2);
+  updateCardFormulas(mode);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); paused = !paused; }
+  if (e.key === '1') setMode(1);
+  if (e.key === '2') setMode(2);
+});
+
+// Left panel coordinate transform
+const LOX = 170, LOY = 440, LS = 120;
+function lsx(x) { return LOX + x * LS; }
+function lsy(y) { return LOY - y * LS; }
+
+// Right panel coordinate transform
+function getRightCoords() {
+  if (mode === 1) {
+    return { ROX: 840, ROY: 420, RS: 110 };
+  } else {
+    return { ROX: 920, ROY: 470, RS: 110 };
+  }
+}
+function rsx(x) { const { ROX, RS } = getRightCoords(); return ROX + x * RS; }
+function rsy(y) { const { ROY, RS } = getRightCoords(); return ROY - y * RS; }
+
+let t = 0, paused = false, last = null;
+const tracePoints = [];
+
+function eio(tt) { return tt < 0.5 ? 2 * tt * tt : -1 + (4 - 2 * tt) * tt; }
+
+// 10-second smooth symmetric loop: hold -> extend -> hold -> retract -> loop
+const PERIOD = 10;
+const MAX_VAL = 2.5;
+
+function getAnimState(time) {
+  const p = (time % PERIOD) / PERIOD; // 0..1
+  let val = 0;
+  let isRetracting = false;
+
+  if (p < 0.12) {
+    val = 0;
+  } else if (p < 0.46) {
+    val = MAX_VAL * eio((p - 0.12) / 0.34);
+  } else if (p < 0.62) {
+    val = MAX_VAL;
+  } else if (p < 0.88) {
+    val = MAX_VAL * (1 - eio((p - 0.62) / 0.26));
+    isRetracting = true;
+  } else {
+    val = 0;
+    isRetracting = true;
+  }
+  return { val, isRetracting };
+}
+
+function bg() {
+  ctx.clearRect(0, 0, W, H);
+}
+
+function drawLeftGrid() {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, LW, H); ctx.clip();
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(100, 140, 220, 0.07)'; ctx.lineWidth = 1;
+  for (let i = -1; i <= 4; i++) {
+    ctx.beginPath(); ctx.moveTo(lsx(i), 50); ctx.lineTo(lsx(i), H - 20); ctx.stroke();
+  }
+  for (let i = -1; i <= 3; i++) {
+    ctx.beginPath(); ctx.moveTo(30, lsy(i)); ctx.lineTo(LW - 20, lsy(i)); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = 'rgba(180, 200, 255, 0.22)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(30, LOY); ctx.lineTo(LW - 20, LOY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(LOX, 50); ctx.lineTo(LOX, H - 20); ctx.stroke();
+
+  // Axis numbers
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.4)'; ctx.font = '11px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+  for (let i = 1; i <= 3; i++) {
+    ctx.fillText(i, lsx(i), LOY + 20);
+    ctx.textAlign = 'right'; ctx.fillText(i, LOX - 8, lsy(i) + 4); ctx.textAlign = 'center';
+  }
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.6)'; ctx.font = '500 14px Inter';
+  ctx.textAlign = 'right'; ctx.fillText('x', LW - 26, LOY - 8);
+  ctx.textAlign = 'left'; ctx.fillText('y', LOX + 10, 62);
+  ctx.restore();
+}
+
+function drawRightGrid() {
+  const { ROX, ROY, RS } = getRightCoords();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(LW, 0, W - LW, H); ctx.clip();
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(100, 140, 220, 0.07)'; ctx.lineWidth = 1;
+  for (let i = -3; i <= 4; i++) {
+    ctx.beginPath(); ctx.moveTo(ROX + i * RS, 50); ctx.lineTo(ROX + i * RS, H - 20); ctx.stroke();
+  }
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath(); ctx.moveTo(LW + 20, ROY - i * RS); ctx.lineTo(W - 20, ROY - i * RS); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = 'rgba(180, 200, 255, 0.22)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(LW + 20, ROY); ctx.lineTo(W - 20, ROY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ROX, 50); ctx.lineTo(ROX, H - 20); ctx.stroke();
+
+  // Numbers
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.4)'; ctx.font = '11px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+  for (let i = -3; i <= 3; i++) {
+    if (i === 0) continue;
+    ctx.fillText(i, ROX + i * RS, ROY + 20);
+    ctx.textAlign = 'right'; ctx.fillText(i, ROX - 8, ROY - i * RS + 4); ctx.textAlign = 'center';
+  }
+
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.6)'; ctx.font = '500 14px Inter';
+  ctx.textAlign = 'right'; ctx.fillText('x', W - 28, ROY - 8);
+  ctx.textAlign = 'left'; ctx.fillText('y', ROX + 12, 62);
+  ctx.restore();
+}
+
+function animate(ts) {
+  if (!last) last = ts;
+  if (!paused) t += (ts - last) / 1000;
+  last = ts;
+
+  const { val, isRetracting } = getAnimState(t);
+
+  bg();
+
+  // Center vertical panel divider
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(LW, 0); ctx.lineTo(LW, H); ctx.stroke();
+
+  drawLeftGrid();
+  drawRightGrid();
+
+  if (mode === 1) {
+    drawMode1(val, isRetracting);
+  } else {
+    drawMode2(val, isRetracting);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+// ==========================================
+// MODE 1: x² - y² = 1 (Standard Unit Hyperbola)
+// Right triangle has:
+//   Fixed base leg = 1 (along x-axis)
+//   Variable vertical leg = y (along x = 1)
+//   Hypotenuse = x = √(1 + y²)
+// Pythagorean theorem: 1² + y² = x²  ⟹  x² − y² = 1
+// ==========================================
+function drawMode1(yVal, isRetracting) {
+  const y = yVal;
+  const x = Math.sqrt(1 + y * y);
+
+  // Maintain trace points
+  if (!isRetracting) {
+    if (tracePoints.length === 0 || Math.hypot(tracePoints[tracePoints.length - 1][0] - x, tracePoints[tracePoints.length - 1][1] - y) > 0.02) {
+      tracePoints.push([x, y]);
+    }
+  } else {
+    // Truncate trace as it pulls back
+    while (tracePoints.length > 0 && tracePoints[tracePoints.length - 1][1] > y) {
+      tracePoints.pop();
+    }
+  }
+
+  // --- LEFT PANEL: Triangle ---
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, LW, H); ctx.clip();
+
+  // Header Title
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 18px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Right Triangle Intuition', 32, 40);
+
+  const V0x = lsx(0), V0y = lsy(0);
+  const V1x = lsx(1), V1y = lsy(0);
+  const V2x = lsx(1), V2y = lsy(y);
+
+  // Triangle subtle fill
+  ctx.fillStyle = 'rgba(77, 255, 195, 0.04)';
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V1x, V1y); ctx.lineTo(V2x, V2y); ctx.closePath(); ctx.fill();
+
+  // Right-angle marker at (1, 0)
+  const RM = 12;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(V1x - RM, V1y);
+  ctx.lineTo(V1x - RM, V1y - RM);
+  ctx.lineTo(V1x, V1y - RM);
+  ctx.stroke();
+
+  // 1. Fixed horizontal base leg: (0,0) -> (1,0) [Purple]
+  ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V1x, V1y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#c084fc'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('1 (fixed)', lsx(0.5), V0y + 24);
+
+  // 2. Variable vertical leg: (1,0) -> (1,y) [Cyan/Mint]
+  ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#4dffc3'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(V1x, V1y); ctx.lineTo(V2x, V2y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#4dffc3'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'left';
+  if (y > 0.15) {
+    ctx.fillText(`y = ${y.toFixed(2)}`, V1x + 12, lsy(y / 2) + 5);
+  }
+
+  // 3. Hypotenuse: (0,0) -> (1,y) [Amber/Orange]
+  ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V2x, V2y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  // Label near midpoint of hypotenuse
+  const midX = (V0x + V2x) / 2, midY = (V0y + V2y) / 2;
+  ctx.fillStyle = '#ff9f43'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'right';
+  ctx.fillText(`x = ${x.toFixed(2)}`, midX - 10, midY - 8);
+
+  // Vertices dots
+  ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(V1x, V1y, 4.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.arc(V2x, V2y, 5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'; ctx.beginPath(); ctx.arc(V0x, V0y, 4, 0, 2 * Math.PI); ctx.fill();
+
+  // Equation card (Bottom Left)
+  const EX = 32, EY = H - 175;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(EX, EY, LW - 64, 148);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.65)'; ctx.font = '400 13px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Pythagorean theorem (adjacent\u00B2 + opposite\u00B2 = hyp\u00B2):', EX + 20, EY + 25);
+
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.65)'; ctx.font = '400 13px Inter';
+  ctx.fillText('\u27f9  subtract y\u00B2 from both sides:', EX + 20, EY + 92);
+  // Equations rendered via KaTeX overlay without double text
+
+  ctx.restore();
+
+  // --- RIGHT PANEL: Tracing x² - y² = 1 ---
+  ctx.save();
+  ctx.beginPath(); ctx.rect(LW, 0, W - LW, H); ctx.clip();
+
+  // Header Title
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 18px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Tracing Standard Hyperbola', LW + 32, 40);
+
+  // 1. Asymptotes y = x and y = -x
+  ctx.strokeStyle = 'rgba(180, 200, 255, 0.15)'; ctx.lineWidth = 1; ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(rsx(0), rsy(0)); ctx.lineTo(rsx(3.8), rsy(3.8));
+  ctx.moveTo(rsx(0), rsy(0)); ctx.lineTo(rsx(3.8), rsy(-3.8));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 2. Faint guide hyperbola: x² - y² = 1 (BOTH branches)
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.18)'; ctx.lineWidth = 1.8;
+  // Right branch: x = cosh(s), y = sinh(s)
+  ctx.beginPath(); let first = true;
+  for (let i = -220; i <= 220; i++) {
+    const s = i / 80;
+    const px = rsx(Math.cosh(s)), py = rsy(Math.sinh(s));
+    if (px < LW + 10 || px > W - 10 || py < 30 || py > H - 20) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Left branch (faint): x = -cosh(s), y = sinh(s)
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.08)';
+  ctx.beginPath(); first = true;
+  for (let i = -220; i <= 220; i++) {
+    const s = i / 80;
+    const px = rsx(-Math.cosh(s)), py = rsy(Math.sinh(s));
+    if (px < LW + 10 || px > W - 10 || py < 30 || py > H - 20) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 3. Glowing accumulated trace line
+  if (tracePoints.length > 1) {
+    ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 3;
+    ctx.shadowColor = '#4dffc3'; ctx.shadowBlur = 14;
+    ctx.beginPath(); first = true;
+    for (const [tx, ty] of tracePoints) {
+      const px = rsx(tx), py = rsy(ty);
+      if (px < LW + 5 || px > W - 5 || py < 10 || py > H - 10) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // 4. Current traced point (x, y)
+  const cpx = rsx(x), cpy = rsy(y);
+  const { ROX, ROY } = getRightCoords();
+
+  // Projection dashed lines to axes with matching side colors
+  ctx.setLineDash([5, 5]);
+  // Down to x-axis (Amber - hypotenuse length x)
+  ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cpx, cpy); ctx.lineTo(cpx, ROY); ctx.stroke();
+  // Left to y-axis (Cyan - vertical leg length y)
+  ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cpx, cpy); ctx.lineTo(ROX, cpy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Coordinate indicators on axes
+  ctx.fillStyle = '#ff9f43'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+  ctx.fillText(`x = ${x.toFixed(2)}`, cpx, ROY + 34);
+  ctx.fillStyle = '#4dffc3'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'right';
+  ctx.fillText(`y = ${y.toFixed(2)}`, ROX - 12, cpy + 4);
+
+  // Glowing point dot
+  ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 20;
+  ctx.fillStyle = '#ff9f43';
+  ctx.beginPath(); ctx.arc(cpx, cpy, 7, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cpx, cpy, 3, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+// ==========================================
+// MODE 2: y² - x² = 1 (Conjugate Hyperbola)
+// Right triangle has:
+//   Variable horizontal leg = x (along x-axis)
+//   Fixed vertical leg = 1 (along y-axis)
+//   Hypotenuse = y = √(x² + 1)
+// Pythagorean theorem: x² + 1² = y²  ⟹  y² − x² = 1
+// ==========================================
+function drawMode2(xVal, isRetracting) {
+  const x = xVal;
+  const y = Math.sqrt(x * x + 1);
+
+  // Maintain trace points
+  if (!isRetracting) {
+    if (tracePoints.length === 0 || Math.hypot(tracePoints[tracePoints.length - 1][0] - x, tracePoints[tracePoints.length - 1][1] - y) > 0.02) {
+      tracePoints.push([x, y]);
+    }
+  } else {
+    while (tracePoints.length > 0 && tracePoints[tracePoints.length - 1][0] > x) {
+      tracePoints.pop();
+    }
+  }
+
+  // --- LEFT PANEL: Triangle ---
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, LW, H); ctx.clip();
+
+  // Header Title
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 18px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Right Triangle Intuition', 32, 40);
+
+  const V0x = lsx(0), V0y = lsy(0);
+  const V1x = lsx(0), V1y = lsy(1);
+  const V2x = lsx(x), V2y = lsy(0);
+
+  // Triangle subtle fill
+  ctx.fillStyle = 'rgba(77, 255, 195, 0.04)';
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V1x, V1y); ctx.lineTo(V2x, V2y); ctx.closePath(); ctx.fill();
+
+  // Right-angle marker at (0, 0)
+  const RM = 12;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(V0x + RM, V0y);
+  ctx.lineTo(V0x + RM, V0y - RM);
+  ctx.lineTo(V0x, V0y - RM);
+  ctx.stroke();
+
+  // 1. Fixed vertical leg: (0,0) -> (0,1) [Purple]
+  ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V1x, V1y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#c084fc'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'right';
+  ctx.fillText('1 (fixed)', V0x - 12, lsy(0.5) + 5);
+
+  // 2. Variable horizontal leg: (0,0) -> (x,0) [Cyan/Mint]
+  ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#4dffc3'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(V0x, V0y); ctx.lineTo(V2x, V2y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#4dffc3'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'center';
+  if (x > 0.15) {
+    ctx.fillText(`x = ${x.toFixed(2)}`, lsx(x / 2), V0y + 24);
+  }
+
+  // 3. Hypotenuse: (0,1) -> (x,0) [Amber/Orange]
+  ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.moveTo(V1x, V1y); ctx.lineTo(V2x, V2y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  const midX = (V1x + V2x) / 2, midY = (V1y + V2y) / 2;
+  ctx.fillStyle = '#ff9f43'; ctx.font = 'bold 15px Inter'; ctx.textAlign = 'left';
+  ctx.fillText(`y = ${y.toFixed(2)}`, midX + 12, midY - 6);
+
+  // Vertices dots
+  ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(V1x, V1y, 4.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#4dffc3'; ctx.beginPath(); ctx.arc(V2x, V2y, 5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'; ctx.beginPath(); ctx.arc(V0x, V0y, 4, 0, 2 * Math.PI); ctx.fill();
+
+  // Equation card (Bottom Left)
+  const EX = 32, EY = H - 175;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(EX, EY, LW - 64, 148);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.65)'; ctx.font = '400 13px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Pythagorean theorem (leg\u00B2 + 1\u00B2 = hyp\u00B2):', EX + 20, EY + 25);
+
+  ctx.fillStyle = 'rgba(180, 200, 255, 0.65)'; ctx.font = '400 13px Inter';
+  ctx.fillText('\u27f9  subtract x\u00B2 from both sides:', EX + 20, EY + 92);
+  // Equations rendered via KaTeX overlay without double text
+
+  ctx.restore();
+
+  // --- RIGHT PANEL: Tracing y² - x² = 1 ---
+  ctx.save();
+  ctx.beginPath(); ctx.rect(LW, 0, W - LW, H); ctx.clip();
+
+  // Header Title
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 18px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('Tracing Conjugate Hyperbola', LW + 32, 40);
+
+  // 1. Asymptotes y = x and y = -x
+  ctx.strokeStyle = 'rgba(180, 200, 255, 0.15)'; ctx.lineWidth = 1; ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(rsx(-3.5), rsy(-3.5)); ctx.lineTo(rsx(3.5), rsy(3.5));
+  ctx.moveTo(rsx(-3.5), rsy(3.5)); ctx.lineTo(rsx(3.5), rsy(-3.5));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 2. Faint guide hyperbola: y² - x² = 1 (Upper and Lower branches)
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.18)'; ctx.lineWidth = 1.8;
+  // Upper branch: x = sinh(s), y = cosh(s)
+  ctx.beginPath(); let first = true;
+  for (let i = -220; i <= 220; i++) {
+    const s = i / 80;
+    const px = rsx(Math.sinh(s)), py = rsy(Math.cosh(s));
+    if (px < LW + 10 || px > W - 10 || py < 30 || py > H - 20) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Lower branch (faint): x = sinh(s), y = -cosh(s)
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.08)';
+  ctx.beginPath(); first = true;
+  for (let i = -220; i <= 220; i++) {
+    const s = i / 80;
+    const px = rsx(Math.sinh(s)), py = rsy(-Math.cosh(s));
+    if (px < LW + 10 || px > W - 10 || py < 30 || py > H - 20) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 3. Glowing accumulated trace line
+  if (tracePoints.length > 1) {
+    ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 3;
+    ctx.shadowColor = '#4dffc3'; ctx.shadowBlur = 14;
+    ctx.beginPath(); first = true;
+    for (const [tx, ty] of tracePoints) {
+      const px = rsx(tx), py = rsy(ty);
+      if (px < LW + 5 || px > W - 5 || py < 10 || py > H - 10) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // 4. Current traced point (x, y)
+  const cpx = rsx(x), cpy = rsy(y);
+  const { ROX, ROY } = getRightCoords();
+
+  // Projection dashed lines to axes
+  ctx.setLineDash([5, 5]);
+  // Down to x-axis (Cyan - horizontal leg length x)
+  ctx.strokeStyle = '#4dffc3'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cpx, cpy); ctx.lineTo(cpx, ROY); ctx.stroke();
+  // Left to y-axis (Amber - hypotenuse length y)
+  ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cpx, cpy); ctx.lineTo(ROX, cpy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Coordinate indicators on axes
+  ctx.fillStyle = '#4dffc3'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+  ctx.fillText(`x = ${x.toFixed(2)}`, cpx, ROY + 34);
+  ctx.fillStyle = '#ff9f43'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'right';
+  ctx.fillText(`y = ${y.toFixed(2)}`, ROX - 12, cpy + 4);
+
+  // Glowing point dot
+  ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 20;
+  ctx.fillStyle = '#ff9f43';
+  ctx.beginPath(); ctx.arc(cpx, cpy, 7, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cpx, cpy, 3, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+// Ensure KaTeX initializes as soon as available
+function onKatexReady() {
+  latexCache.clear();
+  updateCardFormulas(mode);
+  updateOverlayScale();
+}
+
+updateCardFormulas(1);
+updateOverlayScale();
+requestAnimationFrame(animate);
+
+if (window.katex) {
+  onKatexReady();
+} else {
+  const checkTimer = setInterval(() => {
+    if (window.katex) {
+      clearInterval(checkTimer);
+      onKatexReady();
+    }
+  }, 40);
+  setTimeout(() => clearInterval(checkTimer), 4000);
+}
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

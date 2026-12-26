@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Derivative Cycle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      background: var(--bg-stage);
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #header-overlay {
+      position: absolute;
+      top: 24px;
+      left: 36px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="header-overlay">
+      <h1 class="title">Hyperbolic Derivative Cycle</h1>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const LW = 1280, LH = 720;
+  const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+  canvas.width = LW * DPR;
+  canvas.height = LH * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  function drawSquareOutlineGlow(x, y, w, h, rgb) {
+    const gaps = [3, 7, 15];
+    const alphas = [0.35, 0.18, 0.08];
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (let i = 0; i < gaps.length; i++) {
+      const g = gaps[i];
+      ctx.strokeStyle = `rgba(${rgb}, ${alphas[i]})`;
+      ctx.strokeRect(x - g, y - g, w + g * 2, h + g * 2);
+    }
+    ctx.restore();
+  }
+
+  function drawCurvedArrow(x1, y1, x2, y2, ctrlY, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, ctrlY, x2, y2);
+    ctx.stroke();
+
+    const dx = x2 - (x1 + x2) / 2;
+    const dy = y2 - ctrlY;
+    const ang = Math.atan2(dy, dx);
+    const headLen = 13;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(ang - Math.PI / 6), y2 - headLen * Math.sin(ang - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(ang + Math.PI / 6), y2 - headLen * Math.sin(ang + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, LW, LH);
+
+    // Subtle background grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    for (let x = 80; x < LW; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LH); ctx.stroke();
+    }
+    for (let y = 60; y < LH; y += 60) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LW, y); ctx.stroke();
+    }
+
+    const cardY = 360;
+    const cardW = 320;
+    const cardH = 150;
+    const c1X = 360;
+    const c2X = 920;
+
+    // Card 1: cosh(t)
+    const c1Left = c1X - cardW / 2, c1Top = cardY - cardH / 2;
+    drawSquareOutlineGlow(c1Left, c1Top, cardW, cardH, '56, 189, 248');
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(c1Left, c1Top, cardW, cardH);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(c1Left, c1Top, cardW, cardH);
+    ctx.restore();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 48px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('cosh(t)', c1X, cardY + 14);
+
+    // Card 2: sinh(t)
+    const c2Left = c2X - cardW / 2, c2Top = cardY - cardH / 2;
+    drawSquareOutlineGlow(c2Left, c2Top, cardW, cardH, '244, 63, 94');
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(c2Left, c2Top, cardW, cardH);
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(c2Left, c2Top, cardW, cardH);
+    ctx.restore();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = '700 48px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('sinh(t)', c2X, cardY + 14);
+
+    // Top Arrow: cosh(t) -> sinh(t)
+    drawCurvedArrow(c1X + 100, cardY - 60, c2X - 100, cardY - 60, 185, '#38bdf8');
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 38, 0.95)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(640 - 75, 165, 150, 42);
+    ctx.strokeRect(640 - 75, 165, 150, 42);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 16px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('d/dt  ⟶', 640, 192);
+    ctx.restore();
+
+    // Bottom Arrow: sinh(t) -> cosh(t)
+    drawCurvedArrow(c2X - 100, cardY + 60, c1X + 100, cardY + 60, 535, '#f43f5e');
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 38, 0.95)';
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(640 - 75, 513, 150, 42);
+    ctx.strokeRect(640 - 75, 513, 150, 42);
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = '700 16px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('⟵  d/dt', 640, 540);
+    ctx.restore();
+  }
+
+  render();
+</script>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

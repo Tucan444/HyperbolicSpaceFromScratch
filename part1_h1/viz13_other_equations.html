@@ -1,0 +1,488 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Other Equations with Hyperbolic Trig</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #board-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 36px 70px 36px;
+    }
+    #math-board {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .board-header {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+    .cards-container {
+      display: flex;
+      gap: 20px;
+      width: 100%;
+      justify-content: center;
+      align-items: stretch;
+    }
+    .algebra-card {
+      flex: 1;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      box-shadow: none;
+      backdrop-filter: blur(14px);
+      min-height: 385px;
+    }
+    .algebra-card-wide {
+      width: 100%;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 20px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      box-shadow: none;
+      backdrop-filter: blur(14px);
+      min-height: 385px;
+    }
+    .eq-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 18px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+    }
+    .eq-row-accent-cyan {
+      background: color-mix(in srgb, var(--math-euclidean) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+    }
+    .eq-row-accent-green {
+      background: color-mix(in srgb, var(--math-hyperbolic) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+    }
+    .eq-row-accent-pink {
+      background: color-mix(in srgb, var(--math-vec-v) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-vec-v) 22%, transparent);
+    }
+    .eq-row-accent-amber {
+      background: color-mix(in srgb, var(--math-null) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 22%, transparent);
+    }
+    .eq-huge .katex {
+      font-size: 23px;
+    }
+    .eq-large .katex {
+      font-size: 19.5px;
+    }
+    .eval-card {
+      width: 100%;
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+    }
+    .eval-card .katex {
+      font-size: 16.5px;
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn-tab {
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .btn-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 65px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    .param-readout {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 48px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="board-wrapper">
+    <div id="math-board">
+      <div id="board-title" class="board-header"></div>
+      <div id="board-content" class="cards-container"></div>
+      <div id="board-eval" class="eval-card"></div>
+    </div>
+    <div id="ui">
+    <button class="btn btn-tab active" id="tab-1" onclick="setTab(1)">[1] Addition</button>
+    <button class="btn btn-tab" id="tab-2" onclick="setTab(2)">[2] Double/Half</button>
+    <button class="btn btn-tab" id="tab-3" onclick="setTab(3)">[3] Powers</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btn-reset" onclick="resetParams()">Reset</button>
+
+    <div class="divider"></div>
+
+    <div class="slider-group" id="group-a">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-hyperbolic);">α:</span>
+      <input type="range" id="slider-a" min="-1.50" max="1.50" step="0.01" value="0.60" oninput="onSliderA(this.value)">
+      <span id="param-readout-a" class="param-readout" style="color: var(--math-hyperbolic);">+0.60</span>
+    </div>
+
+    <div class="slider-group" id="group-b">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-null);">β:</span>
+      <input type="range" id="slider-b" min="-1.50" max="1.50" step="0.01" value="0.40" oninput="onSliderB(this.value)">
+      <span id="param-readout-b" class="param-readout" style="color: var(--math-null);">+0.40</span>
+    </div>
+
+    <div class="slider-group" id="group-n" style="display: none;">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-complex);">n:</span>
+      <input type="range" id="slider-n" min="1" max="5" step="1" value="3" oninput="onSliderN(this.value)">
+      <span id="param-readout-n" class="param-readout" style="color: var(--math-complex);">n = 3</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+let currentTab = 1;
+let paramA = 0.60;
+let paramB = 0.40;
+let paramN = 3;
+
+function renderLatex(elementId, tex, isDisplay = true) {
+  const el = document.getElementById(elementId);
+  if (!el || typeof katex === 'undefined') return;
+  katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+
+  const groupB = document.getElementById('group-b');
+  const groupN = document.getElementById('group-n');
+
+  if (tab === 1) {
+    groupB.style.display = 'flex';
+    groupN.style.display = 'none';
+  } else if (tab === 2) {
+    groupB.style.display = 'none';
+    groupN.style.display = 'none';
+  } else if (tab === 3) {
+    groupB.style.display = 'none';
+    groupN.style.display = 'flex';
+  }
+
+  updateView();
+}
+
+function resetParams() {
+  paramA = 0.60;
+  paramB = 0.40;
+  paramN = 3;
+  document.getElementById('slider-a').value = paramA.toFixed(2);
+  document.getElementById('param-readout-a').textContent = (paramA >= 0 ? '+' : '') + paramA.toFixed(2);
+  document.getElementById('slider-b').value = paramB.toFixed(2);
+  document.getElementById('param-readout-b').textContent = (paramB >= 0 ? '+' : '') + paramB.toFixed(2);
+  document.getElementById('slider-n').value = paramN;
+  document.getElementById('param-readout-n').textContent = `n = ${paramN}`;
+  updateView();
+}
+
+function onSliderA(val) {
+  paramA = parseFloat(val);
+  document.getElementById('param-readout-a').textContent = (paramA >= 0 ? '+' : '') + paramA.toFixed(2);
+  updateView();
+}
+
+function onSliderB(val) {
+  paramB = parseFloat(val);
+  document.getElementById('param-readout-b').textContent = (paramB >= 0 ? '+' : '') + paramB.toFixed(2);
+  updateView();
+}
+
+function onSliderN(val) {
+  paramN = parseInt(val, 10);
+  document.getElementById('param-readout-n').textContent = `n = ${paramN}`;
+  updateView();
+}
+
+// Color-coded math board:
+// Angle α: Mint Green (#4dffc3)
+// Angle β: Amber (#fbbf24)
+// sinh: Rose Pink (#f472b6)
+// cosh: Sky Blue (#38bdf8)
+// tanh: Yellow (#fbbf24)
+// Power n: Purple (#c084fc)
+function updateView() {
+  const titleEl = document.getElementById('board-title');
+  const contentEl = document.getElementById('board-content');
+  const evalEl = document.getElementById('board-eval');
+
+  if (currentTab === 1) {
+    titleEl.style.color = '#38bdf8';
+    renderLatex('board-title', '\\mathbf{Hyperbolic\\; Angle\\; Addition\\; \\&\\; Subtraction\\; Formulas}', false);
+
+    contentEl.innerHTML = `
+      <div class="algebra-card-wide">
+        <div id="eq-add-1" class="eq-row eq-row-accent-pink eq-huge"></div>
+        <div id="eq-add-2" class="eq-row eq-row-accent-cyan eq-huge"></div>
+        <div id="eq-add-3" class="eq-row eq-row-accent-amber eq-large"></div>
+      </div>
+    `;
+
+    renderLatex('eq-add-1', '{\\color{#f472b6}\\sinh}({\\color{#4dffc3}\\alpha} \\pm {\\color{#fbbf24}\\beta}) = {\\color{#f472b6}\\sinh}{\\color{#4dffc3}\\alpha}{\\color{#38bdf8}\\cosh}{\\color{#fbbf24}\\beta} \\pm {\\color{#38bdf8}\\cosh}{\\color{#4dffc3}\\alpha}{\\color{#f472b6}\\sinh}{\\color{#fbbf24}\\beta}');
+    renderLatex('eq-add-2', '{\\color{#38bdf8}\\cosh}({\\color{#4dffc3}\\alpha} \\pm {\\color{#fbbf24}\\beta}) = {\\color{#38bdf8}\\cosh}{\\color{#4dffc3}\\alpha}{\\color{#38bdf8}\\cosh}{\\color{#fbbf24}\\beta} \\pm {\\color{#f472b6}\\sinh}{\\color{#4dffc3}\\alpha}{\\color{#f472b6}\\sinh}{\\color{#fbbf24}\\beta}');
+    renderLatex('eq-add-3', '{\\color{#fbbf24}\\tanh}({\\color{#4dffc3}\\alpha} \\pm {\\color{#fbbf24}\\beta}) = \\frac{{\\color{#fbbf24}\\tanh}{\\color{#4dffc3}\\alpha} \\pm {\\color{#fbbf24}\\tanh}{\\color{#fbbf24}\\beta}}{1 \\pm {\\color{#fbbf24}\\tanh}{\\color{#4dffc3}\\alpha}{\\color{#fbbf24}\\tanh}{\\color{#fbbf24}\\beta}}');
+
+    const sumA = paramA + paramB;
+    const shSum = Math.sinh(sumA);
+    const chSum = Math.cosh(sumA);
+    const shRhs = Math.sinh(paramA)*Math.cosh(paramB) + Math.cosh(paramA)*Math.sinh(paramB);
+    const chRhs = Math.cosh(paramA)*Math.cosh(paramB) + Math.sinh(paramA)*Math.sinh(paramB);
+
+    renderLatex('board-eval', `\\begin{aligned}
+      {\\color{#f472b6}\\sinh}({\\color{#4dffc3}${paramA.toFixed(2)}} + {\\color{#fbbf24}${paramB.toFixed(2)}}) &= {\\color{#f472b6}${shSum.toFixed(4)}} \\quad \\equiv \\quad {\\color{#f472b6}\\sinh\\alpha}{\\color{#38bdf8}\\cosh\\beta} + {\\color{#38bdf8}\\cosh\\alpha}{\\color{#f472b6}\\sinh\\beta} = {\\color{#f472b6}${shRhs.toFixed(4)}} \\\\[4pt]
+      {\\color{#38bdf8}\\cosh}({\\color{#4dffc3}${paramA.toFixed(2)}} + {\\color{#fbbf24}${paramB.toFixed(2)}}) &= {\\color{#38bdf8}${chSum.toFixed(4)}} \\quad \\equiv \\quad {\\color{#38bdf8}\\cosh\\alpha\\cosh\\beta} + {\\color{#f472b6}\\sinh\\alpha\\sinh\\beta} = {\\color{#38bdf8}${chRhs.toFixed(4)}}
+    \\end{aligned}`);
+
+  } else if (currentTab === 2) {
+    titleEl.style.color = '#4dffc3';
+    renderLatex('board-title', '\\mathbf{Double-Angle\\; \\&\\; Power-Reduction\\; Formulas}', false);
+
+    contentEl.innerHTML = `
+      <div class="cards-container">
+        <div class="algebra-card">
+          <div id="card-sub-1" style="font-size: 18px; font-weight: 700; color: var(--math-hyperbolic); margin-bottom: 4px;">Double-Angle</div>
+          <div id="eq-dbl-1" class="eq-row eq-row-accent-pink eq-large"></div>
+          <div id="eq-dbl-2" class="eq-row eq-row-accent-cyan eq-large"></div>
+          <div id="eq-dbl-3" class="eq-row eq-large"></div>
+        </div>
+        <div class="algebra-card">
+          <div id="card-sub-2" style="font-size: 18px; font-weight: 700; color: var(--math-null); margin-bottom: 4px;">Power-Reduction (Squares)</div>
+          <div id="eq-sq-1" class="eq-row eq-row-accent-pink eq-large"></div>
+          <div id="eq-sq-2" class="eq-row eq-row-accent-cyan eq-large"></div>
+        </div>
+      </div>
+    `;
+
+    renderLatex('eq-dbl-1', '{\\color{#f472b6}\\sinh}(2{\\color{#4dffc3}\\alpha}) = 2{\\color{#f472b6}\\sinh}({\\color{#4dffc3}\\alpha}){\\color{#38bdf8}\\cosh}({\\color{#4dffc3}\\alpha})');
+    renderLatex('eq-dbl-2', '{\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) = {\\color{#38bdf8}\\cosh}^2({\\color{#4dffc3}\\alpha}) + {\\color{#f472b6}\\sinh}^2({\\color{#4dffc3}\\alpha})');
+    renderLatex('eq-dbl-3', `\\begin{aligned}
+      {\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) &= 2{\\color{#38bdf8}\\cosh}^2({\\color{#4dffc3}\\alpha}) - 1 \\\\[2pt]
+      &= 1 + 2{\\color{#f472b6}\\sinh}^2({\\color{#4dffc3}\\alpha})
+    \\end{aligned}`);
+
+    renderLatex('eq-sq-1', '{\\color{#f472b6}\\sinh}^2({\\color{#4dffc3}\\alpha}) = \\frac{{\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) - 1}{2}');
+    renderLatex('eq-sq-2', '{\\color{#38bdf8}\\cosh}^2({\\color{#4dffc3}\\alpha}) = \\frac{{\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) + 1}{2}');
+
+    const a2 = 2 * paramA;
+    const sh2 = Math.sinh(a2);
+    const ch2 = Math.cosh(a2);
+    const shSq = Math.pow(Math.sinh(paramA), 2);
+    const chSq = Math.pow(Math.cosh(paramA), 2);
+
+    renderLatex('board-eval', `\\begin{aligned}
+      {\\color{#f472b6}\\sinh}(2{\\color{#4dffc3}\\alpha}) &= 2({\\color{#f472b6}${Math.sinh(paramA).toFixed(3)}})({\\color{#38bdf8}${Math.cosh(paramA).toFixed(3)}}) = {\\color{#f472b6}${sh2.toFixed(4)}} \\quad | \\quad {\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) = {\\color{#38bdf8}${ch2.toFixed(4)}} \\\\[4pt]
+      {\\color{#f472b6}\\sinh}^2({\\color{#4dffc3}${paramA.toFixed(2)}}) &= {\\color{#f472b6}${shSq.toFixed(4)}} \\;\\equiv\\; \\frac{${ch2.toFixed(4)} - 1}{2} \\quad | \\quad {\\color{#38bdf8}\\cosh}^2({\\color{#4dffc3}${paramA.toFixed(2)}}) = {\\color{#38bdf8}${chSq.toFixed(4)}} \\;\\equiv\\; \\frac{${ch2.toFixed(4)} + 1}{2}
+    \\end{aligned}`);
+
+  } else if (currentTab === 3) {
+    titleEl.style.color = '#fbbf24';
+    renderLatex('board-title', '\\mathbf{Fundamental\\; Exponentials\\; \\&\\; Hyperbolic\\; De\\; Moivre}', false);
+
+    contentEl.innerHTML = `
+      <div class="cards-container">
+        <div class="algebra-card">
+          <div id="card-sub-3" style="font-size: 18px; font-weight: 700; color: var(--math-null); margin-bottom: 4px;">Fundamental Exponentials</div>
+          <div id="eq-exp-1" class="eq-row eq-row-accent-amber eq-large"></div>
+          <div id="eq-exp-2" class="eq-row eq-large"></div>
+          <div id="eq-exp-3" class="eq-row eq-large"></div>
+        </div>
+        <div class="algebra-card">
+          <div id="card-sub-4" style="font-size: 18px; font-weight: 700; color: var(--math-complex); margin-bottom: 4px;">Hyperbolic De Moivre's Theorem</div>
+          <div id="eq-dm-1" class="eq-row eq-row-accent-cyan eq-large"></div>
+          <div id="eq-dm-2" class="eq-row eq-large"></div>
+        </div>
+      </div>
+    `;
+
+    renderLatex('eq-exp-1', 'e^{\\color{#4dffc3}\\alpha} = {\\color{#38bdf8}\\cosh}({\\color{#4dffc3}\\alpha}) + {\\color{#f472b6}\\sinh}({\\color{#4dffc3}\\alpha})');
+    renderLatex('eq-exp-2', 'e^{-{\\color{#4dffc3}\\alpha}} = {\\color{#38bdf8}\\cosh}({\\color{#4dffc3}\\alpha}) - {\\color{#f472b6}\\sinh}({\\color{#4dffc3}\\alpha})');
+    renderLatex('eq-exp-3', 'e^{2{\\color{#4dffc3}\\alpha}} = {\\color{#38bdf8}\\cosh}(2{\\color{#4dffc3}\\alpha}) + {\\color{#f472b6}\\sinh}(2{\\color{#4dffc3}\\alpha})');
+
+    renderLatex('eq-dm-1', `\\begin{aligned}
+      e^{{\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}} &= {\\color{#38bdf8}\\cosh}({\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}) + {\\color{#f472b6}\\sinh}({\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}) \\\\[3pt]
+      &= ({\\color{#38bdf8}\\cosh}{\\color{#4dffc3}\\alpha} + {\\color{#f472b6}\\sinh}{\\color{#4dffc3}\\alpha})^{\\color{#c084fc}n}
+    \\end{aligned}`);
+
+    renderLatex('eq-dm-2', `\\begin{aligned}
+      e^{-{\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}} &= {\\color{#38bdf8}\\cosh}({\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}) - {\\color{#f472b6}\\sinh}({\\color{#c084fc}n}{\\color{#4dffc3}\\alpha}) \\\\[3pt]
+      &= ({\\color{#38bdf8}\\cosh}{\\color{#4dffc3}\\alpha} - {\\color{#f472b6}\\sinh}{\\color{#4dffc3}\\alpha})^{\\color{#c084fc}n}
+    \\end{aligned}`);
+
+    const expVal = Math.exp(paramN * paramA);
+    const chN = Math.cosh(paramN * paramA);
+    const shN = Math.sinh(paramN * paramA);
+    const chA = Math.cosh(paramA);
+    const shA = Math.sinh(paramA);
+
+    renderLatex('board-eval', `\\begin{aligned}
+      e^{{\\color{#c084fc}${paramN}} \\cdot {\\color{#4dffc3}${paramA.toFixed(2)}}} &= {\\color{#38bdf8}\\cosh}({\\color{#c084fc}${paramN}}\\alpha) + {\\color{#f472b6}\\sinh}({\\color{#c084fc}${paramN}}\\alpha) = {\\color{#38bdf8}${chN.toFixed(4)}} + {\\color{#f472b6}${shN.toFixed(4)}} = {\\color{#fbbf24}${expVal.toFixed(4)}} \\\\[4pt]
+      &= ({\\color{#38bdf8}\\cosh\\alpha} + {\\color{#f472b6}\\sinh\\alpha})^{\\color{#c084fc}${paramN}} = ({\\color{#38bdf8}${chA.toFixed(4)}} + {\\color{#f472b6}${shA.toFixed(4)}})^{\\color{#c084fc}${paramN}} = {\\color{#fbbf24}${(chN + shN).toFixed(4)}}
+    \\end{aligned}`);
+  }
+}
+
+function initStaticLatex() {
+}
+
+initStaticLatex();
+setTab(1);
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

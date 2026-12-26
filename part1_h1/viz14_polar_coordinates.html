@@ -1,0 +1,749 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Polar Coordinates</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .grid-header {
+      position: absolute;
+      top: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .grid-header-left {
+      left: 70px;
+      width: 500px;
+      color: var(--math-euclidean);
+    }
+    .grid-header-right {
+      left: 710px;
+      width: 500px;
+      color: var(--math-null);
+    }
+    .grid-subtitle {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .cards-row {
+      position: absolute;
+      top: 512px;
+      left: 60px;
+      width: 1160px;
+      height: 145px;
+      display: flex;
+      gap: 20px;
+      justify-content: space-between;
+    }
+    .math-card {
+      flex: 1;
+      background: var(--surface-glass-strong);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 8px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      box-shadow: none;
+      backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+    .eq-block {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+    }
+    .eq-block-cyan {
+      background: color-mix(in srgb, var(--math-euclidean) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+    }
+    .eq-block-amber {
+      background: color-mix(in srgb, var(--math-null) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 22%, transparent);
+    }
+    .eq-block .katex {
+      font-size: 16px;
+    }
+    .pt-latex-tag {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      color: #fbbf24;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      line-height: 1.15;
+      will-change: transform;
+    }
+    .pt-latex-tag .pt-name .katex {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .pt-latex-tag .pt-coords .katex {
+      font-size: 11.5px;
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 95px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    .param-readout {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 65px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 10.5px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Headers for Dual Views -->
+      <div class="grid-header grid-header-left">
+        <div>Euclidean Polar Grid: (r, θ)</div>
+      </div>
+      <div class="grid-header grid-header-right">
+        <div>Hyperbolic Polar Grid: (r, α)</div>
+      </div>
+
+      <div id="tag-pe" class="pt-latex-tag">
+        <div id="tag-pe-name" class="pt-name"></div>
+        <div id="tag-pe-coords" class="pt-coords"></div>
+      </div>
+      <div id="tag-ph" class="pt-latex-tag">
+        <div id="tag-ph-name" class="pt-name"></div>
+        <div id="tag-ph-coords" class="pt-coords"></div>
+      </div>
+
+      <!-- Comparison Cards Row at Bottom -->
+      <div class="cards-row">
+        <!-- Left: Euclidean Card -->
+        <div class="math-card">
+          <div class="card-title" style="color: var(--math-euclidean);">Euclidean Polar Coordinates: (r, θ)</div>
+          <div id="card-euc-1" class="eq-block eq-block-cyan"></div>
+          <div id="card-euc-2" class="eq-block"></div>
+        </div>
+
+        <!-- Right: Hyperbolic Card -->
+        <div class="math-card">
+          <div class="card-title" style="color: var(--math-null);">Hyperbolic Polar Coordinates: (r, α)</div>
+          <div id="card-hyp-1" class="eq-block eq-block-amber"></div>
+          <div id="card-hyp-2" class="eq-block"></div>
+        </div>
+      </div>
+    </div>
+    <div id="ui">
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button class="btn" id="btn-reset" onclick="resetParams()">Reset</button>
+
+    <div class="divider"></div>
+
+    <button class="btn active" id="btn-sync" onclick="toggleSync()">Sync Angles: ON</button>
+
+    <div class="divider"></div>
+
+    <div class="slider-group">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-null);">Distance r:</span>
+      <input type="range" id="slider-r" min="0.50" max="2.00" step="0.01" value="1.25" style="accent-color: var(--math-null);" oninput="onSliderR(this.value)">
+      <span id="param-readout-r" class="param-readout" style="color: var(--math-null);">1.25</span>
+    </div>
+
+    <div class="slider-group">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-hyperbolic);">Angle θ/α:</span>
+      <input type="range" id="slider-angle" min="-1.30" max="1.30" step="0.01" value="0.65" oninput="onSliderAngle(this.value)">
+      <span id="param-readout-angle" class="param-readout" style="color: var(--math-hyperbolic);">+0.65 rad</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Two Origins: Left (Euclidean) & Right (Hyperbolic)
+const OX1 = 320, OY1 = 265;
+const OX2 = 960, OY2 = 265;
+const S = 110;
+
+function sx1(x) { return OX1 + x * S; }
+function sy1(y) { return OY1 - y * S; }
+function invX1(px) { return (px - OX1) / S; }
+function invY1(py) { return (OY1 - py) / S; }
+
+function sx2(x) { return OX2 + x * S; }
+function sy2(y) { return OY2 - y * S; }
+function invX2(px) { return (px - OX2) / S; }
+function invY2(py) { return (OY2 - py) / S; }
+
+let paused = false;
+let syncAngles = true;
+
+let radius = 1.25;
+let angle = 0.65; // shared when sync is ON, or hyperbolic angle
+
+let PE = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+let PH = { x: radius * Math.cosh(angle), y: radius * Math.sinh(angle) };
+
+let dragging = null; // 'PE' or 'PH'
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function toggleSync() {
+  syncAngles = !syncAngles;
+  const btn = document.getElementById('btn-sync');
+  btn.textContent = syncAngles ? 'Sync Angles: ON' : 'Sync Angles: OFF';
+  btn.classList.toggle('active', syncAngles);
+  if (syncAngles) {
+    updateFromAngle(angle, radius);
+  }
+}
+
+function resetParams() {
+  radius = 1.25;
+  angle = 0.65;
+  updateFromAngle(angle, radius);
+}
+
+function updateFromAngle(a, r) {
+  angle = a;
+  radius = r;
+  PE.x = radius * Math.cos(angle);
+  PE.y = radius * Math.sin(angle);
+  PH.x = radius * Math.cosh(angle);
+  PH.y = radius * Math.sinh(angle);
+
+  document.getElementById('slider-r').value = radius.toFixed(2);
+  document.getElementById('param-readout-r').textContent = radius.toFixed(2);
+  document.getElementById('slider-angle').value = angle.toFixed(2);
+  document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2) + ' rad';
+  updateMathCards();
+}
+
+function onSliderR(val) {
+  updateFromAngle(angle, parseFloat(val));
+}
+
+function onSliderAngle(val) {
+  updateFromAngle(parseFloat(val), radius);
+}
+
+// Dragging handlers
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const dE = Math.hypot(mx - sx1(PE.x), my - sy1(PE.y));
+  const dH = Math.hypot(mx - sx2(PH.x), my - sy2(PH.y));
+
+  if (dE < 25) dragging = 'PE';
+  else if (dH < 25) dragging = 'PH';
+});
+
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  if (dragging === 'PE') {
+    const x = invX1(mx);
+    const y = invY1(my);
+    const r = Math.max(0.4, Math.min(2.1, Math.hypot(x, y)));
+    const th = Math.atan2(y, x);
+    const clampedTh = Math.max(-1.3, Math.min(1.3, th));
+
+    radius = r;
+    angle = clampedTh;
+    updateFromAngle(angle, radius);
+  } else if (dragging === 'PH') {
+    let x = Math.max(0.4, invX2(mx));
+    let y = invY2(my);
+    const maxSlope = 0.92;
+    y = Math.max(-x * maxSlope, Math.min(x * maxSlope, y));
+
+    let normSq = x * x - y * y;
+    if (normSq <= 0.05) normSq = 0.05;
+    const r = Math.max(0.4, Math.min(2.1, Math.sqrt(normSq)));
+    const a = Math.atanh(Math.max(-0.90, Math.min(0.90, y / x)));
+    const clampedA = Math.max(-1.3, Math.min(1.3, a));
+
+    radius = r;
+    angle = clampedA;
+    updateFromAngle(angle, radius);
+  }
+});
+
+window.addEventListener('mouseup', () => { dragging = null; });
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key.toLowerCase() === 'r') resetParams();
+});
+
+// KaTeX Rendering Helper
+function renderLatex(elementId, tex, isDisplay = true) {
+  const el = document.getElementById(elementId);
+  if (!el || typeof katex === 'undefined') return;
+  katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  const overlay = document.getElementById('math-overlay');
+  if (wrapper && overlay) {
+    const scale = wrapper.clientWidth / 1280;
+    overlay.style.transform = `scale(${scale})`;
+  }
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+let lastPeTex = '';
+let lastPhTex = '';
+
+function initStaticLatex() {
+  updateOverlayScale();
+  renderLatex('tag-pe-name', 'P_E', false);
+  renderLatex('tag-ph-name', 'P_H', false);
+}
+
+function updateMathCards() {
+  // Left: Euclidean Card
+  renderLatex('card-euc-1', 'x = {\\color{#fbbf24}r}{\\color{#38bdf8}\\cos}{\\color{#4dffc3}\\theta}, \\quad y = {\\color{#fbbf24}r}{\\color{#f472b6}\\sin}{\\color{#4dffc3}\\theta}');
+  renderLatex('card-euc-2', '{\\color{#fbbf24}r} = \\|P_E\\|, \\quad {\\color{#4dffc3}\\theta} = \\operatorname{atan2}(y, x)');
+
+  // Right: Hyperbolic Card
+  renderLatex('card-hyp-1', 'x = {\\color{#fbbf24}r}{\\color{#38bdf8}\\cosh}{\\color{#4dffc3}\\alpha}, \\quad y = {\\color{#fbbf24}r}{\\color{#f472b6}\\sinh}{\\color{#4dffc3}\\alpha}');
+  renderLatex('card-hyp-2', '{\\color{#fbbf24}r} = \\|P_H\\|_H, \\quad {\\color{#4dffc3}\\alpha} = \\operatorname{atanh2}(y, x)');
+}
+
+// Drawing Left: Euclidean Polar Grid
+function drawEuclideanGrid() {
+  // Radial grid rays (every 30 deg)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 1;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+    ctx.beginPath();
+    ctx.moveTo(OX1, OY1);
+    ctx.lineTo(OX1 + 2.3 * S * Math.cos(a), OY1 - 2.3 * S * Math.sin(a));
+    ctx.stroke();
+  }
+
+  // Concentric Circles
+  [0.5, 1.0, 1.5, 2.0].forEach(cr => {
+    ctx.beginPath();
+    ctx.arc(OX1, OY1, cr * S, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Unit Circle Reference in Cyan
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(OX1, OY1, 1.0 * S, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Active Circle of Radius r in Solid Glowing Yellow
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(OX1, OY1, radius * S, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(OX1 - 2.2 * S, OY1); ctx.lineTo(OX1 + 2.2 * S, OY1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(OX1, OY1 - 2.0 * S); ctx.lineTo(OX1, OY1 + 2.0 * S); ctx.stroke();
+
+  // Circular Sector for angle theta
+  ctx.save();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(OX1, OY1);
+  ctx.arc(OX1, OY1, 1.0 * S, 0, -angle, angle > 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Active ray from origin
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(OX1, OY1);
+  ctx.lineTo(sx1(PE.x), sy1(PE.y));
+  ctx.stroke();
+  ctx.restore();
+
+  // Point PE
+  const px = sx1(PE.x), py = sy1(PE.y);
+  ctx.save();
+  ctx.shadowColor = '#fbbf24';
+  ctx.shadowBlur = dragging === 'PE' ? 18 : 10;
+  ctx.fillStyle = '#060913';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  const tagPe = document.getElementById('tag-pe');
+  if (tagPe) {
+    tagPe.style.transform = `translate3d(${Math.min(px + 10, 480)}px, ${py - 18}px, 0)`;
+    const peTex = `(r = ${radius.toFixed(2)},\\; \\theta = ${angle.toFixed(2)})`;
+    if (peTex !== lastPeTex) {
+      lastPeTex = peTex;
+      renderLatex('tag-pe-coords', peTex, false);
+    }
+  }
+}
+
+// Drawing Right: Hyperbolic Polar Grid
+function drawHyperbolicGrid() {
+  // Asymptotes y = x and y = -x
+  ctx.save();
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(OX2, OY2); ctx.lineTo(OX2 + 2.4 * S, OY2 - 2.4 * S);
+  ctx.moveTo(OX2, OY2); ctx.lineTo(OX2 + 2.4 * S, OY2 + 2.4 * S);
+  ctx.stroke();
+  ctx.restore();
+
+  // Hyperbolic Rays of constant alpha (slopes m = tanh(a))
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 1;
+  [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2].forEach(a => {
+    const m = Math.tanh(a);
+    ctx.beginPath();
+    ctx.moveTo(OX2, OY2);
+    ctx.lineTo(OX2 + 2.4 * S, OY2 - 2.4 * S * m);
+    ctx.stroke();
+  });
+
+  // Concentric Hyperbolas x^2 - y^2 = r_H^2
+  [0.5, 1.0, 1.5, 2.0].forEach(cr => {
+    ctx.beginPath();
+    let first = true;
+    for (let t = -1.65; t <= 1.65; t += 0.02) {
+      const hx = cr * Math.cosh(t);
+      const hy = cr * Math.sinh(t);
+      if (first) { ctx.moveTo(sx2(hx), sy2(hy)); first = false; }
+      else ctx.lineTo(sx2(hx), sy2(hy));
+    }
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Unit Hyperbola Reference in Cyan
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  let first = true;
+  for (let t = -1.65; t <= 1.65; t += 0.02) {
+    const hx = Math.cosh(t);
+    const hy = Math.sinh(t);
+    if (first) { ctx.moveTo(sx2(hx), sy2(hy)); first = false; }
+    else ctx.lineTo(sx2(hx), sy2(hy));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Active Hyperbola of Radius r in Solid Glowing Yellow
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  first = true;
+  for (let t = -1.65; t <= 1.65; t += 0.02) {
+    const hx = radius * Math.cosh(t);
+    const hy = radius * Math.sinh(t);
+    if (first) { ctx.moveTo(sx2(hx), sy2(hy)); first = false; }
+    else ctx.lineTo(sx2(hx), sy2(hy));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(OX2 - 0.5 * S, OY2); ctx.lineTo(OX2 + 2.5 * S, OY2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(OX2, OY2 - 2.1 * S); ctx.lineTo(OX2, OY2 + 2.1 * S); ctx.stroke();
+
+  // Hyperbolic Sector for angle alpha
+  ctx.save();
+  ctx.fillStyle = 'rgba(77, 255, 195, 0.15)';
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(OX2, OY2);
+  const minA = Math.min(0, angle);
+  const maxA = Math.max(0, angle);
+  for (let t = minA; t <= maxA; t += 0.02) {
+    ctx.lineTo(sx2(Math.cosh(t)), sy2(Math.sinh(t)));
+  }
+  ctx.lineTo(sx2(Math.cosh(maxA)), sy2(Math.sinh(maxA)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Active ray from origin
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(OX2, OY2);
+  ctx.lineTo(sx2(PH.x), sy2(PH.y));
+  ctx.stroke();
+  ctx.restore();
+
+  // Point PH
+  const px = sx2(PH.x), py = sy2(PH.y);
+  ctx.save();
+  ctx.shadowColor = '#fbbf24';
+  ctx.shadowBlur = dragging === 'PH' ? 18 : 10;
+  ctx.fillStyle = '#060913';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  const tagPh = document.getElementById('tag-ph');
+  if (tagPh) {
+    tagPh.style.transform = `translate3d(${Math.min(px + 10, 1110)}px, ${py - 18}px, 0)`;
+    const phTex = `(r_H = ${radius.toFixed(2)},\\; \\alpha = ${angle.toFixed(2)})`;
+    if (phTex !== lastPhTex) {
+      lastPhTex = phTex;
+      renderLatex('tag-ph-coords', phTex, false);
+    }
+  }
+}
+
+// Center Divider
+function drawDivider() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.setLineDash([6, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(640, 30);
+  ctx.lineTo(640, 550);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  drawDivider();
+  drawEuclideanGrid();
+  drawHyperbolicGrid();
+}
+
+let animTime = 0;
+function animate() {
+  if (!paused && !dragging) {
+    animTime += 0.012;
+    const targetA = 0.75 * Math.sin(animTime);
+    updateFromAngle(targetA, radius);
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+initStaticLatex();
+updateFromAngle(angle, radius);
+requestAnimationFrame(animate);
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

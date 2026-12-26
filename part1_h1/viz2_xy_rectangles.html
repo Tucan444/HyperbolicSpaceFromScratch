@@ -1,0 +1,330 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hyperbola - xy = 1 and Constant Area</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for true LaTeX typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .latex-tag {
+      position: absolute;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1.25;
+      filter: none;
+      will-change: transform;
+    }
+    .tag-title .katex {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .tag-sub .katex {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-default);
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border-default);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .btn.active { background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent); border-color: var(--math-hyperbolic); color: var(--math-hyperbolic); }
+    .btn:hover { background: var(--surface-card-hover); }
+    #hint { color: var(--text-muted); font-size: 12px; }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Top Right Title & Subtitle -->
+      <div id="m-top-title" class="latex-tag tag-title" style="top: 24px; right: 28px; text-align: right;"></div>
+      <div id="m-top-sub1" class="latex-tag tag-sub" style="top: 66px; right: 28px; text-align: right;"></div>
+      <div id="m-top-sub2" class="latex-tag tag-sub" style="top: 86px; right: 28px; text-align: right;"></div>
+    </div>
+    <div id="ui">
+    <button class="btn active" id="b1" onclick="setMode(1)">[1] xy=1 Rectangles</button>
+    <button class="btn" id="b2" onclick="setMode(2)">[2] Rotation to x²-y²</button>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+
+// KaTeX Overlay & Scaling helpers
+const latexCache = new Map();
+function renderLatex(id, tex, isDisplay = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (latexCache.get(id) === tex) return;
+
+  if (window.katex) {
+    try {
+      katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+      latexCache.set(id, tex);
+      return;
+    } catch (e) {
+      console.warn('KaTeX render error on ' + id + ':', e);
+    }
+  }
+  el.textContent = tex;
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!wrapper) return;
+  const scale = wrapper.clientWidth / 1280;
+  const overlay = document.getElementById('math-overlay');
+  if (overlay) overlay.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const OX = W/2, OY = H/2, S = 115;
+function sx(x){return OX+x*S;} function sy(y){return OY-y*S;}
+
+let mode=1, t=0, paused=false;
+
+function setMode(m){
+  mode=m; t=0;
+  document.getElementById('b1').classList.toggle('active',m===1);
+  document.getElementById('b2').classList.toggle('active',m===2);
+}
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();paused=!paused;}
+  if(e.key==='1')setMode(1);
+  if(e.key==='2')setMode(2);
+});
+
+function bg(){ctx.clearRect(0, 0, W, H);}
+
+function grid(ox,oy){
+  const ox2=ox??OX, oy2=oy??OY;
+  ctx.strokeStyle='rgba(100,140,220,0.07)';ctx.lineWidth=1;
+  for(let i=-7;i<=7;i++){
+    ctx.beginPath();ctx.moveTo(ox2+i*S,0);ctx.lineTo(ox2+i*S,H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,oy2+i*S);ctx.lineTo(W,oy2+i*S);ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(180,200,255,0.25)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,oy2);ctx.lineTo(W,oy2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ox2,0);ctx.lineTo(ox2,H);ctx.stroke();
+  ctx.fillStyle='rgba(180,200,255,0.5)';ctx.font='16px Inter';
+  ctx.textAlign='left';ctx.fillText('x',W-26,oy2-9);
+  ctx.textAlign='right';ctx.fillText('y',ox2+18,22);
+  ctx.fillStyle='rgba(180,200,255,0.38)';ctx.font='11px "JetBrains Mono", monospace';ctx.textAlign='center';
+  for(let i=-4;i<=4;i++){
+    if(!i)continue;
+    ctx.fillText(i,ox2+i*S,oy2+20);
+    ctx.textAlign='right';ctx.fillText(i,ox2-8,oy2-i*S+4);ctx.textAlign='center';
+  }
+}
+
+function drawXY1(angle){
+  const ca=Math.cos(angle),sa=Math.sin(angle);
+  // Clockwise rotation by angle: x'=x*ca+y*sa, y'=-x*sa+y*ca
+  function pt(x,y){return[OX+(x*ca+y*sa)*S, OY+(x*sa-y*ca)*S];}
+  ctx.shadowColor='#4dffc3';ctx.shadowBlur=12;
+  ctx.strokeStyle='#4dffc3';ctx.lineWidth=2.5;
+  // Branch 1: x > 0, y = 1/x > 0  (first quadrant)
+  // Branch 2: x < 0, y = 1/x < 0  (third quadrant)
+  for(const sign of[1,-1]){
+    ctx.beginPath();let f=true;
+    for(let i=4;i<=600;i++){
+      const x=sign*i*0.01;
+      const y=1/x; // always 1/x — sign handled by x
+      const[px,py]=pt(x,y);
+      if(px<-20||px>W+20||py<-20||py>H+20){f=true;continue;}
+      f?(ctx.moveTo(px,py),f=false):ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+}
+
+function eio(t){return t<0.5?2*t*t:-1+(4-2*t)*t;}
+
+function mode1(){
+  bg();grid();
+  drawXY1(0);
+  const cycle=t%8;
+  let x=cycle<4?0.28+3.2*(cycle/4):0.28+3.2*((8-cycle)/4);
+  x=Math.max(x,0.18);
+  const y=1/x;
+  // rectangle between axes and point
+  ctx.fillStyle='rgba(255,165,50,0.1)';
+  ctx.fillRect(OX,Math.min(sy(0),sy(y)),sx(x)-OX,Math.abs(sy(y)-sy(0)));
+  ctx.strokeStyle='rgba(255,165,50,0.65)';ctx.lineWidth=1.5;
+  ctx.strokeRect(OX,Math.min(sy(0),sy(y)),sx(x)-OX,Math.abs(sy(y)-sy(0)));
+  // area label
+  ctx.fillStyle='rgba(255,200,100,0.92)';ctx.font='600 15px Inter';ctx.textAlign='center';
+  ctx.fillText('Area = 1',(OX+sx(x))/2,(sy(0)+sy(y))/2+5);
+  // dashed lines
+  ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1;ctx.setLineDash([5,5]);
+  ctx.beginPath();ctx.moveTo(sx(x),OY);ctx.lineTo(sx(x),sy(y));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(OX,sy(y));ctx.lineTo(sx(x),sy(y));ctx.stroke();
+  ctx.setLineDash([]);
+  // x,y labels
+  ctx.fillStyle='rgba(255,255,255,0.55)';ctx.font='italic 15px Inter';
+  ctx.textAlign='center';ctx.fillText('x',sx(x),OY+22);
+  ctx.textAlign='right';ctx.fillText('y = 1/x',OX-9,sy(y)+4);
+  // point
+  ctx.shadowColor='#4dffc3';ctx.shadowBlur=22;
+  ctx.fillStyle='#4dffc3';ctx.beginPath();ctx.arc(sx(x),sy(y),7,0,2*Math.PI);ctx.fill();
+  ctx.shadowBlur=0;
+  // KaTeX Top Right Header Overlay
+  renderLatex('m-top-title', `x \\cdot y = 1`);
+  renderLatex('m-top-sub1', ``);
+  renderLatex('m-top-sub2', ``);
+}
+
+function mode2(){
+  bg(); grid();
+
+  // 12s cycle: hold 0° → ease to 45° → hold → ease back → hold
+  const period=12;
+  const phase=t%period;
+  const p=phase/period;
+  let angle;
+  if(p < 0.12) angle=0;
+  else if(p < 0.42) angle=(Math.PI/4)*eio((p-0.12)/0.30);
+  else if(p < 0.58) angle=Math.PI/4;
+  else if(p < 0.88) angle=(Math.PI/4)*(1-eio((p-0.58)/0.30));
+  else angle=0;
+
+  // Rotate the CURVE clockwise by angle (axes stay fixed)
+  drawXY1(angle);
+
+  // KaTeX Top Right Header Overlay
+  const deg=Math.round(angle*180/Math.PI);
+  renderLatex('m-top-sub1', ``);
+  renderLatex('m-top-sub2', ``);
+  if(deg<2){
+    renderLatex('m-top-title', `x \\cdot y = 1`);
+  } else if(deg>=43){
+    renderLatex('m-top-title', `x^2 - y^2 = 2`);
+  } else {
+    renderLatex('m-top-title', `\\text{Rotating } ${deg}^\\circ`);
+  }
+}
+
+let last=null;
+function tick(ts){
+  if(!last)last=ts;
+  if(!paused)t+=(ts-last)/1000;
+  last=ts;
+  if(mode===1)mode1();else mode2();
+  requestAnimationFrame(tick);
+}
+// Ensure KaTeX initializes as soon as available
+function onKatexReady() {
+  latexCache.clear();
+  updateOverlayScale();
+}
+
+updateOverlayScale();
+requestAnimationFrame(tick);
+
+if (window.katex) {
+  onKatexReady();
+} else {
+  const checkTimer = setInterval(() => {
+    if (window.katex) {
+      clearInterval(checkTimer);
+      onKatexReady();
+    }
+  }, 40);
+  setTimeout(() => clearInterval(checkTimer), 4000);
+}
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>
+

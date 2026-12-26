@@ -1,0 +1,988 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Norm & Length</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for true LaTeX typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .latex-tag {
+      position: absolute;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1.25;
+      filter: none;
+      will-change: transform;
+    }
+    .tag-title .katex {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .tag-sub .katex {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .tag-curve .katex {
+      font-size: 15px;
+      color: var(--math-hyperbolic);
+      font-weight: 700;
+    }
+    .tag-vertex .katex {
+      font-size: 13px;
+      color: var(--math-hyperbolic);
+      font-weight: 600;
+    }
+    .tag-vnorm .katex {
+      font-size: 14px;
+      color: var(--math-euclidean);
+      font-weight: 600;
+    }
+    .tag-p .katex {
+      font-size: 15px;
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+    .tag-card-eq .katex {
+      font-size: 20px;
+      color: var(--math-hyperbolic);
+      font-weight: 700;
+    }
+    .tag-card-norm .katex {
+      font-size: 19px;
+      color: var(--math-euclidean);
+      font-weight: 700;
+    }
+    .tag-tab2-eq .katex {
+      font-size: 17px;
+      color: var(--math-null);
+      font-weight: 700;
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn-tab {
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .btn-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .btn-toggle {
+      font-size: 11px;
+      padding: 4px 10px;
+      gap: 6px;
+    }
+    .indicator-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-xs);
+      display: inline-block;
+      box-shadow: none;
+    }
+    .btn-toggle:not(.active) {
+      opacity: 0.45;
+      background: var(--surface-card);
+      border-color: var(--border-subtle);
+      color: var(--text-dim);
+    }
+    .btn-toggle:not(.active) .indicator-dot {
+      opacity: 0.3;
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 75px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    .param-readout {
+      color: var(--math-hyperbolic);
+      font-size: 13px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 60px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .param-readout .katex {
+      font-size: 13px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #info-overlay-wrap {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    #info-tab-btn {
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: all 0.18s ease;
+    }
+    #info-tab-btn:hover {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+    }
+    #info-tab-btn.active {
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+    }
+    #info-overlay-card {
+      display: none;
+      width: 310px;
+      padding: 12px 14px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: var(--text-primary);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    #info-overlay-card.open {
+      display: block;
+    }
+    .info-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--math-hyperbolic);
+      margin-bottom: 4px;
+    }
+    .info-card-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .info-math-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .info-math-box .tag-card-eq,
+    .info-math-box .tag-card-norm,
+    .info-math-box .tag-tab2-eq {
+      position: static;
+      display: block;
+    }
+    .info-radii-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px 10px;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Title & Subtitle (fixed header space) -->
+      <div id="m-title" class="latex-tag tag-title" style="top: 24px; left: 36px;"></div>
+      <div id="m-subtitle" class="latex-tag tag-sub" style="top: 54px; left: 36px;"></div>
+
+      <!-- Tab 1 Dynamic Overlays (positioned via translate3d from 0, 0) -->
+      <div id="m-tag-curve" class="latex-tag tag-curve" style="top: 0; left: 0;"></div>
+      <div id="m-tag-vertex" class="latex-tag tag-vertex" style="top: 0; left: 0;"></div>
+      <div id="m-tag-vnorm" class="latex-tag tag-vnorm" style="top: 0; left: 0;"></div>
+      <div id="m-tag-p" class="latex-tag tag-p" style="top: 0; left: 0;"></div>
+
+    </div>
+    <div id="info-overlay-wrap">
+      <button id="info-tab-btn" onclick="toggleInfoOverlay()">[i] Norm Info ▾</button>
+      <div id="info-overlay-card">
+        <div id="info-tab1-content">
+          <div class="info-card-title">The Hyperbolic Norm</div>
+          <div class="info-card-sub">Every hyperbola is the set of vectors with constant hyperbolic norm:</div>
+          <div class="info-math-box">
+            <div id="m-card-eq" class="latex-tag tag-card-eq"></div>
+            <div id="m-card-norm" class="latex-tag tag-card-norm"></div>
+          </div>
+        </div>
+        <div id="info-tab2-content" style="display: none;">
+          <div class="info-card-title" style="color: var(--math-euclidean);">Distance Shells</div>
+          <div class="info-card-sub">Points with |x| &gt; |y| lie on concentric hyperbolic shells:</div>
+          <div class="info-math-box">
+            <div id="m-tab2-eq" class="latex-tag tag-tab2-eq"></div>
+          </div>
+          <div id="info-radii-grid" class="info-radii-grid"></div>
+        </div>
+      </div>
+    </div>
+    <div id="ui">
+    <button class="btn btn-tab active" id="tab-1" onclick="setTab(1)">[1] Single Curve</button>
+    <button class="btn btn-tab" id="tab-2" onclick="setTab(2)">[2] Shells</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button class="btn" id="btn-reset" onclick="resetParam()">Reset</button>
+
+    <div class="divider"></div>
+
+    <!-- Tab 1 Slider: r -->
+    <div class="slider-group" id="group-slider-r">
+      <span id="slider-label-r" style="font-size: 12px; font-family: var(--font-mono); color: var(--text-muted);">r:</span>
+      <input type="range" id="slider-r" min="0.60" max="2.40" step="0.01" value="1.20" oninput="onSliderR(this.value)">
+      <span id="param-readout-r" class="param-readout" style="color: var(--math-hyperbolic);">r = 1.20</span>
+    </div>
+
+    <!-- Tab 2 Slider: Wave speed -->
+    <div class="slider-group" id="group-slider-wave" style="display: none;">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--text-muted);">Speed:</span>
+      <input type="range" id="slider-wave" min="0.2" max="3.0" step="0.1" value="1.2" style="accent-color: var(--math-null);" oninput="onSliderWave(this.value)">
+      <span id="param-readout-wave" style="color: var(--math-null); font-size: 12px; font-family: var(--font-mono); font-weight: 600; min-width: 42px;">1.2x</span>
+    </div>
+
+
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+let currentTab = 1;
+
+// Tab 1 state: hyperbola moves gently; point stays at fixed hyperbolic angle
+let paramR = 1.20;
+let dirR = 1;
+const FIXED_ALPHA = 0.55;
+
+// Tab 2 state
+let waveSpeed = 1.2;
+let waveTime = 0.0;
+let waveMode = 'ripple'; // 'ripple' or 'breathing'
+
+let paused = false;
+let autoPlay = true;
+
+// KaTeX Overlay & Scaling helpers with robust text fallback
+const latexCache = new Map();
+function renderLatex(id, tex, isDisplay = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (latexCache.get(id) === tex) return;
+
+  if (window.katex) {
+    try {
+      katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+      latexCache.set(id, tex);
+      return;
+    } catch (e) {
+      console.warn('KaTeX render error on ' + id + ':', e);
+    }
+  }
+
+  // Fallback if KaTeX is not loaded or error: show readable mathematical symbols
+  el.textContent = tex
+    .replace(/\\text\{([^}]+)\}/g, '$1')
+    .replace(/\\hat\{P\}/g, 'P̂')
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '$1 / $2')
+    .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+    .replace(/\\\|v\\\|_H/g, '||v||_H')
+    .replace(/\\\|([^|]+)\\\|_H/g, '||$1||_H')
+    .replace(/\\\|([^|]+)\\\|/g, '||$1||')
+    .replace(/\\alpha/g, 'α')
+    .replace(/\\tanh/g, 'tanh')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\quad/g, '  ')
+    .replace(/\\dots/g, '...')
+    .replace(/\\/g, '');
+}
+
+function positionTag(id, x, y, visible = true) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = visible ? 'block' : 'none';
+  if (visible) {
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!wrapper) return;
+  const scale = wrapper.clientWidth / 1280;
+  const overlay = document.getElementById('math-overlay');
+  if (overlay) overlay.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+function initStaticLatex() {
+  updateOverlayScale();
+  ['m-title', 'm-subtitle'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  document.getElementById('param-readout-r').textContent = `r = ${paramR.toFixed(2)}`;
+}
+
+function toggleInfoOverlay() {
+  const card = document.getElementById('info-overlay-card');
+  const btn = document.getElementById('info-tab-btn');
+  const isOpen = card.classList.toggle('open');
+  btn.classList.toggle('active', isOpen);
+  btn.textContent = isOpen ? '[i] Norm Info ▴' : '[i] Norm Info ▾';
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-1').classList.toggle('active', tab === 1);
+  document.getElementById('tab-2').classList.toggle('active', tab === 2);
+
+  // Toggle UI visibility
+  document.getElementById('group-slider-r').style.display = tab === 1 ? 'inline-flex' : 'none';
+  document.getElementById('group-slider-wave').style.display = tab === 2 ? 'inline-flex' : 'none';
+
+  const isTab1 = (tab === 1);
+  const t1Info = document.getElementById('info-tab1-content');
+  const t2Info = document.getElementById('info-tab2-content');
+  if (t1Info) t1Info.style.display = isTab1 ? 'block' : 'none';
+  if (t2Info) t2Info.style.display = isTab1 ? 'none' : 'block';
+
+  if (!isTab1) {
+    positionTag('m-tag-curve', 0, 0, false);
+    positionTag('m-tag-vertex', 0, 0, false);
+    positionTag('m-tag-vnorm', 0, 0, false);
+    positionTag('m-tag-p', 0, 0, false);
+  }
+
+  if (tab === 1) {
+    renderLatex('m-card-eq', 'x^2 - y^2 = r^2');
+    renderLatex('m-card-norm', '\\|v\\|_H = \\sqrt{x^2 - y^2} = r');
+  } else {
+    renderLatex('m-tab2-eq', 'x^2 - y^2 = r_k^2 \\quad (r_1 < \\dots < r_{10})');
+  }
+  updateOverlayScale();
+}
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function resetParam() {
+  if (currentTab === 1) {
+    paramR = 1.20;
+    dirR = 1;
+    document.getElementById('slider-r').value = "1.20";
+    document.getElementById('param-readout-r').textContent = `r = 1.20`;
+  } else {
+    waveTime = 0.0;
+  }
+}
+
+function onSliderR(val) {
+  paramR = parseFloat(val);
+  document.getElementById('param-readout-r').textContent = `r = ${paramR.toFixed(2)}`;
+}
+
+function onSliderWave(val) {
+  waveSpeed = parseFloat(val);
+  document.getElementById('param-readout-wave').textContent = `${waveSpeed.toFixed(1)}x`;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlay();
+  } else if (e.key === '1') setTab(1);
+  else if (e.key === '2') setTab(2);
+  else if (e.key === 'r' || e.key === 'R') resetParam();
+});
+
+// Helper: Card background with rounded corners
+function drawCard(x, y, w, h, r = 0, fill = 'rgba(15, 23, 42, 0.75)', stroke = 'rgba(255, 255, 255, 0.08)') {
+  r = 0;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// GRID HELPER FOR GRAPHS
+// -------------------------------------------------------------
+function drawAxesGrid(ox, oy, sx, clipX, clipY, clipW, clipH) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(clipX, clipY, clipW, clipH); ctx.clip();
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)'; ctx.lineWidth = 1;
+  const minX = Math.floor((clipX - ox) / sx);
+  const maxX = Math.ceil((clipX + clipW - ox) / sx);
+  const minY = Math.floor((oy - (clipY + clipH)) / sx);
+  const maxY = Math.ceil((oy - clipY) / sx);
+
+  ctx.beginPath();
+  for (let x = minX; x <= maxX; x++) {
+    const px = ox + x * sx;
+    ctx.moveTo(px, clipY); ctx.lineTo(px, clipY + clipH);
+  }
+  for (let y = minY; y <= maxY; y++) {
+    const py = oy - y * sx;
+    ctx.moveTo(clipX, py); ctx.lineTo(clipX + clipW, py);
+  }
+  ctx.stroke();
+
+  // Main Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(clipX, oy); ctx.lineTo(clipX + clipW, oy);
+  ctx.moveTo(ox, clipY); ctx.lineTo(ox, clipY + clipH);
+  ctx.stroke();
+
+  // Tick labels
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  for (let x = minX; x <= maxX; x++) {
+    if (x === 0) continue;
+    const px = ox + x * sx;
+    if (px > clipX + 20 && px < clipX + clipW - 20) {
+      ctx.fillText(x.toString(), px, oy + 14);
+    }
+  }
+  ctx.textAlign = 'right';
+  for (let y = minY; y <= maxY; y++) {
+    if (y === 0) continue;
+    const py = oy - y * sx;
+    if (py > clipY + 20 && py < clipY + clipH - 20) {
+      ctx.fillText(y.toString(), ox - 6, py + 4);
+    }
+  }
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// MAIN RENDER FUNCTION
+// -------------------------------------------------------------
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Background gradient
+  const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 750);
+  bgGrad.addColorStop(0, '#0c1125');
+  bgGrad.addColorStop(1, '#050711');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (currentTab === 1) {
+    renderTab1(paramR);
+  } else {
+    renderTab2(waveTime);
+  }
+}
+
+// =============================================================
+// TAB 1: SINGLE HYPERBOLIC RADIUS r
+// =============================================================
+function renderTab1(r) {
+  const OX = 640, OY = 360, S = 112;
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const a = FIXED_ALPHA; // Fixed direction: point does not move along curve
+
+  drawAxesGrid(OX, OY, S, 0, 0, W, H);
+
+  ctx.save();
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 20px "Inter", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('1. Hyperbolic Norm', 36, 36);
+  ctx.restore();
+
+  // Asymptotes y = x and y = -x (Lightcone / r = 0 boundary)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)'; ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.9), sy(2.9));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.9), sy(-2.9));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(-2.9), sy(2.9));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(-2.9), sy(-2.9));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Faint Left Branch (x < 0) for completeness
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  let firstLeft = true;
+  for (let i = -140; i <= 140; i++) {
+    const s = i / 65;
+    const px = sx(-r * Math.cosh(s)), py = sy(r * Math.sinh(s));
+    if (px < 40 || py < 50 || py > H - 50) { firstLeft = true; continue; }
+    firstLeft ? (ctx.moveTo(px, py), firstLeft = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Active Hyperbola curve: x² - y² = r² (Right Branch)
+  ctx.save();
+  ctx.strokeStyle = '#4dffc3';
+  ctx.lineWidth = 2.8;
+  ctx.shadowColor = '#4dffc3';
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  let first = true;
+  for (let i = -160; i <= 160; i++) {
+    const s = i / 65;
+    const px = sx(r * Math.cosh(s)), py = sy(r * Math.sinh(s));
+    if (px > W - 40 || py < 45 || py > H - 45) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Active Hyperbola Curve Equation tag
+  const cAngle = 0.85;
+  const cPx = sx(r * Math.cosh(cAngle));
+  const cPy = sy(r * Math.sinh(cAngle));
+  if (cPx < W - 60 && cPy > 50) {
+    positionTag('m-tag-curve', cPx + 12, cPy - 14, true);
+    renderLatex('m-tag-curve', `x^2 - y^2 = r^2 = ${(r * r).toFixed(2)}`);
+  } else {
+    positionTag('m-tag-curve', 0, 0, false);
+  }
+
+  // Vertex point on x-axis: (r, 0)
+  ctx.save();
+  const vx = sx(r), vy = OY;
+  ctx.fillStyle = '#4dffc3';
+  ctx.beginPath(); ctx.arc(vx, vy, 4.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(vx, vy, 2, 0, 2 * Math.PI); ctx.fill();
+
+  // Vertex dimension bracket / indicator from origin to (r, 0)
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(OX, OY + 12);
+  ctx.lineTo(vx, OY + 12);
+  ctx.moveTo(OX, OY + 7); ctx.lineTo(OX, OY + 17);
+  ctx.moveTo(vx, OY + 7); ctx.lineTo(vx, OY + 17);
+  ctx.stroke();
+  ctx.restore();
+
+  // Vertex bracket KaTeX label
+  positionTag('m-tag-vertex', (OX + vx) / 2 - 25, OY + 20, true);
+  renderLatex('m-tag-vertex', `r = ${r.toFixed(2)}`);
+
+  // Coordinates of fixed-direction point P: (x, y) = (r cosh alpha, r sinh alpha)
+  const pxVal = r * Math.cosh(a);
+  const pyVal = r * Math.sinh(a);
+  const pScreenX = sx(pxVal);
+  const pScreenY = sy(pyVal);
+
+  // Vector arrow from origin to point P
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.fillStyle = '#38bdf8';
+  ctx.lineWidth = 2.4;
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(OX, OY);
+  ctx.lineTo(pScreenX, pScreenY);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Arrowhead
+  const ang = Math.atan2(pScreenY - OY, pScreenX - OX);
+  const headLen = 11;
+  ctx.beginPath();
+  ctx.moveTo(pScreenX, pScreenY);
+  ctx.lineTo(pScreenX - headLen * Math.cos(ang - Math.PI / 6), pScreenY - headLen * Math.sin(ang - Math.PI / 6));
+  ctx.lineTo(pScreenX - headLen * Math.cos(ang + Math.PI / 6), pScreenY - headLen * Math.sin(ang + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing Point P
+  ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath(); ctx.arc(pScreenX, pScreenY, 6.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(pScreenX, pScreenY, 2.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Vector label (KaTeX overlay) rotated to align above the vector to P
+  const midX = (OX + pScreenX) / 2;
+  const midY = (OY + pScreenY) / 2;
+  const vecLen = Math.hypot(pScreenX - OX, pScreenY - OY) || 1;
+  const normOffsetX = ((pScreenY - OY) / vecLen) * 14;
+  const normOffsetY = -((pScreenX - OX) / vecLen) * 14;
+  const vnormEl = document.getElementById('m-tag-vnorm');
+  if (vnormEl) {
+    vnormEl.style.display = 'block';
+    vnormEl.style.transformOrigin = '0 0';
+    vnormEl.style.transform = `translate3d(${midX + normOffsetX}px, ${midY + normOffsetY}px, 0) rotate(${ang}rad) translate(-50%, -100%)`;
+  }
+  renderLatex('m-tag-vnorm', `\\|v\\|_H = r = ${r.toFixed(2)}`);
+
+  // Point label (KaTeX overlay)
+  positionTag('m-tag-p', pScreenX + 12, pScreenY - 18, true);
+  renderLatex('m-tag-p', 'P');
+
+}
+
+// =============================================================
+// TAB 2: FAMILY OF 10 HYPERBOLAS (WAVE / RIPPLE)
+// =============================================================
+const HYPERBOLA_COLORS = [
+  '#38bdf8', // 0: sky blue
+  '#38bdf8', // 1: cyan
+  '#2dd4bf', // 2: teal
+  '#4dffc3', // 3: neon mint
+  '#a3e635', // 4: lime
+  '#fde047', // 5: yellow
+  '#fbbf24', // 6: amber
+  '#fb923c', // 7: orange
+  '#f87171', // 8: coral
+  '#f472b6'  // 9: pink
+];
+
+function renderTab2(time) {
+  const OX = 640, OY = 360, S = 112;
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+
+  drawAxesGrid(OX, OY, S, 0, 0, W, H);
+
+  ctx.save();
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 20px "Inter", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('2. Space of Hyperbolas', 36, 36);
+  ctx.restore();
+
+  // Asymptotes y = x and y = -x (Lightcone / r = 0 boundary)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)'; ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.9), sy(2.9));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.9), sy(-2.9));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Calculate the 10 radii based on wave mode and time
+  const N = 10;
+  const radii = [];
+  for (let k = 0; k < N; k++) {
+    const baseR = 0.28 + k * 0.25;
+    let rVal;
+    if (waveMode === 'ripple') {
+      // Wave moving outward
+      const wave = Math.sin(time * 3.0 - k * 0.65) * 0.09;
+      rVal = Math.max(0.12, baseR + wave);
+    } else {
+      // Breathing in unison
+      const wave = Math.sin(time * 2.5) * (0.04 + k * 0.02);
+      rVal = Math.max(0.12, baseR + wave);
+    }
+    radii.push(rVal);
+  }
+
+  // Draw the 10 hyperbolas
+  for (let k = 0; k < N; k++) {
+    const rVal = radii[k];
+    const color = HYPERBOLA_COLORS[k];
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.0;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = (k === 3 || k === 7) ? 10 : 4;
+
+    ctx.beginPath();
+    let first = true;
+    for (let i = -160; i <= 160; i++) {
+      const s = i / 65;
+      const px = sx(rVal * Math.cosh(s)), py = sy(rVal * Math.sinh(s));
+      if (px > W - 40 || py < 45 || py > H - 45) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Small label near vertex
+    const vx = sx(rVal), vy = OY;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(vx, vy, 3, 0, 2 * Math.PI); ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Draw Moving Beads along each hyperbola
+  for (let k = 0; k < N; k++) {
+    const rVal = radii[k];
+    const color = HYPERBOLA_COLORS[k];
+
+    // Oscillating hyperbolic angle for each point
+    const beadAngle = 1.1 * Math.sin(time * 1.8 + k * 0.55);
+    const bx = rVal * Math.cosh(beadAngle);
+    const by = rVal * Math.sinh(beadAngle);
+    const bScreenX = sx(bx);
+    const bScreenY = sy(by);
+
+    if (bScreenX < W - 40 && bScreenY > 45 && bScreenY < H - 45) {
+      ctx.save();
+      // Point
+      ctx.shadowColor = color; ctx.shadowBlur = 12;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(bScreenX, bScreenY, 5, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(bScreenX, bScreenY, 2, 0, 2 * Math.PI); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Faint vector from origin
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(OX, OY);
+      ctx.lineTo(bScreenX, bScreenY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  updateTab2RadiiOverlay(radii);
+}
+
+function updateTab2RadiiOverlay(radii) {
+  const card = document.getElementById('info-overlay-card');
+  const grid = document.getElementById('info-radii-grid');
+  if (!grid || !card || !card.classList.contains('open')) return;
+  let html = '';
+  for (let k = 0; k < 5; k++) {
+    html += `<div style="color:${HYPERBOLA_COLORS[k]};">r<sub>${k + 1}</sub> = ${radii[k].toFixed(2)}</div>`;
+    html += `<div style="color:${HYPERBOLA_COLORS[k + 5]};">r<sub>${k + 6}</sub> = ${radii[k + 5].toFixed(2)}</div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// -------------------------------------------------------------
+// ANIMATION LOOP
+// -------------------------------------------------------------
+let lastTs = null;
+function animate(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (!paused && autoPlay) {
+    if (currentTab === 1) {
+      // Gentle, slow breathing of r in [0.85, 2.05]
+      paramR += dirR * 0.18 * dt;
+      if (paramR > 2.05) { paramR = 2.05; dirR = -1; }
+      else if (paramR < 0.85) { paramR = 0.85; dirR = 1; }
+
+      document.getElementById('slider-r').value = paramR.toFixed(2);
+      document.getElementById('param-readout-r').textContent = `r = ${paramR.toFixed(2)}`;
+    } else {
+      waveTime += dt * waveSpeed;
+    }
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+// Ensure KaTeX initializes as soon as available
+function onKatexReady() {
+  latexCache.clear();
+  initStaticLatex();
+  setTab(currentTab);
+  render();
+}
+
+// Initialize immediately (with fallback) and hook ready handler
+initStaticLatex();
+setTab(1);
+requestAnimationFrame(animate);
+
+if (window.katex) {
+  onKatexReady();
+} else {
+  const checkTimer = setInterval(() => {
+    if (window.katex) {
+      clearInterval(checkTimer);
+      onKatexReady();
+    }
+  }, 40);
+  setTimeout(() => clearInterval(checkTimer), 4000);
+}
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

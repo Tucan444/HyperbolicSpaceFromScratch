@@ -1,0 +1,388 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mental Models • Hyperbolic Space from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 34px 48px;
+    }
+
+    /* Ambient Subtle Glow (disabled for clean flat presentation) */
+    .ambient-glow {
+      display: none;
+    }
+
+    .slide-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Chapter Badge */
+    .chapter-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 14px;
+      border-radius: var(--radius-xs);
+      background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 40%, transparent);
+      color: var(--accent-primary);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      box-shadow: none;
+    }
+    .chapter-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+      background: var(--accent-primary);
+      box-shadow: none;
+    }
+
+    /* Title */
+    .slide-title {
+      font-size: clamp(34px, 3.8vw, 54px);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      padding-right: 0.06em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      text-shadow: none;
+    }
+    .slide-title span.grad {
+      color: var(--text-primary);
+    }
+
+    .slide-subtitle {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-bottom: 18px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Top Comparison Strip: 3 Roles + Sphere Benchmark */
+    .top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: 100%;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 18px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(10px);
+    }
+
+    .roles-pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .role-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+    .role-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-xs);
+    }
+    .dot-usable { background: var(--math-euclidean); box-shadow: none; }
+    .dot-visual { background: var(--math-dual); box-shadow: none; }
+    .dot-embedded { background: var(--math-null); box-shadow: none; }
+
+    .sphere-benchmark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .sphere-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-xs);
+      object-fit: cover;
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 40%, transparent);
+      box-shadow: none;
+    }
+    .sphere-benchmark strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* 3 Hyperbolic Cards Grid */
+    .models-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      width: 100%;
+      margin-bottom: 18px;
+    }
+
+    .model-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .model-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-default);
+      box-shadow: none;
+    }
+
+    .card-usable {
+      border-color: color-mix(in srgb, var(--math-euclidean) 45%, transparent);
+      background: var(--surface-glass);
+    }
+    .card-visual {
+      border-color: color-mix(in srgb, var(--math-dual) 45%, transparent);
+      background: var(--surface-glass);
+    }
+    .card-embedded {
+      border-color: color-mix(in srgb, var(--math-null) 45%, transparent);
+      background: var(--surface-glass);
+    }
+
+    .model-img-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage-edge);
+      margin-bottom: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+    .model-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+    .model-card:hover .model-img-box img {
+      transform: scale(1.03);
+    }
+
+    .model-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      margin-bottom: 4px;
+    }
+
+    .card-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: var(--radius-xs);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tag-usable {
+      background: color-mix(in srgb, var(--math-euclidean) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 50%, transparent);
+      color: var(--math-euclidean);
+    }
+    .tag-visual {
+      background: color-mix(in srgb, var(--math-dual) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-dual) 50%, transparent);
+      color: var(--math-dual);
+    }
+    .tag-embedded {
+      background: color-mix(in srgb, var(--math-null) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-null) 50%, transparent);
+      color: var(--math-null);
+    }
+
+    .model-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      margin-bottom: 0;
+    }
+
+    .model-summary {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .model-summary strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* Keybind Hint */
+    .key-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    kbd {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 2px 6px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+
+<div id="container">
+  <div id="canvas-wrapper">
+    <div class="ambient-glow"></div>
+
+    <div class="slide-content">
+      <div class="chapter-badge">
+        <span class="chapter-dot"></span>
+        Part 0 &nbsp;•&nbsp; Mental Models
+      </div>
+
+      <h1 class="slide-title">
+        <span class="grad">Mental Models</span>
+      </h1>
+
+      <!-- Top Strip: 3 Roles + Sphere Benchmark -->
+      <div class="top-strip">
+        <div class="roles-pills">
+          <span class="role-pill"><span class="role-dot dot-usable"></span> Usable (Math)</span>
+          <span class="role-pill"><span class="role-dot dot-visual"></span> Visual (Perspective)</span>
+          <span class="role-pill"><span class="role-dot dot-embedded"></span> Embedded (3D Surface)</span>
+        </div>
+        <div class="sphere-benchmark">
+          <img src="sphere-orthographic.png" alt="Sphere" class="sphere-thumb" />
+          <span>In spherical space, <strong>the sphere does all three</strong>.</span>
+        </div>
+      </div>
+
+      <!-- 3 Hyperbolic Models Grid -->
+      <div class="models-grid">
+        <!-- 1. Hyperboloid: Usable -->
+        <div class="model-card card-usable">
+          <div class="model-img-box">
+            <img src="hyperboloid_game.png" alt="Hyperboloid Model" />
+          </div>
+          <div class="model-header">
+            <h2 class="model-title">Hyperboloid</h2>
+            <span class="card-tag tag-usable">Usable — Math</span>
+          </div>
+          <p class="model-summary">Where the math is easiest.</p>
+        </div>
+
+        <!-- 2. Poincare Disc: Visual -->
+        <div class="model-card card-visual">
+          <div class="model-img-box">
+            <img src="poincare-game.png" alt="Poincaré Disc Model" />
+          </div>
+          <div class="model-header">
+            <h2 class="model-title">Poincaré Disc</h2>
+            <span class="card-tag tag-visual">Visual — Inside View</span>
+          </div>
+          <p class="model-summary">Lets us see inside the space.</p>
+        </div>
+
+        <!-- 3. Hyperbolic Rug: Embedded -->
+        <div class="model-card card-embedded">
+          <div class="model-img-box">
+            <img src="h-crotchet.png" alt="Hyperbolic Crochet Rug" />
+          </div>
+          <div class="model-header">
+            <h2 class="model-title">Hyperbolic Rug</h2>
+            <span class="card-tag tag-embedded">Embedded — 3D Surface</span>
+          </div>
+          <p class="model-summary">Physical intuition.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Presentation Navigation Script -->
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

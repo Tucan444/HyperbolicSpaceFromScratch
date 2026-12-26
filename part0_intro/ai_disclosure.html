@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Disclosure • How This Series Was Made</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      padding: 44px 52px;
+    }
+    .ambient-glow {
+      display: none;
+    }
+    .slide-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(20px, 3vh, 32px);
+    }
+    .header-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .slide-title {
+      font-size: clamp(34px, 3.6vw, 50px);
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+    .slide-title span.grad {
+      color: var(--text-primary);
+    }
+    .slide-subtitle {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .disclosure-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      flex: 1;
+      align-items: stretch;
+      min-height: 0;
+    }
+    .disclosure-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 28px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 24px;
+    }
+    .card-human {
+      border-top: 3px solid var(--math-euclidean);
+    }
+    .card-ai {
+      border-top: 3px solid var(--math-complex);
+    }
+    .card-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .card-human .card-kicker { color: var(--math-euclidean); }
+    .card-ai .card-kicker { color: var(--math-complex); }
+    .card-heading {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+    }
+    .card-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+    .card-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .card-list .bullet {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .card-human .bullet { color: var(--math-euclidean); }
+    .card-ai .bullet { color: var(--math-complex); }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      background: var(--bg-stage);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      color: var(--text-muted);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <div class="ambient-glow"></div>
+
+    <div class="slide-content">
+      <div class="header-section">
+        <h1 class="slide-title"><span class="grad">AI Disclosure</span></h1>
+      </div>
+
+      <div class="disclosure-grid">
+        <div class="disclosure-card card-human">
+          <div>
+            <div class="card-kicker">Human Authorship</div>
+            <h2 class="card-heading">Structure, Math &amp; Review</h2>
+          </div>
+          <ul class="card-list">
+            <li><span class="bullet">→</span><span>The overall structure, narrative flow, and progression of topics were designed by me.</span></li>
+            <li><span class="bullet">→</span><span>Every slide, mathematical statement, and visual layout was proofread and edited multiple times.</span></li>
+          </ul>
+        </div>
+
+        <div class="disclosure-card card-ai">
+          <div>
+            <div class="card-kicker">AI Assistance</div>
+            <h2 class="card-heading">Slide &amp; Visualization Code</h2>
+          </div>
+          <ul class="card-list">
+            <li><span class="bullet">→</span><span>AI was used to code the interactive HTML/CSS/JS slides and real-time geometric visualizations.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

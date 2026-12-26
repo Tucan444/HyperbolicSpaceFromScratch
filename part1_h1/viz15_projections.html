@@ -1,0 +1,971 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Projections to Flat Models</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .view-header {
+      position: absolute;
+      top: 12px;
+      font-size: 17.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .view-header-left {
+      left: 70px;
+      width: 500px;
+      color: var(--math-euclidean);
+    }
+    .view-header-right {
+      left: 710px;
+      width: 500px;
+      color: var(--math-null);
+    }
+    .view-subtitle {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .cards-row {
+      position: absolute;
+      top: 512px;
+      left: 50px;
+      width: 1180px;
+      height: 145px;
+      display: flex;
+      gap: 20px;
+      justify-content: space-between;
+    }
+    .math-card {
+      flex: 1;
+      background: var(--surface-glass-strong);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      box-shadow: none;
+      backdrop-filter: blur(12px);
+    }
+    .eq-block {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+    }
+    .eq-block-cyan {
+      background: color-mix(in srgb, var(--math-euclidean) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+    }
+    .eq-block-amber {
+      background: color-mix(in srgb, var(--math-null) 6%, transparent);
+      border-color: color-mix(in srgb, var(--math-null) 22%, transparent);
+    }
+    .eq-block .katex {
+      font-size: 19.5px;
+    }
+    .eq-block.eq-compact .katex {
+      font-size: 14.5px;
+    }
+    .eq-block .katex-display {
+      margin: 0;
+    }
+    #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 5px 12px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      white-space: nowrap;
+      max-width: 98%;
+    }
+    .btn, .btn-tab {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active, .btn-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--surface-card-hover);
+      margin: 0 3px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type=range] {
+      width: 65px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    .param-readout {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 44px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 10.5px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Headers for Dual Views: Projection Names at Top -->
+      <div class="view-header view-header-left">
+        <div id="header-left-title">Orthographic Projection</div>
+      </div>
+      <div class="view-header view-header-right">
+        <div id="header-right-title">Gans Model</div>
+      </div>
+
+      <!-- Comparison Cards Row at Bottom: Large Focused Formulas -->
+      <div class="cards-row">
+        <!-- Left: Circle Card -->
+        <div class="math-card">
+          <div id="card-left-1" class="eq-block eq-block-cyan"></div>
+          <div id="card-left-2" class="eq-block"></div>
+        </div>
+
+        <!-- Right: Hyperbolic Card -->
+        <div class="math-card">
+          <div id="card-right-1" class="eq-block eq-block-amber"></div>
+          <div id="card-right-2" class="eq-block"></div>
+        </div>
+      </div>
+    </div>
+    <div id="ui">
+    <button class="btn btn-tab active" id="tab-1" onclick="setTab(1)">[1] Gans</button>
+    <button class="btn btn-tab" id="tab-2" onclick="setTab(2)">[2] Klein</button>
+    <button class="btn btn-tab" id="tab-3" onclick="setTab(3)">[3] Poincaré</button>
+    <button class="btn btn-tab" id="tab-4" onclick="setTab(4)">[4] Persp</button>
+    <button class="btn btn-tab" id="tab-5" onclick="setTab(5)">[5] Arc</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button class="btn" id="btn-reset" onclick="resetParams()">Reset</button>
+
+    <div class="divider"></div>
+
+    <div class="slider-group">
+      <span style="font-size: 11.5px; font-family: var(--font-mono); color: var(--math-hyperbolic);">α:</span>
+      <input type="range" id="slider-angle" min="-1.45" max="1.45" step="0.01" value="0.75" oninput="onSliderAngle(this.value)">
+      <span id="param-readout-angle" class="param-readout" style="color: var(--math-hyperbolic);">+0.75</span>
+    </div>
+
+    <div class="slider-group" id="group-height" style="display: none;">
+      <span style="font-size: 11.5px; font-family: var(--font-mono); color: var(--math-null);">h:</span>
+      <input type="range" id="slider-h" min="0.10" max="3.20" step="0.01" value="1.20" oninput="onSliderH(this.value)">
+      <span id="param-readout-h" class="param-readout" style="color: var(--math-null);">1.20</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Origins for Left (Circle) and Right (Hyperbola)
+const OX1 = 320, OY1 = 285;
+const S = 110;
+
+function sx1(x) { return OX1 + x * S; }
+function sy1(y) { return OY1 - y * S; }
+function invX1(px) { return (px - OX1) / S; }
+function invY1(py) { return (OY1 - py) / S; }
+
+function getScaleR() {
+  return currentTab === 5 ? 75 : 100;
+}
+function getOX2() {
+  return currentTab === 5 ? 820 : 870;
+}
+function getOY2() {
+  return 285;
+}
+
+function sx2(x) { return getOX2() + x * getScaleR(); }
+function sy2(y) { return getOY2() - y * getScaleR(); }
+function invX2(px) { return (px - getOX2()) / getScaleR(); }
+function invY2(py) { return (getOY2() - py) / getScaleR(); }
+
+let currentTab = 1;
+let paused = false;
+let angle = 0.75; // Parameterizing curve
+let focalH = 1.20; // For Tab 4 General Perspective camera position
+
+// Circle point PC: on unit circle x^2 + y^2 = 1, vertex at (1, 0)
+let PC = { x: Math.cos(angle), y: Math.sin(angle) };
+// Hyperbola point PH: on right sheet x^2 - y^2 = 1 (x >= 1), vertex at (1, 0)
+let PH = { x: Math.cosh(angle), y: Math.sinh(angle) };
+
+let dragging = null; // 'PC' or 'PH'
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+
+  const groupH = document.getElementById('group-height');
+  const sliderAngle = document.getElementById('slider-angle');
+
+  if (currentTab === 4) {
+    // Tab 4: General Perspective
+    groupH.style.display = 'flex';
+    sliderAngle.min = "-1.45";
+    sliderAngle.max = "1.45";
+    if (Math.abs(angle) > 1.45) angle = Math.sign(angle) * 1.45;
+  } else if (currentTab === 5) {
+    // Tab 5: Polar / Arc Length
+    groupH.style.display = 'none';
+    sliderAngle.min = "-2.10";
+    sliderAngle.max = "2.10";
+  } else {
+    groupH.style.display = 'none';
+    sliderAngle.min = "-1.45";
+    sliderAngle.max = "1.45";
+    if (Math.abs(angle) > 1.45) angle = Math.sign(angle) * 1.45;
+  }
+
+  updatePoints();
+  updateMathCards();
+}
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function resetParams() {
+  angle = 0.75;
+  focalH = 1.20;
+  document.getElementById('slider-angle').value = angle.toFixed(2);
+  document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+  document.getElementById('slider-h').value = focalH.toFixed(2);
+  document.getElementById('param-readout-h').textContent = focalH.toFixed(2);
+  updatePoints();
+}
+
+function updatePoints() {
+  if (currentTab === 5) {
+    // In Polar / Arc Length mode, let PC follow angle smoothly around the circle
+    PC.x = Math.cos(angle);
+    PC.y = Math.sin(angle);
+  } else {
+    const clampedA = Math.max(-1.55, Math.min(1.55, angle));
+    PC.x = Math.cos(clampedA);
+    PC.y = Math.sin(clampedA);
+  }
+  PH.x = Math.cosh(angle);
+  PH.y = Math.sinh(angle);
+  updateMathCards();
+}
+
+function onSliderAngle(val) {
+  angle = parseFloat(val);
+  document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+  updatePoints();
+}
+
+function onSliderH(val) {
+  focalH = parseFloat(val);
+  document.getElementById('param-readout-h').textContent = focalH.toFixed(2);
+  updateMathCards();
+}
+
+// Dragging
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const dC = Math.hypot(mx - sx1(PC.x), my - sy1(PC.y));
+  const dH = Math.hypot(mx - sx2(PH.x), my - sy2(PH.y));
+
+  if (dC < 25) dragging = 'PC';
+  else if (dH < 25) dragging = 'PH';
+});
+
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  if (dragging === 'PC') {
+    const x = invX1(mx);
+    const y = invY1(my);
+    angle = Math.atan2(y, x);
+    const maxA = currentTab === 5 ? 2.10 : 1.45;
+    angle = Math.max(-maxA, Math.min(maxA, angle));
+    document.getElementById('slider-angle').value = angle.toFixed(2);
+    document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+    updatePoints();
+  } else if (dragging === 'PH') {
+    const y = invY2(my);
+    const maxA = currentTab === 5 ? 2.10 : 1.45;
+    const maxY = Math.sinh(maxA);
+    const clampedY = Math.max(-maxY, Math.min(maxY, y));
+    angle = Math.asinh(clampedY);
+    document.getElementById('slider-angle').value = angle.toFixed(2);
+    document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+    updatePoints();
+  }
+});
+
+window.addEventListener('mouseup', () => { dragging = null; });
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key >= '1' && e.key <= '5') setTab(parseInt(e.key));
+  else if (e.key.toLowerCase() === 'r') resetParams();
+});
+
+// KaTeX Helper
+function renderLatex(elementId, tex, isDisplay = true) {
+  const el = document.getElementById(elementId);
+  if (!el || typeof katex === 'undefined') return;
+  katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  const overlay = document.getElementById('math-overlay');
+  if (wrapper && overlay) {
+    const scale = wrapper.clientWidth / 1280;
+    overlay.style.transform = `scale(${scale})`;
+  }
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+function initStaticLatex() {
+  updateOverlayScale();
+}
+
+// Math Card Formulas & Top Header Names for each projection
+function updateMathCards() {
+  const leftTitle = document.getElementById('header-left-title');
+  const rightTitle = document.getElementById('header-right-title');
+
+  const leftCard2 = document.getElementById('card-left-2');
+  const rightCard2 = document.getElementById('card-right-2');
+  if (leftCard2) leftCard2.classList.toggle('eq-compact', currentTab === 4);
+  if (rightCard2) rightCard2.classList.toggle('eq-compact', currentTab === 4);
+
+  if (currentTab === 1) {
+    // 1. Orthographic / Gans
+    leftTitle.textContent = 'Orthographic Projection';
+    renderLatex('card-left-1', '{\\color{#38bdf8}\\text{Project: }} {\\color{#38bdf8}u} = P.y');
+    renderLatex('card-left-2', '{\\color{#38bdf8}\\text{Reproject: }} P = (\\sqrt{1 - {\\color{#38bdf8}u}^2}, \\; {\\color{#38bdf8}u})');
+
+    rightTitle.textContent = 'Gans Model (Orthographic)';
+    renderLatex('card-right-1', '{\\color{#fbbf24}\\text{Project: }} {\\color{#fbbf24}u} = P.y');
+    renderLatex('card-right-2', '{\\color{#fbbf24}\\text{Reproject: }} P = (\\sqrt{1 + {\\color{#fbbf24}u}^2}, \\; {\\color{#fbbf24}u})');
+
+  } else if (currentTab === 2) {
+    // 2. Gnomonic / Klein
+    leftTitle.textContent = 'Gnomonic Projection';
+    renderLatex('card-left-1', '{\\color{#38bdf8}\\text{Project: }} {\\color{#38bdf8}u} = \\frac{P.y}{P.x}');
+    renderLatex('card-left-2', '{\\color{#38bdf8}\\text{Reproject: }} P = \\frac{(1, \\; {\\color{#38bdf8}u})}{\\|(1, \\; {\\color{#38bdf8}u})\\|}');
+
+    rightTitle.textContent = 'Beltrami-Klein Model';
+    renderLatex('card-right-1', '{\\color{#fbbf24}\\text{Project: }} {\\color{#fbbf24}u} = \\frac{P.y}{P.x}');
+    renderLatex('card-right-2', '{\\color{#fbbf24}\\text{Reproject: }} P = \\frac{(1, \\; {\\color{#fbbf24}u})}{\\|(1, \\; {\\color{#fbbf24}u})\\|_H}');
+
+  } else if (currentTab === 3) {
+    // 3. Stereographic / Poincaré
+    leftTitle.textContent = 'Stereographic Projection';
+    renderLatex('card-left-1', '{\\color{#38bdf8}\\text{Project: }} {\\color{#38bdf8}u} = \\frac{P.y}{P.x + 1}');
+    renderLatex('card-left-2', '{\\color{#38bdf8}\\text{Reproject: }} P = \\left(\\frac{1 - {\\color{#38bdf8}u}^2}{1 + {\\color{#38bdf8}u}^2}, \\; \\frac{2{\\color{#38bdf8}u}}{1 + {\\color{#38bdf8}u}^2}\\right)');
+
+    rightTitle.textContent = 'Poincaré Model';
+    renderLatex('card-right-1', '{\\color{#fbbf24}\\text{Project: }} {\\color{#fbbf24}u} = \\frac{P.y}{P.x + 1}');
+    renderLatex('card-right-2', '{\\color{#fbbf24}\\text{Reproject: }} P = \\left(\\frac{1 + {\\color{#fbbf24}u}^2}{1 - {\\color{#fbbf24}u}^2}, \\; \\frac{2{\\color{#fbbf24}u}}{1 - {\\color{#fbbf24}u}^2}\\right)');
+
+  } else if (currentTab === 4) {
+    // 4. General Perspective
+    const hStr = focalH.toFixed(2);
+    leftTitle.textContent = 'General Perspective Projection';
+    renderLatex('card-left-1', `{\\color{#38bdf8}\\text{Project: }} {\\color{#38bdf8}u} = \\frac{P.y}{P.x + ${hStr}}`);
+    renderLatex('card-left-2', `\\begin{aligned} {\\color{#38bdf8}\\text{Reproject: }} P.x &= \\frac{-${hStr}{\\color{#38bdf8}u}^2 + \\sqrt{1 + {\\color{#38bdf8}u}^2 - ${hStr}^2 {\\color{#38bdf8}u}^2}}{1 + {\\color{#38bdf8}u}^2} \\\\[3pt] P.y &= {\\color{#38bdf8}u}(P.x + ${hStr}) \\end{aligned}`);
+
+    rightTitle.textContent = 'General Perspective Projection';
+    renderLatex('card-right-1', `{\\color{#fbbf24}\\text{Project: }} {\\color{#fbbf24}u} = \\frac{P.y}{P.x + ${hStr}}`);
+    renderLatex('card-right-2', `\\begin{aligned} {\\color{#fbbf24}\\text{Reproject: }} P.x &= \\frac{${hStr}{\\color{#fbbf24}u}^2 + \\sqrt{1 - {\\color{#fbbf24}u}^2 + ${hStr}^2 {\\color{#fbbf24}u}^2}}{1 - {\\color{#fbbf24}u}^2} \\\\[3pt] P.y &= {\\color{#fbbf24}u}(P.x + ${hStr}) \\end{aligned}`);
+
+  } else if (currentTab === 5) {
+    // 5. Polar / Arc Length
+    leftTitle.textContent = 'Polar Geodesic Projection';
+    renderLatex('card-left-1', '{\\color{#38bdf8}\\text{Project: }} {\\color{#38bdf8}u} = \\operatorname{atan2}(P.y, \\; P.x)');
+    renderLatex('card-left-2', '{\\color{#38bdf8}\\text{Reproject: }} P = (\\cos {\\color{#38bdf8}u}, \\; \\sin {\\color{#38bdf8}u})');
+
+    rightTitle.textContent = 'Hyperpolar Geodesic Projection';
+    renderLatex('card-right-1', '{\\color{#fbbf24}\\text{Project: }} {\\color{#fbbf24}u} = \\operatorname{atanh2}(P.y, \\; P.x)');
+    renderLatex('card-right-2', '{\\color{#fbbf24}\\text{Reproject: }} P = (\\cosh {\\color{#fbbf24}u}, \\; \\sinh {\\color{#fbbf24}u})');
+  }
+}
+
+// Drawing Left Viewport: Circle & Projection
+function drawLeftView() {
+  // Grid lines
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  for (let x = -1.5; x <= 1.5; x += 0.5) {
+    if (Math.abs(x) < 0.01) continue;
+    ctx.beginPath(); ctx.moveTo(sx1(x), sy1(-1.6)); ctx.lineTo(sx1(x), sy1(1.6)); ctx.stroke();
+  }
+  for (let y = -1.5; y <= 1.5; y += 0.5) {
+    if (Math.abs(y) < 0.01) continue;
+    ctx.beginPath(); ctx.moveTo(sx1(-1.8), sy1(y)); ctx.lineTo(sx1(1.8), sy1(y)); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Unit Circle
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.shadowColor = 'rgba(56, 189, 248, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(OX1, OY1, 1.0 * S, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx1(-1.8), OY1); ctx.lineTo(sx1(1.8), OY1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(OX1, sy1(-1.6)); ctx.lineTo(OX1, sy1(1.6)); ctx.stroke();
+
+  // Projection target line (vertical line: x = projLineX)
+  let projLineX = 0;
+  if (currentTab === 2) projLineX = 1.0; // Gnomonic tangent at x = 1
+  else if (currentTab === 4) projLineX = 1.0 - focalH; // General perspective: moves left with camera
+  else projLineX = 0; // Orthographic, Poincaré, Polar baseline x = 0
+
+  ctx.save();
+  ctx.strokeStyle = '#4dffc3';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(sx1(projLineX), sy1(-1.8));
+  ctx.lineTo(sx1(projLineX), sy1(1.8));
+  ctx.stroke();
+
+  ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#4dffc3';
+  const labelLeft = currentTab === 4 ? `x = ${projLineX.toFixed(2)}` : currentTab === 2 ? 'x = 1' : 'x = 0';
+  ctx.fillText(labelLeft, sx1(projLineX) + 6, sy1(1.6));
+  ctx.restore();
+
+  // Center of projection and ray
+  let uLeft = 0;
+  let rayOrigin = null;
+
+  if (currentTab === 1) {
+    // Orthographic: horizontal drop to x = 0
+    uLeft = PC.y;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(77, 255, 195, 0.7)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx1(PC.x), sy1(PC.y));
+    ctx.lineTo(sx1(0), sy1(uLeft));
+    ctx.stroke();
+    ctx.restore();
+
+  } else if (currentTab === 2) {
+    // Gnomonic: from (0,0) to tangent line x = 1
+    rayOrigin = { x: 0, y: 0 };
+    uLeft = PC.y / Math.max(0.05, PC.x);
+
+  } else if (currentTab === 3) {
+    // Stereographic: from West Pole (-1, 0) to line x = 0
+    rayOrigin = { x: -1, y: 0 };
+    uLeft = PC.y / (PC.x + 1);
+
+  } else if (currentTab === 4) {
+    // General perspective from (-focalH, 0) to line x = 1 - focalH
+    rayOrigin = { x: -focalH, y: 0 };
+    const denom = PC.x + focalH;
+    uLeft = denom > 0.05 ? PC.y / denom : PC.y;
+
+  } else if (currentTab === 5) {
+    // Polar / Arc Length
+    uLeft = angle; // on baseline x = 0
+    ctx.save();
+    ctx.strokeStyle = 'rgba(77, 255, 195, 0.7)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx1(PC.x), sy1(PC.y));
+    ctx.lineTo(sx1(0), sy1(uLeft));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Ray from origin if perspective
+  if (rayOrigin) {
+    ctx.save();
+    // Projection center / Camera point
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(sx1(rayOrigin.x), sy1(rayOrigin.y), 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    const camLabel = currentTab === 4 ? `Camera (-${focalH.toFixed(2)}, 0)` : `Center (${rayOrigin.x.toFixed(0)}, 0)`;
+    ctx.fillText(camLabel, sx1(rayOrigin.x) - 40, sy1(rayOrigin.y) - 10);
+
+    // Ray line from origin to projected point u on target line
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx1(rayOrigin.x), sy1(rayOrigin.y));
+    ctx.lineTo(sx1(projLineX), sy1(uLeft));
+    ctx.stroke();
+
+    // Dim dashed line connecting projected point u to actual point PC
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.setLineDash([3, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx1(projLineX), sy1(uLeft));
+    ctx.lineTo(sx1(PC.x), sy1(PC.y));
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Projected Point u on target line
+  ctx.save();
+  ctx.shadowColor = '#4dffc3';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#4dffc3';
+  ctx.beginPath();
+  ctx.arc(sx1(projLineX), sy1(uLeft), 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = '700 13px "JetBrains Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('u', sx1(projLineX) - 10, uLeft >= 0 ? sy1(uLeft) - 4 : sy1(uLeft) + 12);
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Point PC on curve
+  ctx.save();
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = dragging === 'PC' ? 18 : 10;
+  ctx.fillStyle = '#060913';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(sx1(PC.x), sy1(PC.y), 7, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath(); ctx.arc(sx1(PC.x), sy1(PC.y), 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.font = '700 13px Inter';
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('P', sx1(PC.x) + 10, sy1(PC.y) - 6);
+}
+
+// Drawing Right Viewport: Hyperbola & Projection
+function drawRightView() {
+  const currentS = getScaleR();
+  const currentOY = getOY2();
+
+  // Grid lines
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  for (let x = -1.5; x <= 3.2; x += 0.5) {
+    if (Math.abs(x) < 0.01) continue;
+    ctx.beginPath(); ctx.moveTo(sx2(x), sy2(-2.2)); ctx.lineTo(sx2(x), sy2(2.2)); ctx.stroke();
+  }
+  for (let y = -2.0; y <= 2.0; y += 0.5) {
+    if (Math.abs(y) < 0.01) continue;
+    ctx.beginPath(); ctx.moveTo(sx2(-1.8), sy2(y)); ctx.lineTo(sx2(3.2), sy2(y)); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Asymptotes / limiting rays (originate from projection center on perspective models)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.6;
+  const asympOriginX = currentTab === 3 ? -1 : currentTab === 4 ? -focalH : 0;
+  const asympSpan = currentTab === 5 ? 3.4 : Math.min(2.2, 3.2 - asympOriginX);
+  ctx.beginPath();
+  ctx.moveTo(sx2(asympOriginX + asympSpan), sy2(-asympSpan));
+  ctx.lineTo(sx2(asympOriginX), sy2(0));
+  ctx.lineTo(sx2(asympOriginX + asympSpan), sy2(asympSpan));
+  ctx.stroke();
+  ctx.restore();
+
+  // Unit Hyperbola: x^2 - y^2 = 1 (right sheet x >= 1, vertex at (1, 0))
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  let first = true;
+  const maxT = currentTab === 5 ? 2.15 : 1.65;
+  for (let t = -maxT; t <= maxT; t += 0.02) {
+    const hx = Math.cosh(t);
+    const hy = Math.sinh(t);
+    if (first) { ctx.moveTo(sx2(hx), sy2(hy)); first = false; }
+    else ctx.lineTo(sx2(hx), sy2(hy));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx2(-1.8), currentOY); ctx.lineTo(sx2(3.2), currentOY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(getOX2(), sy2(-2.2)); ctx.lineTo(getOX2(), sy2(2.2)); ctx.stroke();
+
+  // Projection target line (vertical line: x = projLineX)
+  let projLineX = 0;
+  if (currentTab === 2) projLineX = 1.0; // Klein model disk on x = 1
+  else if (currentTab === 4) projLineX = 1.0 - focalH; // General perspective: line moves left with camera
+  else projLineX = 0; // Gans, Poincaré, Polar baseline x = 0
+
+  ctx.save();
+  ctx.strokeStyle = '#4dffc3';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(sx2(projLineX), sy2(-2.2));
+  ctx.lineTo(sx2(projLineX), sy2(2.2));
+  ctx.stroke();
+
+  // If Klein, Poincaré, or General Perspective model, show disk interval (-1, 1) boundary dots along y
+  if (currentTab === 2 || currentTab === 3 || currentTab === 4) {
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(sx2(projLineX), sy2(-1), 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx2(projLineX), sy2(1), 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#4dffc3';
+  const labelRight = currentTab === 4 ? `x = ${projLineX.toFixed(2)}` : currentTab === 2 ? 'x = 1' : 'x = 0';
+  ctx.fillText(labelRight, sx2(projLineX) + 6, sy2(1.8));
+  ctx.restore();
+
+  // Center of projection and ray
+  let uRight = 0;
+  let rayOrigin = null;
+
+  if (currentTab === 1) {
+    // Gans: horizontal drop to x = 0
+    uRight = PH.y;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(77, 255, 195, 0.7)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx2(PH.x), sy2(PH.y));
+    ctx.lineTo(sx2(0), sy2(uRight));
+    ctx.stroke();
+    ctx.restore();
+
+  } else if (currentTab === 2) {
+    // Klein: from (0,0) to tangent line x = 1
+    rayOrigin = { x: 0, y: 0 };
+    uRight = PH.y / Math.max(0.1, PH.x); // tanh(alpha) in (-1, 1)
+
+  } else if (currentTab === 3) {
+    // Poincaré: from West Pole (-1, 0) to line x = 0
+    rayOrigin = { x: -1, y: 0 };
+    uRight = PH.y / (PH.x + 1); // tanh(alpha/2) in (-1, 1)
+
+  } else if (currentTab === 4) {
+    // General perspective from (-focalH, 0) to line x = 1 - focalH
+    rayOrigin = { x: -focalH, y: 0 };
+    const denom = PH.x + focalH;
+    uRight = denom > 0.05 ? PH.y / denom : PH.y;
+
+  } else if (currentTab === 5) {
+    // Hyperpolar / Arc Length: connects P on curve to arc length u on baseline x = 0
+    uRight = angle;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(77, 255, 195, 0.7)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx2(PH.x), sy2(PH.y));
+    ctx.lineTo(sx2(0), sy2(uRight));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Ray from origin if perspective
+  if (rayOrigin) {
+    ctx.save();
+    // Projection center / Camera point
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(sx2(rayOrigin.x), sy2(rayOrigin.y), 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    const camLabel = currentTab === 4 ? `Camera (-${focalH.toFixed(2)}, 0)` : `Center (${rayOrigin.x.toFixed(0)}, 0)`;
+    ctx.fillText(camLabel, sx2(rayOrigin.x) - 40, sy2(rayOrigin.y) - 10);
+
+    // Ray line from origin to projected u on target line
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx2(rayOrigin.x), sy2(rayOrigin.y));
+    ctx.lineTo(sx2(projLineX), sy2(uRight));
+    ctx.stroke();
+
+    // Dim dashed line from projected point u on target line to actual point PH on hyperbola
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+    ctx.setLineDash([3, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx2(projLineX), sy2(uRight));
+    ctx.lineTo(sx2(PH.x), sy2(PH.y));
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Projected Point u on target
+  ctx.save();
+  ctx.shadowColor = '#4dffc3';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#4dffc3';
+  ctx.beginPath();
+  ctx.arc(sx2(projLineX), sy2(uRight), 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = '700 13px "JetBrains Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('u', sx2(projLineX) - 10, uRight >= 0 ? sy2(uRight) - 4 : sy2(uRight) + 12);
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Point PH on curve
+  ctx.save();
+  ctx.shadowColor = '#fbbf24';
+  ctx.shadowBlur = dragging === 'PH' ? 18 : 10;
+  ctx.fillStyle = '#060913';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(sx2(PH.x), sy2(PH.y), 7, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath(); ctx.arc(sx2(PH.x), sy2(PH.y), 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.font = '700 13px Inter';
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('P', sx2(PH.x) + 10, sy2(PH.y) - 6);
+}
+
+// Center Divider
+function drawDivider() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.setLineDash([6, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(640, 30);
+  ctx.lineTo(640, 545);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  drawDivider();
+  drawLeftView();
+  drawRightView();
+}
+
+let animTime = 0;
+function animate() {
+  if (!paused && !dragging) {
+    animTime += 0.013;
+
+    if (currentTab === 4) {
+      // Camera moves along the symmetry axis of the hyperboloid
+      focalH = 1.25 + 0.95 * Math.sin(animTime * 1.2);
+      document.getElementById('slider-h').value = focalH.toFixed(2);
+      document.getElementById('param-readout-h').textContent = `h = ${focalH.toFixed(2)}`;
+
+      // Point moves smoothly
+      angle = 0.85 * Math.sin(animTime * 0.7);
+      document.getElementById('slider-angle').value = angle.toFixed(2);
+      document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+      updatePoints();
+    } else if (currentTab === 5) {
+      // In hyperpolar, let the point vary more so we see the effects dramatically!
+      const targetA = 1.95 * Math.sin(animTime * 0.85);
+      angle = targetA;
+      document.getElementById('slider-angle').value = angle.toFixed(2);
+      document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+      updatePoints();
+    } else {
+      const targetA = 1.15 * Math.sin(animTime);
+      angle = targetA;
+      document.getElementById('slider-angle').value = angle.toFixed(2);
+      document.getElementById('param-readout-angle').textContent = (angle >= 0 ? '+' : '') + angle.toFixed(2);
+      updatePoints();
+    }
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+initStaticLatex();
+setTab(1);
+updatePoints();
+requestAnimationFrame(animate);
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

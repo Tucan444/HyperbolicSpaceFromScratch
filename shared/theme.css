@@ -1,0 +1,71 @@
+/* ==========================================================================
+   HYPERSERIES — DESIGN TOKENS (shared/theme.css)
+   Single source of truth for colors, typography, square geometry, and
+   discrete expanding-outline glow.
+   Edit directly or customize live via HyperSeries/index.html (Style Studio).
+   ========================================================================== */
+
+:root {
+  /* === Backgrounds & 16:9 Stage === */
+  --bg-outer: #050814;
+  --bg-stage-center: #0d152e;
+  --bg-stage-edge: #050814;
+  --bg-stage: radial-gradient(circle at 50% 48%, var(--bg-stage-center) 0%, var(--bg-stage-edge) 92%);
+  --stage-border: rgba(255, 255, 255, 0.14);
+  --stage-v-margin: 84px;
+  --stage-max-width: 94vw;
+
+  /* === Surfaces & Borders (Square Architectural Glass) === */
+  --surface-glass: rgba(10, 16, 34, 0.88);
+  --surface-glass-strong: rgba(10, 16, 34, 0.96);
+  --surface-card: rgba(255, 255, 255, 0.04);
+  --surface-card-hover: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.10);
+  --border-default: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.34);
+  --glass-blur: 16px;
+
+  /* === Typography === */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+
+  /* === Square Corner Radii === */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-pill: 0px;
+
+  /* === Discrete Expanding-Gap Outline Glow === */
+  --glow-enabled: 1;
+  --glow-rings: 3;
+  --glow-stroke: 1px;
+  --glow-gap-base: 3px;
+  --glow-gap-growth: 2.2;
+  --glow-gap-1: 3px;
+  --glow-gap-2: 7px;
+  --glow-gap-3: 15px;
+
+  /* === UI Accents === */
+  --accent-primary: #38bdf8;
+  --accent-secondary: #4dffc3;
+  --accent-warm: #fbbf24;
+  --accent-danger: #f43f5e;
+
+  /* === Semantic Mathematical Color-Coding === */
+  --math-hyperbolic: #4dffc3;   /* H1/H2 curves, hyperboloid, timelike, j^2 = +1 */
+  --math-euclidean: #38bdf8;    /* Euclidean / spherical reference, axes, primary accent */
+  --math-complex: #c084fc;      /* Complex / elliptic, i^2 = -1, circles, rotations */
+  --math-dual: #4ade80;         /* Dual / parabolic, eps^2 = 0, horocycles, shear */
+  --math-null: #fbbf24;         /* Light cone y = +-x, asymptotes, ideal boundary */
+  --math-spacelike: #f43f5e;    /* Spacelike, tangents/normals, angular defect */
+  --math-vec-u: #38bdf8;        /* Primary vector u / point A */
+  --math-vec-v: #f472b6;        /* Secondary vector v / point B */
+  --math-result: #fbbf24;       /* Output / transformed vector / geodesic A->B */
+  --math-grid: #334155;         /* Subtle coordinate grid */
+  --math-axis: #94a3b8;         /* Primary coordinate axes */
+}

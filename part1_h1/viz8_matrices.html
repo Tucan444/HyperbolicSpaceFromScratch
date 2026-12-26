@@ -1,0 +1,1578 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Matrices & Squeeze Transformations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn-tab {
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .btn-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 75px;
+      accent-color: var(--math-euclidean);
+      cursor: pointer;
+    }
+    #param-readout {
+      color: var(--math-euclidean);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 55px;
+    }
+    .btn-toggle {
+      font-size: 11px;
+      padding: 4px 10px;
+      gap: 6px;
+    }
+    .indicator-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-xs);
+      display: inline-block;
+      box-shadow: none;
+    }
+    .btn-toggle:not(.active) {
+      opacity: 0.45;
+      background: var(--surface-card);
+      border-color: var(--border-subtle);
+      color: var(--text-dim);
+    }
+    .btn-toggle:not(.active) .indicator-dot {
+      opacity: 0.3;
+      box-shadow: none;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      z-index: 10;
+    }
+    #right-math-card {
+      position: absolute;
+      top: 75px;
+      left: 710px;
+      width: 530px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 26px 28px;
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .rmc-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--math-hyperbolic);
+    }
+    .rmc-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: -8px;
+    }
+    .rmc-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .rmc-box-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .rmc-tex {
+      color: var(--text-primary);
+      overflow: visible;
+      line-height: 1.5;
+    }
+    .rmc-tex .katex {
+      font-size: 17.5px;
+    }
+    .rmc-tex-sm .katex {
+      font-size: 15px;
+    }
+    .rmc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .rmc-coords-row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .rmc-props-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .c-blue { color: var(--math-euclidean); }
+    .c-red { color: var(--math-hyperbolic); }
+    .c-amber { color: var(--math-null); }
+    .c-purple { color: var(--math-complex); }
+    .c-muted { color: var(--text-muted); }
+    .rmc-note {
+      font-size: 12px;
+      font-style: italic;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <div id="right-math-card"></div>
+    </div>
+  <div id="ui">
+    <button class="btn btn-tab active" id="tab-1" onclick="setTab(1)">[1] M(n)</button>
+    <button class="btn btn-tab" id="tab-2" onclick="setTab(2)">[2] M(e<sup>α</sup>)</button>
+    <button class="btn btn-tab" id="tab-3" onclick="setTab(3)">[3] 45° Rot</button>
+    <button class="btn btn-tab" id="tab-4" onclick="setTab(4)">[4] cosh/sinh</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button class="btn" id="btn-reset" onclick="resetParam()">Reset</button>
+
+    <div class="divider"></div>
+
+    <div class="slider-group">
+      <span id="slider-label" style="font-size: 11px; color: var(--text-muted);">n:</span>
+      <input type="range" id="slider" min="0.2" max="3.0" step="0.01" value="1.0" oninput="onSlider(this.value)">
+      <span id="param-readout" style="min-width: 55px; font-size: 12px; font-family: var(--font-mono); font-weight: 600;">n = 1.00</span>
+    </div>
+
+
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  const overlay = document.getElementById('math-overlay');
+  if (wrapper && overlay) {
+    overlay.style.transform = `scale(${wrapper.clientWidth / 1280})`;
+  }
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+function renderLatex(elOrId, tex) {
+  const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+  if (!el || typeof katex === 'undefined') return;
+  katex.render(tex, el, { throwOnError: false, displayMode: false });
+}
+
+let currentTab = 1;
+
+// Tab 1 parameter: n in [0.2, 3.0]
+let paramN = 1.0;
+let dirN = 1;
+
+// Tabs 2, 3, 4 parameter: alpha in [-1.6, 1.6]
+let paramAlpha = 0.0;
+let dirAlpha = 1;
+
+let paused = false;
+let autoPlay = true;
+
+function setTab(tab) {
+  currentTab = tab;
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById(`tab-${i}`).classList.toggle('active', i === tab);
+  }
+  updateSliderConfig();
+}
+
+function updateSliderConfig() {
+  const slider = document.getElementById('slider');
+  const label = document.getElementById('slider-label');
+  const readout = document.getElementById('param-readout');
+
+  if (currentTab === 1) {
+    slider.min = "0.20";
+    slider.max = "3.00";
+    slider.step = "0.01";
+    slider.value = paramN.toFixed(2);
+    slider.style.accentColor = "var(--math-euclidean)";
+    label.textContent = "n:";
+    readout.textContent = `n = ${paramN.toFixed(2)}`;
+    readout.style.color = "var(--math-euclidean)";
+  } else {
+    slider.min = "-1.60";
+    slider.max = "1.60";
+    slider.step = "0.01";
+    slider.value = paramAlpha.toFixed(2);
+    slider.style.accentColor = "var(--math-euclidean)";
+    label.textContent = "α:";
+    readout.textContent = `α = ${(paramAlpha >= 0 ? '+' : '') + paramAlpha.toFixed(2)}`;
+    readout.style.color = "var(--math-euclidean)";
+  }
+}
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function resetParam() {
+  if (currentTab === 1) {
+    paramN = 1.0;
+  } else {
+    paramAlpha = 0.0;
+  }
+  updateSliderConfig();
+}
+
+function onSlider(val) {
+  if (currentTab === 1) {
+    paramN = parseFloat(val);
+  } else {
+    paramAlpha = parseFloat(val);
+  }
+  updateSliderConfig();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlay();
+  } else if (e.key === '1') setTab(1);
+  else if (e.key === '2') setTab(2);
+  else if (e.key === '3') setTab(3);
+  else if (e.key === '4') setTab(4);
+  else if (e.key === 'r' || e.key === 'R') resetParam();
+});
+
+// Helper: Card background with rounded corners
+function drawCard(x, y, w, h, r = 0, fill = 'rgba(15, 23, 42, 0.75)', stroke = 'rgba(255, 255, 255, 0.08)') {
+  r = 0;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  ctx.restore();
+}
+
+// Helper: Draw Matrix Brackets
+function drawMatrixBrackets(x, y, w, h, color = '#38bdf8', lw = 2) {
+  const arm = 8;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  // Left bracket
+  ctx.beginPath();
+  ctx.moveTo(x + arm, y);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x + arm, y + h);
+  ctx.stroke();
+  // Right bracket
+  ctx.beginPath();
+  ctx.moveTo(x + w - arm, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w - arm, y + h);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Helper: Draw Vertical Math Fraction
+function drawFraction(x, y, num, den, color = '#f8fafc', fontSz = 13) {
+  ctx.save();
+  ctx.font = `600 ${fontSz}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = color;
+  const wNum = ctx.measureText(num).width;
+  const wDen = ctx.measureText(den).width;
+  const barW = Math.max(wNum, wDen) + 6;
+
+  // Numerator
+  ctx.fillText(num, x, y - 4);
+
+  // Fraction line
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x - barW / 2, y);
+  ctx.lineTo(x + barW / 2, y);
+  ctx.stroke();
+
+  // Denominator
+  ctx.fillText(den, x, y + fontSz + 1);
+  ctx.restore();
+}
+
+// =============================================================
+// SPACE TRANSFORMATION OVERLAYS & HELPERS
+// =============================================================
+
+
+
+// -------------------------------------------------------------
+// TAB 1 & 2: SQUEEZE FRAME (xy = c)
+// -------------------------------------------------------------
+
+// 1. Family of Invariant Hyperbolas xy = c
+function drawTab12HyperbolaFamily(OX, OY, S, mainC = 1.0) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const cValues = [0.25, 0.5, 1.0, 2.0, 3.5];
+
+  ctx.save();
+  for (const c of cValues) {
+    const isMain = Math.abs(c - mainC) < 0.01;
+    ctx.strokeStyle = isMain ? 'rgba(77, 255, 195, 0.45)' : 'rgba(77, 255, 195, 0.15)';
+    ctx.lineWidth = isMain ? 2 : 1;
+    if (!isMain) ctx.setLineDash([4, 4]);
+    else ctx.setLineDash([]);
+
+    ctx.beginPath();
+    let first = true;
+    for (let i = 12; i <= 450; i++) {
+      const xVal = i * 0.01;
+      const yVal = c / xVal;
+      const px = sx(xVal), py = sy(yVal);
+      if (px > 660 || py < 75 || py > OY + 10) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Curve label
+    if (!isMain && c !== 1.0) {
+      const lx = Math.min(3.4, Math.sqrt(c) * 1.8);
+      const ly = c / lx;
+      const px = sx(lx), py = sy(ly);
+      if (px < 650 && py > 85 && py < OY) {
+        ctx.fillStyle = 'rgba(77, 255, 195, 0.35)';
+        ctx.font = 'italic 10px Inter';
+        ctx.fillText(`xy = ${c}`, px + 4, py - 3);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// 2. Transformed 2D Coordinate Grid under M(n)
+function drawTab12TransformedGrid(OX, OY, S, n) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const gridCoords = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
+
+  ctx.save();
+  // Ghost original grid
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  for (const k of gridCoords) {
+    // Vertical line x = k
+    ctx.beginPath();
+    ctx.moveTo(sx(k), OY); ctx.lineTo(sx(k), sy(3.6));
+    ctx.stroke();
+    // Horizontal line y = k
+    ctx.beginPath();
+    ctx.moveTo(OX, sy(k)); ctx.lineTo(sx(3.6), sy(k));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Transformed grid lines under (x' = n*x, y' = y/n)
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  ctx.lineWidth = 1.2;
+  // Vertical lines x' = n * k
+  for (const k of gridCoords) {
+    const xTrans = k * n;
+    const px = sx(xTrans);
+    if (px >= OX && px <= 660) {
+      ctx.beginPath();
+      ctx.moveTo(px, OY);
+      ctx.lineTo(px, sy(3.6));
+      ctx.stroke();
+    }
+  }
+  // Horizontal lines y' = k / n
+  for (const k of gridCoords) {
+    const yTrans = k / n;
+    const py = sy(yTrans);
+    if (py <= OY && py >= 75) {
+      ctx.beginPath();
+      ctx.moveTo(OX, py);
+      ctx.lineTo(sx(4.0), py);
+      ctx.stroke();
+    }
+  }
+
+  // Intersection beads that slide along hyperbolas xy = const
+  const beadCoords = [0.5, 1.0, 1.5, 2.0];
+  ctx.shadowBlur = 8;
+  for (const u of beadCoords) {
+    for (const v of beadCoords) {
+      const px = sx(u * n);
+      const py = sy(v / n);
+      if (px >= OX && px <= 655 && py <= OY && py >= 80) {
+        ctx.shadowColor = '#38bdf8';
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+// 3. Test Shapes under M(n): Circle -> Ellipse, Triangle
+function drawTab12TestShapes(OX, OY, S, n) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+
+  ctx.save();
+  // Shape A: Circle centered at (1.5, 1.5) with radius R = 0.45
+  const cx0 = 1.5, cy0 = 1.5, R = 0.45;
+  const pcx0 = sx(cx0), pcy0 = sy(cy0);
+
+  // Ghost Circle
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.arc(pcx0, pcy0, R * S, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+  ctx.font = '500 10px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('Circle', pcx0, pcy0 + 3);
+  ctx.setLineDash([]);
+
+  // Transformed Ellipse: center (1.5*n, 1.5/n), rx = n*R, ry = R/n
+  const tcx = cx0 * n, tcy = cy0 / n;
+  const ptcx = sx(tcx), ptcy = sy(tcy);
+  const prx = n * R * S;
+  const pry = (R / n) * S;
+
+  if (ptcx >= OX - prx && ptcx <= 660 + prx && ptcy <= OY + pry && ptcy >= 75 - pry) {
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.15)';
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#f472b6';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.ellipse(ptcx, ptcy, Math.max(1, prx), Math.max(1, pry), 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Center bead
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(ptcx, ptcy, 3, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  // Shape B: Test Triangle at vertices (0.5, 2.2), (1.1, 2.7), (0.4, 3.1)
+  const triOrig = [
+    { x: 0.5, y: 2.2 },
+    { x: 1.1, y: 2.7 },
+    { x: 0.4, y: 3.1 }
+  ];
+
+  // Ghost Triangle
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(sx(triOrig[0].x), sy(triOrig[0].y));
+  ctx.lineTo(sx(triOrig[1].x), sy(triOrig[1].y));
+  ctx.lineTo(sx(triOrig[2].x), sy(triOrig[2].y));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Transformed Triangle
+  const triTrans = triOrig.map(p => ({ x: sx(p.x * n), y: sy(p.y / n) }));
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = '#fde047';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(triTrans[0].x, triTrans[0].y);
+  ctx.lineTo(triTrans[1].x, triTrans[1].y);
+  ctx.lineTo(triTrans[2].x, triTrans[2].y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Vertices dots
+  const vCols = ['#38bdf8', '#4dffc3', '#f472b6'];
+  triTrans.forEach((p, idx) => {
+    ctx.fillStyle = vCols[idx];
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 2 * Math.PI); ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// TAB 3: ROTATED HYPERBOLIC FRAME (x² - y² = c)
+// -------------------------------------------------------------
+
+// 4. Family of Invariant Hyperbolas x² - y² = c and y² - x² = c
+function drawTab3HyperbolaFamily(OX, OY, S) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+
+  ctx.save();
+  // Right branches x² - y² = c (c > 0)
+  const cValuesPos = [0.25, 0.5, 2.0, 3.0];
+  for (const c of cValuesPos) {
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.15)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    let first = true;
+    const sq = Math.sqrt(c);
+    for (let i = -140; i <= 140; i++) {
+      const s = i / 65;
+      const px = sx(sq * Math.cosh(s)), py = sy(sq * Math.sinh(s));
+      if (px > 660 || py < 50 || py > H - 50) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Curve label
+    const lpx = sx(sq * Math.cosh(1.1)), lpy = sy(sq * Math.sinh(1.1));
+    if (lpx < 650 && lpy > 60 && lpy < H - 60) {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
+      ctx.font = 'italic 10px Inter';
+      ctx.fillText(`x²−y² = ${c}`, lpx + 5, lpy);
+    }
+  }
+
+  // Conjugate upper branches y² - x² = c (c > 0)
+  const cValuesNeg = [0.5, 1.5];
+  for (const c of cValuesNeg) {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    let first = true;
+    const sq = Math.sqrt(c);
+    for (let i = -140; i <= 140; i++) {
+      const s = i / 65;
+      const px = sx(sq * Math.sinh(s)), py = sy(sq * Math.cosh(s));
+      if (px > 660 || px < 50 || py < 50 || py > H - 50) { first = true; continue; }
+      first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 5. Transformed 2D Coordinate Grid under H(alpha)
+function drawTab3TransformedGrid(OX, OY, S, a) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const ch = Math.cosh(a), sh = Math.sinh(a);
+  const transform = (x, y) => ({
+    x: x * ch + y * sh,
+    y: x * sh + y * ch
+  });
+
+  const gridLines = [-2, -1, 0, 1, 2];
+
+  ctx.save();
+  // Ghost orthogonal grid
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  for (const k of gridLines) {
+    // Vertical line x = k
+    ctx.beginPath();
+    ctx.moveTo(sx(k), sy(-2.6)); ctx.lineTo(sx(k), sy(2.6));
+    ctx.stroke();
+    // Horizontal line y = k
+    ctx.beginPath();
+    ctx.moveTo(sx(-2.6), sy(k)); ctx.lineTo(sx(2.6), sy(k));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Transformed Rhombic Grid lines
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  ctx.lineWidth = 1.2;
+  // Transformed vertical lines x = k
+  for (const k of gridLines) {
+    const pStart = transform(k, -2.6);
+    const pEnd = transform(k, 2.6);
+    ctx.beginPath();
+    ctx.moveTo(sx(pStart.x), sy(pStart.y));
+    ctx.lineTo(sx(pEnd.x), sy(pEnd.y));
+    ctx.stroke();
+  }
+  // Transformed horizontal lines y = m
+  for (const m of gridLines) {
+    const pStart = transform(-2.6, m);
+    const pEnd = transform(2.6, m);
+    ctx.beginPath();
+    ctx.moveTo(sx(pStart.x), sy(pStart.y));
+    ctx.lineTo(sx(pEnd.x), sy(pEnd.y));
+    ctx.stroke();
+  }
+
+  // Intersection beads gliding along hyperbolas x² - y² = const
+  ctx.shadowBlur = 8;
+  for (const u of gridLines) {
+    for (const v of gridLines) {
+      const pt = transform(u, v);
+      const px = sx(pt.x), py = sy(pt.y);
+      if (px >= 50 && px <= 660 && py >= 50 && py <= H - 50) {
+        ctx.shadowColor = '#38bdf8';
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+// 6. Test Shapes under H(alpha): Circle -> Tilted Ellipse, Triangle
+function drawTab3TestShapes(OX, OY, S, a) {
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const ch = Math.cosh(a), sh = Math.sinh(a);
+  const transform = (x, y) => ({
+    x: x * ch + y * sh,
+    y: x * sh + y * ch
+  });
+
+  ctx.save();
+  // Shape A: Circle centered at (1.3, 0.3), radius R = 0.45
+  const cx0 = 1.3, cy0 = 0.3, R = 0.45;
+  const pcx0 = sx(cx0), pcy0 = sy(cy0);
+
+  // Ghost Circle
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.arc(pcx0, pcy0, R * S, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+  ctx.font = '500 10px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('Circle', pcx0, pcy0 + 3);
+  ctx.setLineDash([]);
+
+  // Transformed Tilted Ellipse via sampled perimeter points
+  const numPts = 64;
+  ctx.fillStyle = 'rgba(244, 114, 182, 0.15)';
+  ctx.strokeStyle = '#f472b6';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#f472b6';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  for (let i = 0; i <= numPts; i++) {
+    const th = (i / numPts) * 2 * Math.PI;
+    const u = cx0 + R * Math.cos(th);
+    const v = cy0 + R * Math.sin(th);
+    const pt = transform(u, v);
+    const px = sx(pt.x), py = sy(pt.y);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Center bead
+  const centerT = transform(cx0, cy0);
+  const ptcx = sx(centerT.x), ptcy = sy(centerT.y);
+  ctx.fillStyle = '#f472b6';
+  ctx.beginPath(); ctx.arc(ptcx, ptcy, 3, 0, 2 * Math.PI); ctx.fill();
+
+  // Shape B: Test Triangle at (0.2, 1.2), (0.8, 1.5), (0.3, 1.9)
+  const triOrig = [
+    { x: 0.2, y: 1.2 },
+    { x: 0.8, y: 1.5 },
+    { x: 0.3, y: 1.9 }
+  ];
+
+  // Ghost Triangle
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(sx(triOrig[0].x), sy(triOrig[0].y));
+  ctx.lineTo(sx(triOrig[1].x), sy(triOrig[1].y));
+  ctx.lineTo(sx(triOrig[2].x), sy(triOrig[2].y));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Transformed Triangle
+  const triTrans = triOrig.map(p => {
+    const pt = transform(p.x, p.y);
+    return { x: sx(pt.x), y: sy(pt.y) };
+  });
+
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = '#fde047';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(triTrans[0].x, triTrans[0].y);
+  ctx.lineTo(triTrans[1].x, triTrans[1].y);
+  ctx.lineTo(triTrans[2].x, triTrans[2].y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Vertex beads
+  const vCols = ['#38bdf8', '#4dffc3', '#f472b6'];
+  triTrans.forEach((p, idx) => {
+    ctx.fillStyle = vCols[idx];
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 2 * Math.PI); ctx.fill();
+  });
+
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// MAIN RENDER FUNCTION
+// -------------------------------------------------------------
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Background gradient
+  const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 750);
+  bgGrad.addColorStop(0, '#0c1125');
+  bgGrad.addColorStop(1, '#050711');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (currentTab === 1) renderTab1(paramN);
+  else if (currentTab === 2) renderTab2(paramAlpha);
+  else if (currentTab === 3) renderTab3(paramAlpha);
+  else if (currentTab === 4) renderTab4(paramAlpha);
+}
+
+// =============================================================
+// TAB 1: LINEAR SQUEEZE M(n)
+// =============================================================
+function renderTab1(n) {
+  const OX = 200, OY = 520, S = 120;
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+
+  drawAxesGrid(OX, OY, S, 0, 0, 680, H, true);
+
+  // Header Title
+  ctx.fillStyle = '#f8fafc'; ctx.font = '700 20px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('1. Linear Squeeze', 36, 36);
+
+  // Space Overlays (Family, Grid, Shapes)
+  drawTab12HyperbolaFamily(OX, OY, S, 1.0);
+  drawTab12TestShapes(OX, OY, S, n);
+
+  // Hyperbola xy = 1 guide curve (primary)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.5)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  let first = true;
+  for (let i = 18; i <= 450; i++) {
+    const xVal = i * 0.01;
+    const yVal = 1 / xVal;
+    const px = sx(xVal), py = sy(yVal);
+    if (px > 660 || py < 75 || py > OY + 10) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(77, 255, 195, 0.65)'; ctx.font = 'italic 12px Inter';
+  ctx.fillText('curve: x · y = 1', sx(3.3), sy(1 / 3.3) - 8);
+  ctx.restore();
+
+  // 1. Initial 1x1 Unit Square
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+  ctx.fillRect(OX, sy(1), S, S);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.strokeRect(OX, sy(1), S, S);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'; ctx.font = '500 11px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('1×1 Square', OX + S / 2, sy(0.5) + 4);
+  ctx.restore();
+
+  // 2. Transformed Squeezed Rectangle
+  const w = n;
+  const h = 1 / n;
+  const rx = sx(w), ry = sy(h);
+
+  ctx.save();
+  const rectGrad = ctx.createLinearGradient(OX, OY, rx, ry);
+  rectGrad.addColorStop(0, 'rgba(255, 159, 67, 0.12)');
+  rectGrad.addColorStop(1, 'rgba(77, 255, 195, 0.22)');
+  ctx.fillStyle = rectGrad;
+  ctx.fillRect(OX, ry, rx - OX, OY - ry);
+
+  ctx.strokeStyle = '#4dffc3';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#4dffc3';
+  ctx.shadowBlur = 10;
+  ctx.strokeRect(OX, ry, rx - OX, OY - ry);
+  ctx.shadowBlur = 0;
+
+  // Dimension labels
+  ctx.fillStyle = '#38bdf8'; ctx.font = '600 12px "JetBrains Mono", monospace';
+  ctx.fillText(`width = n = ${n.toFixed(2)}`, (OX + rx) / 2, OY + 22);
+
+  ctx.fillStyle = '#f43f5e'; ctx.textAlign = 'right';
+  ctx.fillText(`height = 1/n = ${h.toFixed(2)}`, OX - 10, (OY + ry) / 2 + 4);
+
+  // Corner tracking dot on xy = 1
+  ctx.shadowColor = '#4dffc3'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#4dffc3';
+  ctx.beginPath(); ctx.arc(rx, ry, 6, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(rx, ry, 2.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+
+
+  // -------------------------------------------------------------
+  // RIGHT SIDE: MATRIX CARDS
+  // -------------------------------------------------------------
+  drawTab1MatrixCard(n, h);
+}
+
+function cssVar(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+new MutationObserver(() => {
+  const card = document.getElementById('right-math-card');
+  if (card) card.dataset.mode = '';
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+function drawTab1MatrixCard(n, h) {
+  const card = document.getElementById('right-math-card');
+  if (!card) return;
+  if (card.dataset.mode !== 'tab1') {
+    card.dataset.mode = 'tab1';
+    card.innerHTML = `
+      <div class="rmc-title" style="color: var(--math-hyperbolic);">The Squeeze Matrix M(n)</div>
+      <div class="rmc-sub">Transforms width by n and height by 1/n to keep Area = 1:</div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Algebraic Form &amp; Numerical Values:</div>
+        <div class="rmc-tex" id="rmc-t1-mat"></div>
+      </div>
+    `;
+  }
+  const cBlue = cssVar('--math-euclidean', '#38bdf8');
+  const cRed = cssVar('--math-hyperbolic', '#f43f5e');
+  const cDim = cssVar('--text-muted', '#94a3b8');
+  renderLatex('rmc-t1-mat', `\\begin{bmatrix} {\\color{${cBlue}}n} & {\\color{${cDim}}0} \\\\[6pt] {\\color{${cDim}}0} & {\\color{${cRed}}\\dfrac{1}{n}} \\end{bmatrix} = \\begin{bmatrix} {\\color{${cBlue}}${n.toFixed(2)}} & {\\color{${cDim}}0.00} \\\\[6pt] {\\color{${cDim}}0.00} & {\\color{${cRed}}${h.toFixed(2)}} \\end{bmatrix}`);
+}
+
+// =============================================================
+// TAB 2: EXPONENTIAL SQUEEZE M(e^alpha)
+// =============================================================
+function renderTab2(a) {
+  const OX = 180, OY = 520, S = 110;
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+  const w = Math.exp(a);
+  const h = 1 / w;
+
+  drawAxesGrid(OX, OY, S, 0, 0, 680, H, true);
+
+  // Header Title
+  ctx.fillStyle = '#f8fafc'; ctx.font = '700 20px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('2. Exponential Squeeze', 36, 36);
+
+  // Space Overlays (Family, Grid, Shapes)
+  drawTab12HyperbolaFamily(OX, OY, S, 1.0);
+  drawTab12TestShapes(OX, OY, S, w);
+
+  // Hyperbola xy = 1 guide curve
+  ctx.save();
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.45)'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  let first = true;
+  for (let i = 18; i <= 450; i++) {
+    const xVal = i * 0.01;
+    const yVal = 1 / xVal;
+    const px = sx(xVal), py = sy(yVal);
+    if (px > 660 || py < 75 || py > OY + 10) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 1. Initial 1x1 Unit Square (corresponds to alpha = 0)
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+  ctx.fillRect(OX, sy(1), S, S);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.strokeRect(OX, sy(1), S, S);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'; ctx.font = '500 11px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('1×1 Square', OX + S / 2, sy(0.5) + 4);
+  ctx.restore();
+
+  // 2. Transformed Squeezed Rectangle with e^alpha
+  const rx = sx(w), ry = sy(h);
+
+  ctx.save();
+  const rectGrad = ctx.createLinearGradient(OX, OY, rx, ry);
+  rectGrad.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+  rectGrad.addColorStop(1, 'rgba(253, 224, 71, 0.22)');
+  ctx.fillStyle = rectGrad;
+  ctx.fillRect(OX, ry, rx - OX, OY - ry);
+
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
+  ctx.strokeRect(OX, ry, rx - OX, OY - ry);
+  ctx.shadowBlur = 0;
+
+  // Dimension labels using eᵅ and e⁻ᵅ
+  ctx.fillStyle = '#38bdf8'; ctx.font = '600 12px "JetBrains Mono", monospace';
+  ctx.fillText(`x = eᵅ = ${w.toFixed(2)}`, (OX + rx) / 2, OY + 22);
+
+  ctx.fillStyle = '#f43f5e'; ctx.textAlign = 'right';
+  ctx.fillText(`y = e⁻ᵅ = ${h.toFixed(2)}`, OX - 10, (OY + ry) / 2 + 4);
+
+  // Corner point
+  ctx.shadowColor = '#fde047'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath(); ctx.arc(rx, ry, 6, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(rx, ry, 2.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+
+
+  // -------------------------------------------------------------
+  // RIGHT SIDE: EXPONENTIAL MATRIX CARD
+  // -------------------------------------------------------------
+  drawTab2MatrixCard(a, w, h);
+}
+
+function drawTab2MatrixCard(a, w, h) {
+  const card = document.getElementById('right-math-card');
+  if (!card) return;
+  const cBlue = cssVar('--math-euclidean', '#38bdf8');
+  const cRed = cssVar('--math-hyperbolic', '#f43f5e');
+  const cAmber = cssVar('--math-null', '#fbbf24');
+  const cPurple = cssVar('--math-complex', '#c084fc');
+  const cDim = cssVar('--text-muted', '#94a3b8');
+  if (card.dataset.mode !== 'tab2') {
+    card.dataset.mode = 'tab2';
+    card.innerHTML = `
+      <div class="rmc-title" style="color: var(--math-null);">The Exponential Squeeze Matrix <span id="rmc-t2-title"></span></div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Coordinate Equations:</div>
+        <div class="rmc-coords-row">
+          <div class="rmc-tex rmc-tex-sm c-blue" id="rmc-t2-x"></div>
+          <div class="rmc-tex rmc-tex-sm c-red" id="rmc-t2-y"></div>
+          <div class="rmc-tex rmc-tex-sm c-muted" id="rmc-t2-xy"></div>
+        </div>
+      </div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Algebraic &amp; Evaluated Matrix:</div>
+        <div class="rmc-tex" id="rmc-t2-mat"></div>
+      </div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Algebraic Properties:</div>
+        <div class="rmc-props-list">
+          <div class="rmc-tex rmc-tex-sm c-blue" id="rmc-t2-p1"></div>
+          <div class="rmc-tex rmc-tex-sm c-purple" id="rmc-t2-p2"></div>
+          <div class="rmc-tex rmc-tex-sm c-amber" id="rmc-t2-p3"></div>
+        </div>
+      </div>
+    `;
+    renderLatex('rmc-t2-title', 'M(e^{\\alpha})');
+    renderLatex('rmc-t2-x', 'x = e^{\\alpha}');
+    renderLatex('rmc-t2-y', 'y = \\dfrac{1}{e^{\\alpha}}');
+    renderLatex('rmc-t2-xy', '(x \\cdot y = 1)');
+    renderLatex('rmc-t2-p1', '1.\\;\\text{Identity: } M(0) = I');
+    renderLatex('rmc-t2-p2', '2.\\;\\text{Composition: } M(\\alpha_1)\\cdot M(\\alpha_2) = M(\\alpha_1 + \\alpha_2)');
+    renderLatex('rmc-t2-p3', '3.\\;\\text{Inverse: } M(\\alpha)^{-1} = M(-\\alpha)');
+  }
+  renderLatex('rmc-t2-mat', `\\begin{bmatrix} {\\color{${cBlue}}e^{\\alpha}} & {\\color{${cDim}}0} \\\\[6pt] {\\color{${cDim}}0} & {\\color{${cRed}}\\dfrac{1}{e^{\\alpha}}} \\end{bmatrix} = \\begin{bmatrix} {\\color{${cBlue}}${w.toFixed(2)}} & {\\color{${cDim}}0.00} \\\\[6pt] {\\color{${cDim}}0.00} & {\\color{${cRed}}${h.toFixed(2)}} \\end{bmatrix}`);
+}
+
+// =============================================================
+// TAB 3: 45° ROTATION -> HYPERBOLIC ROTATION MATRIX
+// =============================================================
+function renderTab3(a) {
+  const OX = 350, OY = 360, S = 115;
+  const sx = x => OX + x * S;
+  const sy = y => OY - y * S;
+
+  drawAxesGrid(OX, OY, S, 0, 0, 680, H, false);
+
+  // Header Title
+  ctx.fillStyle = '#f8fafc'; ctx.font = '700 20px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('3. Rotating 45°', 36, 36);
+
+  // Space Overlays (Family, Grid, Shapes)
+  drawTab3HyperbolaFamily(OX, OY, S);
+  drawTab3TestShapes(OX, OY, S, a);
+
+  // Dashed Asymptotes y = x and y = -x
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.8), sy(2.8));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.8), sy(-2.8));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Unit Hyperbola curve x² - y² = 1 (Right Branch)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  let first = true;
+  for (let i = -160; i <= 160; i++) {
+    const s = i / 65;
+    const px = sx(Math.cosh(s)), py = sy(Math.sinh(s));
+    if (px > 660 || py < 50 || py > H - 50) { first = true; continue; }
+    first ? (ctx.moveTo(px, py), first = false) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 1. Initial 1x1 Unit Square
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.strokeRect(OX, sy(1), S, S);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'; ctx.font = '500 11px Inter'; ctx.textAlign = 'center';
+  ctx.fillText('1×1 Square', OX + S / 2, sy(0.5) + 4);
+  ctx.restore();
+
+  // 2. Transformed Shape under Hyperbolic Rotation Matrix:
+  // Basis vectors:
+  // Column 1: v1 = (cosh a, sinh a)
+  // Column 2: v2 = (sinh a, cosh a)
+  const ch = Math.cosh(a);
+  const sh = Math.sinh(a);
+
+  const p0 = [OX, OY];
+  const p1 = [sx(ch), sy(sh)];
+  const p2 = [sx(ch + sh), sy(sh + ch)];
+  const p3 = [sx(sh), sy(ch)];
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(p0[0], p0[1]);
+  ctx.lineTo(p1[0], p1[1]);
+  ctx.lineTo(p2[0], p2[1]);
+  ctx.lineTo(p3[0], p3[1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Column vectors v1 and v2 arrows
+  drawVector(OX, OY, p1[0], p1[1], '#38bdf8', '');
+  drawVector(OX, OY, p3[0], p3[1], '#f43f5e', '');
+
+  // Point on hyperbola (vertex v1)
+  ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath(); ctx.arc(p1[0], p1[1], 6.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(p1[0], p1[1], 3, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+
+
+  // -------------------------------------------------------------
+  // RIGHT SIDE: ROTATION SANDWICH CARDS
+  // -------------------------------------------------------------
+  drawTab3MatrixCard(a, ch, sh);
+}
+
+function drawVector(x0, y0, x1, y1, color, label) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+  // Arrowhead
+  const ang = Math.atan2(y1 - y0, x1 - x0);
+  const headLen = 10;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - headLen * Math.cos(ang - Math.PI / 6), y1 - headLen * Math.sin(ang - Math.PI / 6));
+  ctx.lineTo(x1 - headLen * Math.cos(ang + Math.PI / 6), y1 - headLen * Math.sin(ang + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+
+  if (label) {
+    ctx.font = '600 11px Inter'; ctx.textAlign = 'left';
+    ctx.fillText(label, x1 + 10, y1 + 4);
+  }
+  ctx.restore();
+}
+
+function drawTab3MatrixCard(a, ch, sh) {
+  const card = document.getElementById('right-math-card');
+  if (!card) return;
+  const cBlue = cssVar('--math-euclidean', '#38bdf8');
+  const cRed = cssVar('--math-hyperbolic', '#f43f5e');
+  const cAmber = cssVar('--math-null', '#fbbf24');
+  if (card.dataset.mode !== 'tab3') {
+    card.dataset.mode = 'tab3';
+    card.innerHTML = `
+      <div class="rmc-title" style="color: var(--math-euclidean);">The Sandwiched Conjugation: <span id="rmc-t3-title"></span></div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Conjugation Equation:</div>
+        <div class="rmc-tex rmc-tex-sm" id="rmc-t3-eq1"></div>
+        <div class="rmc-tex rmc-tex-sm" id="rmc-t3-eq2"></div>
+        <div class="rmc-tex" id="rmc-t3-eq3"></div>
+      </div>
+      <div class="rmc-box">
+        <div class="rmc-box-label" id="rmc-t3-eval-label">Live Numerical Evaluation:</div>
+        <div class="rmc-tex" id="rmc-t3-eval"></div>
+      </div>
+    `;
+    renderLatex('rmc-t3-title', 'R \\cdot M \\cdot R^{-1}');
+    renderLatex('rmc-t3-eq1', `H(\\alpha) = {\\color{${cAmber}}R_{45^\\circ}} \\cdot M(e^{\\alpha}) \\cdot {\\color{${cAmber}}R_{-45^\\circ}}`);
+    renderLatex('rmc-t3-eq2', `= \\frac{1}{\\sqrt{2}}\\begin{bmatrix} 1 & -1 \\\\[4pt] 1 & 1 \\end{bmatrix} \\begin{bmatrix} {\\color{${cBlue}}e^{\\alpha}} & 0 \\\\[4pt] 0 & {\\color{${cRed}}\\frac{1}{e^{\\alpha}}} \\end{bmatrix} \\frac{1}{\\sqrt{2}}\\begin{bmatrix} 1 & 1 \\\\[4pt] -1 & 1 \\end{bmatrix}`);
+    renderLatex('rmc-t3-eq3', `\\equiv \\begin{bmatrix} {\\color{${cBlue}}\\cosh(\\alpha)} & {\\color{${cRed}}\\sinh(\\alpha)} \\\\[6pt] {\\color{${cRed}}\\sinh(\\alpha)} & {\\color{${cBlue}}\\cosh(\\alpha)} \\end{bmatrix}`);
+  }
+  const lbl = document.getElementById('rmc-t3-eval-label');
+  if (lbl) lbl.textContent = `Live Numerical Evaluation (α = ${(a >= 0 ? '+' : '') + a.toFixed(2)}):`;
+  renderLatex('rmc-t3-eval', `\\begin{bmatrix} {\\color{${cBlue}}\\cosh(\\alpha)} & {\\color{${cRed}}\\sinh(\\alpha)} \\\\[6pt] {\\color{${cRed}}\\sinh(\\alpha)} & {\\color{${cBlue}}\\cosh(\\alpha)} \\end{bmatrix} = \\begin{bmatrix} {\\color{${cBlue}}${ch.toFixed(2)}} & {\\color{${cRed}}${sh.toFixed(2)}} \\\\[6pt] {\\color{${cRed}}${sh.toFixed(2)}} & {\\color{${cBlue}}${ch.toFixed(2)}} \\end{bmatrix}`);
+}
+
+// =============================================================
+// TAB 4: ALGEBRAIC ORIGIN OF COSH & SINH
+// =============================================================
+function renderTab4(a) {
+  // Left side: Graph of e^alpha, e^-alpha, cosh(alpha), sinh(alpha)
+  const OX = 340, OY = 380, SX = 100, SY = 55;
+  const gx = x => OX + x * SX;
+  const gy = y => OY - y * SY;
+
+  // Header Title
+  ctx.fillStyle = '#f8fafc'; ctx.font = '700 20px Inter'; ctx.textAlign = 'left';
+  ctx.fillText('4. Algebraic Origin', 36, 36);
+
+  // Graph axes & grid
+  drawAxesGrid(OX, OY, SX, 0, 80, 680, H - 80, false, SY);
+
+  const e_pos = Math.exp(a);
+  const e_neg = Math.exp(-a);
+  const ch = Math.cosh(a);
+  const sh = Math.sinh(a);
+
+  // 1. Curve: e^x (Green)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.45)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = -280; i <= 280; i++) {
+    const xVal = i * 0.01;
+    const yVal = Math.exp(xVal);
+    const px = gx(xVal), py = gy(yVal);
+    if (py < 80 || py > H - 40 || px < 20 || px > 670) continue;
+    i === -280 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 2. Curve: e^-x (Rose)
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = -280; i <= 280; i++) {
+    const xVal = i * 0.01;
+    const yVal = Math.exp(-xVal);
+    const px = gx(xVal), py = gy(yVal);
+    if (py < 80 || py > H - 40 || px < 20 || px > 670) continue;
+    i === -280 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 3. Curve: cosh(x) (Amber, prominent)
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = -280; i <= 280; i++) {
+    const xVal = i * 0.01;
+    const yVal = Math.cosh(xVal);
+    const px = gx(xVal), py = gy(yVal);
+    if (py < 80 || py > H - 40 || px < 20 || px > 670) continue;
+    i === -280 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 4. Curve: sinh(x) (Cyan, prominent)
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = -280; i <= 280; i++) {
+    const xVal = i * 0.01;
+    const yVal = Math.sinh(xVal);
+    const px = gx(xVal), py = gy(yVal);
+    if (py < 80 || py > H - 40 || px < 20 || px > 670) continue;
+    i === -280 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Vertical line at current alpha
+  const curX = gx(a);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(curX, 85); ctx.lineTo(curX, H - 40); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dots at current alpha
+  drawPlotDot(curX, gy(e_pos), '#4dffc3', `eᵅ = ${e_pos.toFixed(2)}`);
+  drawPlotDot(curX, gy(e_neg), '#f472b6', `e⁻ᵅ = ${e_neg.toFixed(2)}`);
+  drawPlotDot(curX, gy(ch), '#fbbf24', `cosh α = ${ch.toFixed(2)}`);
+  drawPlotDot(curX, gy(sh), '#38bdf8', `sinh α = ${sh.toFixed(2)}`);
+  ctx.restore();
+
+  // Graph Legend
+  drawGraphLegend(40, H - 95);
+
+  // -------------------------------------------------------------
+  // RIGHT SIDE: ALGEBRAIC PROOF & DERIVATION CARDS
+  // -------------------------------------------------------------
+  drawTab4AlgebraCard(a, e_pos, e_neg, ch, sh);
+}
+
+function drawPlotDot(x, y, color, label) {
+  if (y < 80 || y > H - 40) return;
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = 12;
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 2, 0, 2 * Math.PI); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = color; ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.textAlign = x > 480 ? 'right' : 'left';
+  ctx.fillText(label, x > 480 ? x - 10 : x + 10, y + 4);
+  ctx.restore();
+}
+
+function drawGraphLegend(x, y) {
+  drawCard(x, y, 600, 48, 8, 'rgba(15, 23, 42, 0.75)', 'rgba(255, 255, 255, 0.08)');
+  const items = [
+    { color: '#fbbf24', label: 'cosh(α) = (eᵅ + e⁻ᵅ)/2' },
+    { color: '#38bdf8', label: 'sinh(α) = (eᵅ − e⁻ᵅ)/2' },
+    { color: '#4dffc3', label: 'eᵅ' },
+    { color: '#f472b6', label: 'e⁻ᵅ' },
+  ];
+  let cx = x + 16;
+  items.forEach(it => {
+    ctx.fillStyle = it.color; ctx.fillRect(cx, y + 20, 14, 4);
+    ctx.font = '600 11px Inter'; ctx.textAlign = 'left';
+    ctx.fillText(it.label, cx + 20, y + 26);
+    cx += ctx.measureText(it.label).width + 36;
+  });
+}
+
+function drawTab4AlgebraCard(a, e_pos, e_neg, ch, sh) {
+  const card = document.getElementById('right-math-card');
+  if (!card) return;
+  if (card.dataset.mode !== 'tab4') {
+    card.dataset.mode = 'tab4';
+    const cBlue = cssVar('--math-euclidean', '#38bdf8');
+    const cGreen = cssVar('--math-hyperbolic', '#4dffc3');
+    const cAmber = cssVar('--math-null', '#fbbf24');
+    const cPink = cssVar('--math-vec-v', '#f472b6');
+    card.innerHTML = `
+      <div class="rmc-title" style="color: var(--math-null);">Algebraic Origin of cosh(α) and sinh(α)</div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Exact Definitions:</div>
+        <div class="rmc-row">
+          <div class="rmc-tex" id="rmc-t4-cosh"></div>
+          <span class="rmc-note">(Even Part / Average)</span>
+        </div>
+        <div class="rmc-row">
+          <div class="rmc-tex" id="rmc-t4-sinh"></div>
+          <span class="rmc-note">(Odd Part / Difference)</span>
+        </div>
+      </div>
+      <div class="rmc-box">
+        <div class="rmc-box-label">Reconstructing Exponentials:</div>
+        <div class="rmc-tex rmc-tex-sm" id="rmc-t4-recon"></div>
+      </div>
+    `;
+    renderLatex('rmc-t4-cosh', `{\\color{${cAmber}}\\cosh(\\alpha)} = \\frac{{\\color{${cGreen}}e^{\\alpha}} + {\\color{${cPink}}\\frac{1}{e^{\\alpha}}}}{2}`);
+    renderLatex('rmc-t4-sinh', `{\\color{${cBlue}}\\sinh(\\alpha)} = \\frac{{\\color{${cGreen}}e^{\\alpha}} - {\\color{${cPink}}\\frac{1}{e^{\\alpha}}}}{2}`);
+    renderLatex('rmc-t4-recon', `\\begin{aligned} {\\color{${cAmber}}\\cosh(\\alpha)} + {\\color{${cBlue}}\\sinh(\\alpha)} &= {\\color{${cGreen}}e^{\\alpha}} \\\\[8pt] {\\color{${cAmber}}\\cosh(\\alpha)} - {\\color{${cBlue}}\\sinh(\\alpha)} &= {\\color{${cPink}}\\frac{1}{e^{\\alpha}}} \\end{aligned}`);
+  }
+}
+
+// -------------------------------------------------------------
+// GRID HELPER FOR GRAPHS
+// -------------------------------------------------------------
+function drawAxesGrid(ox, oy, sx, clipX, clipY, clipW, clipH, isPositiveOnly = false, sy = null) {
+  const scaleY = sy || sx;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(clipX, clipY, clipW, clipH); ctx.clip();
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)'; ctx.lineWidth = 1;
+  const minX = Math.floor((clipX - ox) / sx);
+  const maxX = Math.ceil((clipX + clipW - ox) / sx);
+  const minY = Math.floor((oy - (clipY + clipH)) / scaleY);
+  const maxY = Math.ceil((oy - clipY) / scaleY);
+
+  ctx.beginPath();
+  for (let x = minX; x <= maxX; x++) {
+    const px = ox + x * sx;
+    ctx.moveTo(px, clipY); ctx.lineTo(px, clipY + clipH);
+  }
+  for (let y = minY; y <= maxY; y++) {
+    const py = oy - y * scaleY;
+    ctx.moveTo(clipX, py); ctx.lineTo(clipX + clipW, py);
+  }
+  ctx.stroke();
+
+  // Main Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(clipX, oy); ctx.lineTo(clipX + clipW, oy);
+  ctx.moveTo(ox, clipY); ctx.lineTo(ox, clipY + clipH);
+  ctx.stroke();
+
+  // Tick labels
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  for (let x = minX; x <= maxX; x++) {
+    if (x === 0 || (isPositiveOnly && x < 0)) continue;
+    const px = ox + x * sx;
+    if (px > clipX + 20 && px < clipX + clipW - 20) {
+      ctx.fillText(x.toString(), px, oy + 14);
+    }
+  }
+  ctx.textAlign = 'right';
+  for (let y = minY; y <= maxY; y++) {
+    if (y === 0 || (isPositiveOnly && y < 0)) continue;
+    const py = oy - y * scaleY;
+    if (py > clipY + 20 && py < clipY + clipH - 20) {
+      ctx.fillText(y.toString(), ox - 6, py + 4);
+    }
+  }
+  ctx.restore();
+}
+
+// -------------------------------------------------------------
+// ANIMATION LOOP
+// -------------------------------------------------------------
+let lastTs = null;
+function animate(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (!paused && autoPlay) {
+    if (currentTab === 1) {
+      paramN += dirN * 0.45 * dt;
+      if (paramN > 2.8) { paramN = 2.8; dirN = -1; }
+      else if (paramN < 0.25) { paramN = 0.25; dirN = 1; }
+    } else {
+      paramAlpha += dirAlpha * 0.45 * dt;
+      if (paramAlpha > 1.45) { paramAlpha = 1.45; dirAlpha = -1; }
+      else if (paramAlpha < -1.45) { paramAlpha = -1.45; dirAlpha = 1; }
+    }
+    updateSliderConfig();
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+// Initialize
+updateSliderConfig();
+requestAnimationFrame(animate);
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Circle to Hyperbola - The Sign That Changes Everything</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for true LaTeX mathematical typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .latex-tag {
+      position: absolute;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      line-height: 1.25;
+      filter: none;
+      will-change: transform;
+    }
+    .tag-big-eq .katex {
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .tag-type .katex {
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .tag-sub .katex {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+        #hint {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 16px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Main Centered Morph Equation -->
+      <div id="m-eq" class="latex-tag tag-big-eq" style="top: 36px; left: 0; width: 1280px; text-align: center;"></div>
+      <div id="m-type" class="latex-tag tag-type" style="top: 96px; left: 0; width: 1280px; text-align: center;"></div>
+      <div id="m-param" class="latex-tag tag-sub" style="top: 124px; left: 0; width: 1280px; text-align: center;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+
+// KaTeX Overlay & Scaling helpers with text fallback
+const latexCache = new Map();
+function renderLatex(id, tex, isDisplay = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (latexCache.get(id) === tex) return;
+
+  if (window.katex) {
+    try {
+      katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+      latexCache.set(id, tex);
+      return;
+    } catch (e) {
+      console.warn('KaTeX render error on ' + id + ':', e);
+    }
+  }
+
+  // Fallback text
+  el.textContent = tex
+    .replace(/\\text\{([^}]+)\}/g, '$1')
+    .replace(/\\color\{[^}]+\}\{([^}]+)\}/g, '$1')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\quad/g, '  ')
+    .replace(/\\/g, '');
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!wrapper) return;
+  const scale = wrapper.clientWidth / 1280;
+  const overlay = document.getElementById('math-overlay');
+  if (overlay) overlay.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const OX = W/2, OY = H/2, S = 130;
+function sx(x){return OX+x*S;} function sy(y){return OY-y*S;}
+
+let t=0, paused=false, last=null;
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();paused=!paused;}});
+
+function eio(tt){return tt<0.5?2*tt*tt:-1+(4-2*tt)*tt;}
+
+// k keyframes: circle(1) -> hold -> ease to hyperbola(-1) -> hold -> ease back to circle(1)
+// Total cycle: 12 seconds
+const K_PERIOD = 12;
+function getK(time){
+  const p = (time % K_PERIOD) / K_PERIOD; // 0..1
+  // 0.00–0.12  hold at k=1   (circle)
+  // 0.12–0.42  ease k: 1 → -1
+  // 0.42–0.58  hold at k=-1  (hyperbola)
+  // 0.58–0.88  ease k: -1 → 1
+  // 0.88–1.00  hold at k=1   (circle)
+  if(p < 0.12) return 1;
+  if(p < 0.42) return 1 - 2 * eio((p - 0.12) / 0.30);
+  if(p < 0.58) return -1;
+  if(p < 0.88) return -1 + 2 * eio((p - 0.58) / 0.30);
+  return 1;
+}
+
+function bg(){ctx.clearRect(0, 0, W, H);}
+
+function grid(){
+  ctx.strokeStyle='rgba(100,140,220,0.07)';ctx.lineWidth=1;
+  for(let i=-6;i<=6;i++){
+    ctx.beginPath();ctx.moveTo(sx(i),0);ctx.lineTo(sx(i),H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,sy(i));ctx.lineTo(W,sy(i));ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(180,200,255,0.25)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,OY);ctx.lineTo(W,OY);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(OX,0);ctx.lineTo(OX,H);ctx.stroke();
+  ctx.fillStyle='rgba(180,200,255,0.38)';ctx.font='11px "JetBrains Mono", monospace';ctx.textAlign='center';
+  for(let i=-4;i<=4;i++){
+    if(!i)continue;
+    ctx.fillText(i,sx(i),OY+20);
+    ctx.textAlign='right';ctx.fillText(i,OX-8,sy(i)+4);ctx.textAlign='center';
+  }
+  ctx.fillStyle='rgba(180,200,255,0.5)';ctx.font='16px Inter';
+  ctx.textAlign='left';ctx.fillText('x',W-26,OY-9);
+  ctx.textAlign='right';ctx.fillText('y',OX+18,22);
+}
+
+function curveColor(k){
+  // Circle (k=1): #4dffc3 mint  Hyperbola (k=-1): #f43f5e coral  Lines (k=0): #fbbf24 amber
+  const f=(k+1)/2; // 0..1
+  if(f>0.5){
+    const u=(f-0.5)*2; // 0..1 from lines to circle
+    return`rgb(${Math.round(255*(1-u)+77*u)},${Math.round(209*(1-u)+255*u)},${Math.round(102*(1-u)+195*u)})`;
+  } else {
+    const u=f*2; // 0..1 from hyperbola to lines
+    return`rgb(${Math.round(255*(1-u)+255*u)},${Math.round(107*(1-u)+209*u)},${Math.round(107*(1-u)+102*u)})`;
+  }
+}
+
+function drawConic(k){
+  const color=curveColor(k);
+  ctx.strokeStyle=color; ctx.lineWidth=2.8;
+  ctx.shadowColor=color; ctx.shadowBlur=14;
+
+  if(Math.abs(k)<0.015){
+    // two vertical lines x=+-1
+    ctx.beginPath();ctx.moveTo(sx(1),0);ctx.lineTo(sx(1),H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sx(-1),0);ctx.lineTo(sx(-1),H);ctx.stroke();
+  } else if(k>0){
+    // ellipse: x=cos(t), y=sin(t)/sqrt(k)
+    const ry=1/Math.sqrt(k);
+    ctx.beginPath();
+    for(let i=0;i<=360;i++){
+      const a=i/360*Math.PI*2;
+      const px=sx(Math.cos(a)),py=sy(Math.sin(a)*ry);
+      i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.closePath();ctx.stroke();
+  } else {
+    // hyperbola: x=+-cosh(s), y=sinh(s)/sqrt(|k|)
+    const sc=1/Math.sqrt(-k);
+    const TMAX=2.8;
+    for(const sign of[1,-1]){
+      ctx.beginPath();let f=true;
+      for(let i=-200;i<=200;i++){
+        const s=(i/200)*TMAX;
+        const px=sx(sign*Math.cosh(s)), py=sy(Math.sinh(s)*sc);
+        if(py<-10||py>H+10){f=true;continue;}
+        f?(ctx.moveTo(px,py),f=false):ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.shadowBlur=0;
+}
+
+function drawEquation(k){
+  const CY = 82;
+  ctx.font = '700 40px Inter';
+
+  const ak = Math.abs(k);
+  const sign = k >= 0 ? '+' : '\u2212';
+  const signColor = k >= 0 ? '#4dffc3' : (ak < 0.1 ? '#fbbf24' : '#f43f5e');
+  // coefficient: show when not ≈1
+  const coefStr = (ak < 0.98 || ak > 1.02) ? ak.toFixed(2) + '\u00B7' : '';
+
+  // Anchor the sign character at W/2.
+  // Left of sign: "x²  "  Right-aligned ending at W/2
+  // Sign at W/2
+  // Right of sign: "  <coef>y² = 1"  Left-aligned from W/2
+  const leftStr  = 'x\u00B2  ';
+  const rightStr = '  ' + coefStr + 'y\u00B2 = 1';
+
+  const lw = ctx.measureText(leftStr).width;
+  const sw = ctx.measureText(sign).width;
+
+  // "x²  " ends at W/2, sign starts at W/2
+  ctx.fillStyle = '#e2e8f0';
+  ctx.textAlign = 'right';
+  ctx.fillText(leftStr, W/2, CY);
+
+  ctx.fillStyle = signColor;
+  ctx.textAlign = 'left';
+  ctx.fillText(sign, W/2, CY);
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(rightStr, W/2 + sw, CY);
+
+  // type label
+  let type, tColor;
+  if(k > 0.06){ type = ak > 0.94 ? 'Circle' : 'Ellipse'; tColor = ak > 0.94 ? '#4dffc3' : '#74b9ff'; }
+  else if(ak <= 0.06){ type = 'Two Lines  (degenerate)'; tColor = '#fbbf24'; }
+  else { type = 'Hyperbola'; tColor = '#f43f5e'; }
+  ctx.font = '600 17px Inter'; ctx.fillStyle = tColor; ctx.textAlign = 'center';
+  ctx.fillText(type, W/2, CY + 38);
+}
+
+
+function tick(ts){
+  if(!last)last=ts;
+  if(!paused)t+=(ts-last)/1000;
+  last=ts;
+  bg();grid();
+  const k=getK(t);
+  drawConic(k);
+  drawEquation(k);
+  requestAnimationFrame(tick);
+}
+// Ensure KaTeX initializes as soon as available
+function onKatexReady() {
+  latexCache.clear();
+  updateOverlayScale();
+}
+
+updateOverlayScale();
+requestAnimationFrame(tick);
+
+if (window.katex) {
+  onKatexReady();
+} else {
+  const checkTimer = setInterval(() => {
+    if (window.katex) {
+      clearInterval(checkTimer);
+      onKatexReady();
+    }
+  }, 40);
+  setTimeout(() => clearInterval(checkTimer), 4000);
+}
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>

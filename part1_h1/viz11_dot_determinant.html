@@ -1,0 +1,755 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperbolic Geometry - Dot Product & Determinant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+        #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+    }
+    #canvas-wrapper {
+      position: relative;
+      width: min(94vw, calc((100vh - var(--stage-v-margin)) * 16 / 9));
+      max-width: 94vw;
+      max-height: calc(100vh - var(--stage-v-margin));
+      aspect-ratio: 16 / 9;
+      box-shadow: none;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: var(--bg-stage);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    #math-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+    .math-card {
+      position: absolute;
+      top: 24px;
+      left: 650px;
+      width: 590px;
+      height: auto;
+      background: var(--surface-glass-strong);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: none;
+      backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: -0.01em;
+      margin-bottom: 2px;
+    }
+    .eq-block {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .eq-block-highlight {
+      background: color-mix(in srgb, var(--math-euclidean) 6%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+    }
+    .eq-block-green {
+      background: color-mix(in srgb, var(--math-hyperbolic) 6%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-hyperbolic) 22%, transparent);
+    }
+    .eq-block-pink {
+      background: color-mix(in srgb, var(--math-vec-v) 6%, transparent);
+      border: 1px solid color-mix(in srgb, var(--math-vec-v) 22%, transparent);
+    }
+    .eq-big .katex {
+      font-size: 24px;
+    }
+    .eq-medium .katex {
+      font-size: 20px;
+    }
+    .eval-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .eval-row .katex, .eval-box .katex {
+      font-size: 17.5px;
+    }
+        #ui {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      padding: 4px 10px;
+      background: var(--surface-glass);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-xs);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: none;
+      max-width: 96%;
+      white-space: nowrap;
+    }
+    .btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover:not(.active) {
+      background: var(--surface-card-hover);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: color-mix(in srgb, var(--math-hyperbolic) 18%, transparent);
+      border-color: var(--math-hyperbolic);
+      color: var(--math-hyperbolic);
+      box-shadow: none;
+    }
+    .btn-tab {
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .btn-tab.active {
+      background: color-mix(in srgb, var(--math-euclidean) 22%, transparent);
+      border-color: var(--math-euclidean);
+      color: var(--math-euclidean);
+      box-shadow: none;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--surface-card-hover);
+      margin: 0 4px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type=range] {
+      width: 65px;
+      accent-color: var(--math-hyperbolic);
+      cursor: pointer;
+    }
+    .param-readout {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      min-width: 48px;
+    }
+    .hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+  <script src="../shared/theme-bridge.js"></script>
+</head>
+<body>
+<div id="container">
+  <div id="canvas-wrapper">
+    <canvas id="c"></canvas>
+    <div id="math-overlay">
+      <!-- Big Algebraic Centered Card -->
+      <div id="card-panel" class="math-card">
+        <div id="card-title" class="card-title"></div>
+        <div id="card-block-1" class="eq-block eq-big"></div>
+        <div id="card-block-2" class="eq-block eq-medium"></div>
+        <div id="card-block-3" class="eq-block eq-medium"></div>
+      </div>
+    </div>
+    <div id="ui">
+    <button class="btn btn-tab active" id="tab-1" onclick="setTab(1)">[1] Dot</button>
+    <button class="btn btn-tab" id="tab-2" onclick="setTab(2)">[2] Det</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button class="btn" id="btn-reset" onclick="resetPoints()">Reset</button>
+
+    <div class="divider"></div>
+
+    <button class="btn active" id="btn-lock" onclick="toggleLock()">Lock Unit</button>
+
+    <div class="divider"></div>
+
+    <div class="slider-group">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-null);">α₁:</span>
+      <input type="range" id="slider-a1" min="-1.40" max="1.40" step="0.01" value="-0.45" style="accent-color: var(--math-null);" oninput="onSliderA1(this.value)">
+      <span id="param-readout-a1" class="param-readout" style="color: var(--math-null);">-0.45</span>
+    </div>
+
+    <div class="slider-group">
+      <span style="font-size: 12px; font-family: var(--font-mono); color: var(--math-euclidean);">α₂:</span>
+      <input type="range" id="slider-a2" min="-1.40" max="1.40" step="0.01" value="0.75" style="accent-color: var(--math-euclidean);" oninput="onSliderA2(this.value)">
+      <span id="param-readout-a2" class="param-readout" style="color: var(--math-euclidean);">+0.75</span>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+const DPR = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvas.width = W * DPR; canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Geometric Plane Center moved comfortably to the left
+const OX = 270, OY = 360;
+const S = 135;
+
+function sx(x) { return OX + x * S; }
+function sy(y) { return OY - y * S; }
+function invX(px) { return (px - OX) / S; }
+function invY(py) { return (OY - py) / S; }
+
+let currentTab = 1;
+let paused = false;
+let lockToUnit = true;
+
+// Vector state
+let alpha1 = -0.45;
+let r1 = 1.0;
+let u = { x: Math.cosh(alpha1), y: Math.sinh(alpha1) };
+
+let alpha2 = 0.75;
+let r2 = 1.0;
+let v = { x: Math.cosh(alpha2), y: Math.sinh(alpha2) };
+
+let dragging = null;
+
+function updateVectorFromAngle(which, a) {
+  if (which === 'u') {
+    alpha1 = a;
+    if (lockToUnit) r1 = 1.0;
+    u.x = r1 * Math.cosh(alpha1);
+    u.y = r1 * Math.sinh(alpha1);
+    document.getElementById('slider-a1').value = alpha1.toFixed(2);
+    document.getElementById('param-readout-a1').textContent = (alpha1 >= 0 ? '+' : '') + alpha1.toFixed(2);
+  } else {
+    alpha2 = a;
+    if (lockToUnit) r2 = 1.0;
+    v.x = r2 * Math.cosh(alpha2);
+    v.y = r2 * Math.sinh(alpha2);
+    document.getElementById('slider-a2').value = alpha2.toFixed(2);
+    document.getElementById('param-readout-a2').textContent = (alpha2 >= 0 ? '+' : '') + alpha2.toFixed(2);
+  }
+}
+
+function updateVectorFromPos(which, px, py) {
+  let x = Math.max(0.2, px);
+  let maxSlope = 0.95;
+  let y = Math.max(-x * maxSlope, Math.min(x * maxSlope, py));
+
+  let normSq = x * x - y * y;
+  if (normSq <= 0.01) {
+    normSq = 0.01;
+    x = Math.sqrt(y * y + 0.01);
+  }
+  let currentR = Math.sqrt(normSq);
+  let slope = y / x;
+  let a = Math.atanh(Math.max(-0.99, Math.min(0.99, slope)));
+
+  if (lockToUnit) {
+    currentR = 1.0;
+    x = Math.cosh(a);
+    y = Math.sinh(a);
+  }
+
+  if (which === 'u') {
+    alpha1 = a;
+    r1 = currentR;
+    u.x = x; u.y = y;
+    document.getElementById('slider-a1').value = Math.max(-1.4, Math.min(1.4, alpha1)).toFixed(2);
+    document.getElementById('param-readout-a1').textContent = (alpha1 >= 0 ? '+' : '') + alpha1.toFixed(2);
+  } else {
+    alpha2 = a;
+    r2 = currentR;
+    v.x = x; v.y = y;
+    document.getElementById('slider-a2').value = Math.max(-1.4, Math.min(1.4, alpha2)).toFixed(2);
+    document.getElementById('param-readout-a2').textContent = (alpha2 >= 0 ? '+' : '') + alpha2.toFixed(2);
+  }
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+
+  const b1 = document.getElementById('card-block-1');
+  const b2 = document.getElementById('card-block-2');
+  const b3 = document.getElementById('card-block-3');
+
+  b1.className = 'eq-block eq-big';
+  b2.className = 'eq-block eq-medium';
+  b3.className = 'eq-block eq-medium';
+
+  if (tab === 1) {
+    b1.classList.add('eq-block-highlight');
+    b3.classList.add('eq-block-green');
+  } else if (tab === 2) {
+    b1.classList.add('eq-block-pink');
+    b3.classList.add('eq-block-highlight');
+  } else if (tab === 3) {
+    b1.classList.add('eq-block-green');
+    b2.classList.add('eq-block-highlight');
+  }
+
+  updateOverlayScale();
+  updateMathCard();
+}
+
+function togglePlay() {
+  paused = !paused;
+  document.getElementById('btn-play').textContent = paused ? 'Play' : 'Pause';
+}
+
+function resetPoints() {
+  alpha1 = -0.45; r1 = 1.0;
+  alpha2 = 0.75; r2 = 1.0;
+  updateVectorFromAngle('u', alpha1);
+  updateVectorFromAngle('v', alpha2);
+}
+
+function toggleLock() {
+  lockToUnit = !lockToUnit;
+  const btn = document.getElementById('btn-lock');
+  if (lockToUnit) {
+    btn.textContent = 'Lock Unit';
+    btn.classList.add('active');
+    r1 = 1.0; r2 = 1.0;
+    updateVectorFromAngle('u', alpha1);
+    updateVectorFromAngle('v', alpha2);
+  } else {
+    btn.textContent = 'Free Unit';
+    btn.classList.remove('active');
+  }
+}
+
+function onSliderA1(val) { updateVectorFromAngle('u', parseFloat(val)); }
+function onSliderA2(val) { updateVectorFromAngle('v', parseFloat(val)); }
+
+// Mouse dragging on canvas
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const du = Math.hypot(mx - sx(u.x), my - sy(u.y));
+  const dv = Math.hypot(mx - sx(v.x), my - sy(v.y));
+
+  if (du < 25) dragging = 'u';
+  else if (dv < 25) dragging = 'v';
+});
+
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  updateVectorFromPos(dragging, invX(mx), invY(my));
+});
+
+window.addEventListener('mouseup', () => { dragging = null; });
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === '1') setTab(1);
+  else if (e.key === '2') setTab(2);
+  else if (e.key.toLowerCase() === 'r') resetPoints();
+});
+
+// KaTeX Helper
+function renderLatex(elementId, tex, isDisplay = true) {
+  const el = document.getElementById(elementId);
+  if (!el || typeof katex === 'undefined') return;
+  katex.render(tex, el, { throwOnError: false, displayMode: isDisplay });
+}
+
+function updateOverlayScale() {
+  const wrapper = document.getElementById('canvas-wrapper');
+  const overlay = document.getElementById('math-overlay');
+  if (wrapper && overlay) {
+    const scale = wrapper.clientWidth / 1280;
+    overlay.style.transform = `scale(${scale})`;
+  }
+}
+window.addEventListener('resize', updateOverlayScale);
+window.addEventListener('DOMContentLoaded', updateOverlayScale);
+
+function initStaticLatex() {
+  updateOverlayScale();
+}
+
+// Color-coded math card:
+// Long formulas split into multi-line blocks so nothing is out of bounds!
+function updateMathCard() {
+  const normSqU = u.x * u.x - u.y * u.y;
+  const normSqV = v.x * v.x - v.y * v.y;
+  const normU = Math.sqrt(Math.max(0.0001, normSqU));
+  const normV = Math.sqrt(Math.max(0.0001, normSqV));
+
+  const dotVal = u.x * v.x - u.y * v.y;
+  const detVal = u.x * v.y - v.x * u.y;
+  const dAlpha = Math.abs(alpha2 - alpha1);
+  const coshVal = Math.cosh(dAlpha);
+  const sinhVal = Math.sinh(dAlpha);
+
+  const titleEl = document.getElementById('card-title');
+
+  if (currentTab === 1) {
+    titleEl.style.color = '#fbbf24';
+    renderLatex('card-title', '\\mathbf{Hyperbolic\\; Dot\\; Product}', false);
+
+    renderLatex('card-block-1', '{\\color{#fbbf24}\\langle u, v \\rangle_H} = {\\color{#fbbf24}x_1}{\\color{#38bdf8}x_2} - {\\color{#fbbf24}y_1}{\\color{#38bdf8}y_2}');
+    
+    renderLatex('card-block-2', `\\begin{aligned}
+      {\\color{#fbbf24}\\langle u, v \\rangle_H} &= \\|{\\color{#fbbf24}u}\\|_H \\|{\\color{#38bdf8}v}\\|_H {\\color{#4dffc3}\\cosh(\\Delta\\alpha)} \\\\[4pt]
+      {\\color{#4dffc3}\\Delta\\alpha} &= \\operatorname{acosh}\\left(\\frac{{\\color{#fbbf24}x_1}{\\color{#38bdf8}x_2} - {\\color{#fbbf24}y_1}{\\color{#38bdf8}y_2}}{\\|{\\color{#fbbf24}u}\\|_H \\|{\\color{#38bdf8}v}\\|_H}\\right)
+    \\end{aligned}`);
+    
+    renderLatex('card-block-3', '\\text{On unit hyperbola:} \\quad {\\color{#fbbf24}\\langle u, v \\rangle_H} \\equiv {\\color{#4dffc3}\\cosh(\\Delta\\alpha)}');
+
+  } else if (currentTab === 2) {
+    titleEl.style.color = '#f472b6';
+    renderLatex('card-title', '\\mathbf{Hyperbolic\\; Determinant\\; (2D\\; Cross\\; Product)}', false);
+
+    renderLatex('card-block-1', '{\\color{#f472b6}\\det(u, v)} = {\\color{#fbbf24}x_1}{\\color{#38bdf8}y_2} - {\\color{#38bdf8}x_2}{\\color{#fbbf24}y_1}');
+    renderLatex('card-block-2', '{\\color{#f472b6}\\det(u, v)} = \\|{\\color{#fbbf24}u}\\|_H \\|{\\color{#38bdf8}v}\\|_H {\\color{#f472b6}\\sinh(\\Delta\\alpha)}');
+    renderLatex('card-block-3', `\\begin{aligned}
+      \\text{On unit hyperbola:} &\\quad {\\color{#f472b6}\\det(u, v)} \\equiv {\\color{#f472b6}\\sinh(\\Delta\\alpha)} \\\\[2pt]
+      \\text{Area} &= |{\\color{#f472b6}\\det(u, v)}|
+    \\end{aligned}`);
+  }
+}
+
+// Drawing Utilities
+function drawAxes() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.035)';
+  ctx.beginPath();
+  ctx.moveTo(OX, OY);
+  ctx.lineTo(sx(2.8), sy(2.8));
+  ctx.lineTo(sx(2.8), sy(-2.8));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0.5; x <= 2.5; x += 0.5) {
+    ctx.beginPath(); ctx.moveTo(sx(x), sy(-2.4)); ctx.lineTo(sx(x), sy(2.4)); ctx.stroke();
+  }
+  for (let y = -2.0; y <= 2.0; y += 0.5) {
+    if (Math.abs(y) < 0.01) continue;
+    ctx.beginPath(); ctx.moveTo(sx(0), sy(y)); ctx.lineTo(sx(2.8), sy(y)); ctx.stroke();
+  }
+
+  // Asymptotes y = x and y = -x
+  ctx.save();
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.6), sy(2.6));
+  ctx.moveTo(OX, OY); ctx.lineTo(sx(2.6), sy(-2.6));
+  ctx.stroke();
+  ctx.restore();
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(OX - 20, OY); ctx.lineTo(sx(2.65), OY); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(OX, sy(-2.3)); ctx.lineTo(OX, sy(2.3)); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
+  ctx.font = '600 13px Inter';
+  ctx.fillText('x', sx(2.6), OY + 18);
+  ctx.fillText('y', OX + 10, sy(2.25));
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.4)';
+  ctx.font = '500 11px "JetBrains Mono", monospace';
+  for (let x = 1.0; x <= 2.0; x += 1.0) {
+    ctx.fillText(x.toFixed(0), sx(x) - 4, OY + 16);
+  }
+}
+
+function drawHyperbolas() {
+  [0.6, 1.5, 2.0].forEach(r => {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    let first = true;
+    for (let t = -1.6; t <= 1.6; t += 0.02) {
+      const hx = r * Math.cosh(t);
+      const hy = r * Math.sinh(t);
+      if (first) { ctx.moveTo(sx(hx), sy(hy)); first = false; }
+      else ctx.lineTo(sx(hx), sy(hy));
+    }
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Unit Hyperbola: x^2 - y^2 = 1
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.shadowColor = 'rgba(56, 189, 248, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  let first = true;
+  for (let t = -1.65; t <= 1.65; t += 0.02) {
+    const hx = Math.cosh(t);
+    const hy = Math.sinh(t);
+    if (first) { ctx.moveTo(sx(hx), sy(hy)); first = false; }
+    else ctx.lineTo(sx(hx), sy(hy));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.font = '600 12px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('x² − y² = 1', sx(2.05), sy(1.62));
+}
+
+function drawHyperbolicSector(a1, a2) {
+  const minA = Math.min(a1, a2);
+  const maxA = Math.max(a1, a2);
+  ctx.save();
+  ctx.fillStyle = 'rgba(77, 255, 195, 0.16)';
+  ctx.strokeStyle = 'rgba(77, 255, 195, 0.6)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(OX, OY);
+  for (let t = minA; t <= maxA; t += 0.02) {
+    ctx.lineTo(sx(Math.cosh(t)), sy(Math.sinh(t)));
+  }
+  ctx.lineTo(sx(Math.cosh(maxA)), sy(Math.sinh(maxA)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawVectorArrow(fromX, fromY, toX, toY, color, width = 2.8) {
+  const headLen = 11;
+  const angle = Math.atan2(toY - fromY, toX - fromX);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(toX, toY);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawDraggableHandle(px, py, color, isHovered = false) {
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = isHovered ? 18 : 10;
+  ctx.fillStyle = '#060913';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawParallelogram(u, v) {
+  const p0 = [OX, OY];
+  const p1 = [sx(u.x), sy(u.y)];
+  const p2 = [sx(u.x + v.x), sy(u.y + v.y)];
+  const p3 = [sx(v.x), sy(v.y)];
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(236, 72, 153, 0.20)';
+  ctx.strokeStyle = '#f472b6';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(p0[0], p0[1]);
+  ctx.lineTo(p1[0], p1[1]);
+  ctx.lineTo(p2[0], p2[1]);
+  ctx.lineTo(p3[0], p3[1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  drawAxes();
+  drawHyperbolas();
+
+  if (currentTab === 1) {
+    drawHyperbolicSector(alpha1, alpha2);
+  } else if (currentTab === 2) {
+    drawParallelogram(u, v);
+  }
+
+  // Vectors u and v with matching colors (Amber and Cyan)
+  drawVectorArrow(OX, OY, sx(u.x), sy(u.y), '#fbbf24', 3.0);
+  drawVectorArrow(OX, OY, sx(v.x), sy(v.y), '#38bdf8', 3.0);
+
+  drawDraggableHandle(sx(u.x), sy(u.y), '#fbbf24', dragging === 'u');
+  drawDraggableHandle(sx(v.x), sy(v.y), '#38bdf8', dragging === 'v');
+
+  ctx.font = '700 14px Inter';
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('u', sx(u.x) + 12, sy(u.y) - 6);
+
+  ctx.font = '700 14px Inter';
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('v', sx(v.x) + 12, sy(v.y) - 6);
+
+  const dAlpha = Math.abs(alpha2 - alpha1);
+  const midA = (alpha1 + alpha2) / 2;
+  ctx.font = '700 14px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#4dffc3';
+  if (currentTab === 2) {
+    const midR = 1.15;
+    const mx = sx(midR * Math.cosh(midA));
+    const my = sy(midR * Math.sinh(midA));
+    ctx.textAlign = 'center';
+    ctx.fillText(`Area = ${Math.abs(u.x * v.y - v.x * u.y).toFixed(2)}`, mx + 16, my);
+  } else {
+    const mx = Math.min(555, sx(Math.cosh(midA)) + 24);
+    const my = sy(Math.sinh(midA)) + 5;
+    ctx.textAlign = 'left';
+    ctx.fillText(`Δα = ${dAlpha.toFixed(2)}`, mx, my);
+  }
+  ctx.textAlign = 'left';
+
+  updateMathCard();
+}
+
+let animTime = 0;
+function animate() {
+  if (!paused && !dragging) {
+    animTime += 0.015;
+    const targetA1 = -0.45 + 0.35 * Math.sin(animTime * 0.7);
+    const targetA2 = 0.75 + 0.40 * Math.sin(animTime * 0.9 + 1.2);
+    updateVectorFromAngle('u', targetA1);
+    updateVectorFromAngle('v', targetA2);
+  }
+
+  render();
+  requestAnimationFrame(animate);
+}
+
+initStaticLatex();
+setTab(1);
+updateVectorFromAngle('u', alpha1);
+updateVectorFromAngle('v', alpha2);
+requestAnimationFrame(animate);
+</script>
+  <script src="../shared/slides.js"></script>
+  <script src="../shared/presentation_nav.js"></script>
+</body>
+</html>
